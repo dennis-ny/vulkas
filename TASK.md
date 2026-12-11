@@ -107,7 +107,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Perintah `podman compose up -d --build` (maupun `docker compose`) berhasil menjalankan service `api` dan `web` tanpa error permission.
   - Akses `http://localhost:4321/api/health` berhasil mengembalikan JSON status sehat dari container `api` dalam satu origin.
 
-### - [ ] SETUP-03: Setup Container Production (`compose.prod.yaml`) & Gateway Caddy Siap Cloudflare Tunnel
+### - [x] SETUP-03: Setup Container Production (`compose.prod.yaml`) & Gateway Caddy Siap Cloudflare Tunnel
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #60 | **Branch:** `chore/SETUP-03-prod-caddy-gateway` | **Depends on:** `SETUP-02`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 3.4 & 4.2)
 - **Tujuan Singkat:** Menyiapkan paket container produksi 1-origin menggunakan Caddy 2 yang menyajikan static build Astro sekaligus meneruskan `/api/*` & streaming SSE ke Hono di belakang Cloudflare Tunnel.

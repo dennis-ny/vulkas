@@ -2,6 +2,22 @@ import { defineConfig } from "astro/config";
 
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://api:3000";
 
+function rewriteJoinInvitePlugin() {
+  return {
+    name: "vulkas-rewrite-join-invite",
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/j\/[^/?#]+/.test(req.url)) {
+          const queryIndex = req.url.indexOf("?");
+          const query = queryIndex >= 0 ? req.url.slice(queryIndex) : "";
+          req.url = `/join${query}`;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
   output: "static",
   server: {
@@ -9,6 +25,7 @@ export default defineConfig({
     port: 4321,
   },
   vite: {
+    plugins: [rewriteJoinInvitePlugin()],
     server: {
       proxy: {
         "/api": {
