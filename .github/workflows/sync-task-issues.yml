@@ -1,0 +1,46 @@
+name: Sync TASK.md with GitHub Issues
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'TASK.md'
+      - 'scripts/sync-issues.mjs'
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync-issues:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync TASK.md to GitHub Issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/sync-issues.mjs --apply
+
+      - name: Commit updated Issue numbers back to TASK.md
+        run: |
+          if ! git diff --quiet TASK.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add TASK.md
+            git commit -m "chore(tasks): sync GitHub issue numbers to TASK.md [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi

@@ -1,0 +1,17 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+.astro/
+
+# Local Runtime Data & Logs
+data/
+*.log
+npm-debug.log*
+
+# OS & Editor
+.DS_Store

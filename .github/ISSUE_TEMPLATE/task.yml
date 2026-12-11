@@ -1,0 +1,62 @@
+name: Task / Functional Requirement
+description: Buat task fitur atau perbaikan baru yang selaras dengan format TASK.md
+title: "[T-XX] "
+labels: []
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID
+      description: Kode task sesuai urutan di TASK.md (jangan lupa tambahkan juga ke TASK.md!)
+      placeholder: "T-23"
+    validations:
+      required: true
+  - type: dropdown
+    id: epic
+    attributes:
+      label: Epic
+      options:
+        - epic:setup
+        - epic:core-backend
+        - epic:radar-evakuasi
+        - epic:lingkar-keluarga
+        - epic:rekomendasi
+        - epic:simulasi-3d
+        - epic:compliance
+        - epic:stretch
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioritas
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Nama Branch (dibuat dari dev)
+      placeholder: "feat/T-23-deskripsi-singkat"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Dokumen Spec & Scope Pekerjaan
+      placeholder: "Spec: docs/...\nScope: ..."
+    validations:
+      required: true
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Lulus pengujian di dalam container (`podman compose` / `docker compose`)
+        - [ ] Status task di `TASK.md` diperbarui ke `[x]` sebelum merge ke `dev`
+    validations:
+      required: true
