@@ -44,11 +44,11 @@ Aktifkan skill `task-lifecycle` setiap kali memulai atau menyelesaikan pekerjaan
 1. **Struktur Branch:**
    - `main` → **KHUSUS DEPLOY / PRODUCTION.** Dilarang keras commit atau merge langsung dari branch fitur ke `main`. Hanya `dev` yang sudah stabil yang boleh di-merge ke `main` atas instruksi eksplisit user.
    - `dev` → **BRANCH INTEGRASI DEVELOPMENT.** Seluruh pekerjaan harian berawal dari dan bermuara ke `dev`.
-   - `feat/T-xx-slug` atau `fix/T-xx-slug` → **WAJIB UNTUK SETIAP TASK/FITUR.** Setiap task dari `TASK.md` wajib dikerjakan di branch terpisah yang dibuat dari `dev` terbaru (contoh: `feat/T-04-magma-client`, `feat/T-08-citizen-emergency-alarm`).
+   - `feat/<ID>-slug` atau `fix/<ID>-slug` → **WAJIB UNTUK SETIAP TASK/FITUR.** Setiap task dari `TASK.md` wajib dikerjakan di branch terpisah yang dibuat dari `dev` terbaru (contoh: `feat/CORE-01-magma-client`, `feat/RADAR-06-citizen-emergency-alarm`).
 2. **Kewajiban Update `TASK.md` & Referensi GitHub Issue:**
    - **Saat mulai mengerjakan task:** ubah checkbox task tersebut di `TASK.md` dari `- [ ]` menjadi `- [-]` (*In Progress*) dan isi nama branch aktifnya.
    - **Sebelum selesai / PR ke `dev`:** pastikan seluruh *Acceptance Criteria* task terpenuhi dan tes lulus di dalam container → ubah checkbox di `TASK.md` menjadi `- [x]` → sertakan perubahan `TASK.md` di dalam commit branch fitur tersebut.
-   - **Format pesan commit:** `<tipe>(T-xx): <ringkasan singkat> (Refs #<nomor_issue>)` atau `(Closes #<nomor_issue>)`.
+   - **Format pesan commit:** `<tipe>(<ID>): <ringkasan singkat> (Refs #<nomor_issue>)` atau `(Closes #<nomor_issue>)`.
 
 ---
 

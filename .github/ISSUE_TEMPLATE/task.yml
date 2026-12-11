@@ -1,6 +1,6 @@
 name: Task / Functional Requirement
 description: Buat task fitur atau perbaikan baru yang selaras dengan format TASK.md
-title: "[T-XX] "
+title: "[RADAR-09] "
 labels: []
 body:
   - type: input
@@ -8,7 +8,7 @@ body:
     attributes:
       label: Task ID
       description: Kode task sesuai urutan di TASK.md (jangan lupa tambahkan juga ke TASK.md!)
-      placeholder: "T-23"
+      placeholder: "RADAR-09"
     validations:
       required: true
   - type: dropdown
@@ -41,7 +41,7 @@ body:
     id: branch
     attributes:
       label: Nama Branch (dibuat dari dev)
-      placeholder: "feat/T-23-deskripsi-singkat"
+      placeholder: "feat/RADAR-09-deskripsi-singkat"
     validations:
       required: true
   - type: textarea

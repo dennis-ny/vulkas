@@ -39,6 +39,10 @@ const LABEL_COLORS = {
   'P2': 'FBCA04',
   'P3': 'C2E0C6',
   'in-progress': '1D76DB',
+  'dev-a': 'BFD4F2',
+  'dev-b': 'C5DEF5',
+  'dev-c': 'D4C5F9',
+  'dev-d': 'FEF2C0',
 };
 
 const MANAGED_LABELS = new Set(Object.keys(LABEL_COLORS));
@@ -46,9 +50,9 @@ const MANAGED_LABELS = new Set(Object.keys(LABEL_COLORS));
 function parseTasks(markdown) {
   const lines = markdown.split(/\r?\n/);
   const tasks = [];
-  const headerRe = /^###\s+-\s+\[( |x|-)\]\s+(T-\d+):\s+(.+?)\s*$/;
+  const headerRe = /^###\s+-\s+\[( |x|-)\]\s+([A-Z]+-\d+):\s+(.+?)\s*$/;
   const metaRe =
-    /^-\s+\*\*Epic:\*\*\s+`([^`]+)`\s*\|\s*\*\*Priority:\*\*\s+`([^`]+)`\s*\|\s*\*\*Issue:\*\*\s+(?:`(-)`|#(\d+))\s*\|\s*\*\*Branch:\*\*\s+`([^`]+)`\s*\|\s*\*\*Depends on:\*\*\s+`([^`]+)`/;
+    /^-\s+\*\*Epic:\*\*\s+`([^`]+)`\s*\|\s*\*\*Owner:\*\*\s+`([^`]+)`\s*\|\s*\*\*Priority:\*\*\s+`([^`]+)`\s*\|\s*\*\*Issue:\*\*\s+(?:`(-)`|#(\d+))\s*\|\s*\*\*Branch:\*\*\s+`([^`]+)`\s*\|\s*\*\*Depends on:\*\*\s+`([^`]+)`/;
 
   let current = null;
   for (let i = 0; i < lines.length; i++) {
@@ -64,6 +68,7 @@ function parseTasks(markdown) {
         id: hMatch[2],
         title: hMatch[3],
         epic: '',
+        owner: '',
         priority: '',
         issueNumber: null,
         branch: '',
@@ -86,10 +91,11 @@ function parseTasks(markdown) {
       if (mMatch) {
         current.metaLineIndex = i;
         current.epic = mMatch[1];
-        current.priority = mMatch[2];
-        current.issueNumber = mMatch[4] ? Number(mMatch[4]) : null;
-        current.branch = mMatch[5];
-        current.dependsOn = mMatch[6];
+        current.owner = mMatch[2];
+        current.priority = mMatch[3];
+        current.issueNumber = mMatch[5] ? Number(mMatch[5]) : null;
+        current.branch = mMatch[6];
+        current.dependsOn = mMatch[7];
         continue;
       }
     }
@@ -123,9 +129,9 @@ function buildIssueBody(task) {
     `> Auto-generated & disinkronkan dari \`TASK.md\` (**${task.id}** — **VULKAS**).`,
     `> Wajib kerjakan di branch dari \`dev\` (\`${task.branch}\`), update status di \`TASK.md\`, dan buka PR kembali ke \`dev\` (bukan \`main\`).`,
     '',
-    `| Task ID | Epic | Prioritas | Branch Fitur | Depends On |`,
-    `| :--- | :--- | :--- | :--- | :--- |`,
-    `| \`${task.id}\` | \`${task.epic}\` | \`${task.priority}\` | \`${task.branch}\` | \`${task.dependsOn}\` |`,
+    `| Task ID | Epic | Owner | Prioritas | Branch Fitur | Depends On |`,
+    `| :--- | :--- | :--- | :--- | :--- | :--- |`,
+    `| \`${task.id}\` | \`${task.epic}\` | \`${task.owner}\` | \`${task.priority}\` | \`${task.branch}\` | \`${task.dependsOn}\` |`,
     '',
     formattedDetails,
   ].join('\n');
@@ -216,9 +222,20 @@ async function main() {
   const issueByNumber = new Map();
   for (const iss of allIssues) {
     issueByNumber.set(iss.number, iss);
-    const m = iss.title.match(/^\[(T-\d+)\]/);
+    const m = iss.title.match(/^\[([A-Z]+-\d+)\]/);
     if (m && !issueByTaskId.has(m[1])) {
       issueByTaskId.set(m[1], iss);
+    }
+  }
+
+  // Tutup issue format lama `[T-01]` yang digantikan ID baru (PREFIX-NN)
+  for (const iss of allIssues) {
+    if (/^\[T-\d+\]/.test(iss.title) && iss.state === 'open') {
+      await ghRequest(token, repo, 'POST', `/issues/${iss.number}/comments`, {
+        body: 'Digantikan oleh format ID baru (SETUP-/CORE-/RADAR-/CIRCLE-/PIC-/SIM-/FINAL-/PLUS-). Issue ini ditutup otomatis.',
+      });
+      await ghRequest(token, repo, 'PATCH', `/issues/${iss.number}`, { state: 'closed', labels: [] });
+      console.log(`  - Issue format lama ditutup: #${iss.number} ${iss.title}`);
     }
   }
 
@@ -227,10 +244,10 @@ async function main() {
   for (const task of filtered) {
     const issueTitle = `[${task.id}] ${task.title}`;
     const issueBody = buildIssueBody(task);
-    const managedForTask = [task.epic, task.priority, ...(task.status === 'in_progress' ? ['in-progress'] : [])];
+    const managedForTask = [task.epic, task.priority, task.owner.toLowerCase(), ...(task.status === 'in_progress' ? ['in-progress'] : [])];
     const desiredState = task.status === 'done' ? 'closed' : 'open';
 
-    // Prioritaskan kecocokan prefix [T-XX] agar perombakan urutan task tetap menyasar ID yang tepat
+    // Prioritaskan kecocokan prefix [ID] agar perombakan urutan task tetap menyasar ID yang tepat
     let existing = issueByTaskId.get(task.id) || (task.issueNumber && issueByNumber.get(task.issueNumber)) || null;
 
     if (!existing) {
@@ -268,7 +285,7 @@ async function main() {
       }
     }
 
-    const expectedMeta = `- **Epic:** \`${task.epic}\` | **Priority:** \`${task.priority}\` | **Issue:** #${task.issueNumber} | **Branch:** \`${task.branch}\` | **Depends on:** \`${task.dependsOn}\``;
+    const expectedMeta = `- **Epic:** \`${task.epic}\` | **Owner:** \`${task.owner}\` | **Priority:** \`${task.priority}\` | **Issue:** #${task.issueNumber} | **Branch:** \`${task.branch}\` | **Depends on:** \`${task.dependsOn}\``;
     if (lines[task.metaLineIndex] !== expectedMeta) {
       lines[task.metaLineIndex] = expectedMeta;
       fileUpdated = true;

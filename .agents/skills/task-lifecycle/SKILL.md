@@ -10,20 +10,20 @@ description: >-
 
 # Prosedur Pengerjaan Task (`TASK.md` + Git Flow + Container)
 
-Ikuti langkah berurutan ini setiap kali Anda diminta mengerjakan task `T-XX` dari `TASK.md`:
+Ikuti langkah berurutan ini setiap kali Anda diminta mengerjakan task `<ID>` dari `TASK.md`:
 
 ## 1. Persiapan & Pembuatan Branch dari `dev`
-1. Baca baris task `T-XX` di `TASK.md` beserta dokumen spesifikasi di `docs/` yang dirujuk oleh task tersebut. Pastikan semua task pada `Depends on` sudah berstatus `[x]` di branch `dev`.
+1. Baca baris task `<ID>` di `TASK.md` beserta dokumen spesifikasi di `docs/` yang dirujuk oleh task tersebut. Pastikan semua task pada `Depends on` sudah berstatus `[x]` di branch `dev`.
 2. Deteksi tool container yang tersedia di host:
    - Jalankan `command -v podman` atau `command -v docker`, lalu gunakan `podman compose` atau `docker compose` secara konsisten. **Jangan memanggil `bun` langsung di host.**
 3. Pastikan mulai dari branch `dev` terbaru (jika repo git sudah diinisialisasi):
    ```bash
    git checkout dev
    git pull --ff-only origin dev || true
-   git checkout -b feat/T-XX-nama-singkat
+   git checkout -b feat/<ID>-nama-singkat
    ```
-   *(Gunakan prefix `fix/T-XX-...` untuk bugfix atau `chore/T-XX-...` untuk setup/audit. Jangan pernah bekerja langsung di `main` atau `dev`!).*
-4. Edit `TASK.md`: ubah status `T-XX` dari `- [ ]` menjadi `- [-]` dan isi metadata `Branch: feat/T-XX-nama-singkat`.
+   *(Gunakan prefix `fix/<ID>-...` untuk bugfix atau `chore/<ID>-...` untuk setup/audit. Jangan pernah bekerja langsung di `main` atau `dev`!).*
+4. Edit `TASK.md`: ubah status `<ID>` dari `- [ ]` menjadi `- [-]` dan isi metadata `Branch: feat/<ID>-nama-singkat`.
 
 ## 2. Implementasi & Verifikasi di Dalam Container
 1. Pastikan skema tabel mengikuti `docs/unified_database_schema.md`, path endpoint mengikuti `docs/unified_api_contract.md`, dan komponen UI mematuhi `docs/design_system_magma_geohazard_google_stitch.md`.
@@ -40,12 +40,12 @@ Ikuti langkah berurutan ini setiap kali Anda diminta mengerjakan task `T-XX` dar
    - Blok `sources` dan footer atribusi resmi MAGMA + disclaimer tampil dengan benar.
 
 ## 3. Penyelesaian Task, Update `TASK.md`, & PR ke `dev`
-1. Edit `TASK.md`: ubah status `T-XX` dari `- [-]` menjadi `- [x]` dan centang sub-kriteria jika semuanya lulus.
+1. Edit `TASK.md`: ubah status `<ID>` dari `- [-]` menjadi `- [x]` dan centang sub-kriteria jika semuanya lulus.
 2. Periksa `git diff` untuk memastikan tidak ada file sampah atau rahasia yang ikut masuk.
 3. Commit perubahan (termasuk `TASK.md`) dengan merujuk ID task dan nomor GitHub Issue (jika tercatat di `TASK.md`):
    ```bash
    git add -A
-   git commit -m "feat(T-XX): ringkasan perubahan (Closes #NOMOR_ISSUE)"
+   git commit -m "feat(<ID>): ringkasan perubahan (Closes #NOMOR_ISSUE)"
    ```
 4. Push branch fitur ke remote dan arahkan Pull Request / merge **ke branch `dev`** (JANGAN ke `main`).
 5. Bila diminta membuat/menyinkronkan daftar task ke GitHub Issues secara manual dari host, jalankan:
