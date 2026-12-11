@@ -95,7 +95,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Struktur folder `apps/api`, `apps/web`, dan `packages/shared` terbentuk rapi tanpa ada satu pun kredensial/secret di dalam kode.
   - `.env.example` memuat seluruh variabel konfigurasi database, MAGMA API, AI adapter, dan VAPID dengan nilai kosong/placeholder aman.
 
-### - [ ] SETUP-02: Setup Container Development (`compose.yaml`) untuk Podman & Docker
+### - [x] SETUP-02: Setup Container Development (`compose.yaml`) untuk Podman & Docker
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #59 | **Branch:** `chore/SETUP-02-dev-containers` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 3.3 & 4.1)
 - **Tujuan Singkat:** Memastikan seluruh anggota tim bisa menyalakan server frontend dan backend secara *hot-reload* menggunakan Podman atau Docker tanpa menginstal `bun` di mesin host.

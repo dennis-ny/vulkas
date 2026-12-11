@@ -1,0 +1,19 @@
+# Git & local metadata
+.git
+.gitignore
+
+# Secrets (NEVER bake into image layers)
+.env
+.env.*
+
+# Dependencies & build artifacts
+node_modules
+**/node_modules
+dist
+**/dist
+.astro
+**/.astro
+coverage
+*.tsbuildinfo
+*.log
+data
