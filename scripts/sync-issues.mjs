@@ -7,11 +7,9 @@
  *   Pratinjau lokal (tanpa koneksi GitHub):
  *     node scripts/sync-issues.mjs --dry-run
  *
- *   Sinkronkan ke GitHub (membuat label, membuat issue yang belum ada, update status,
+ *   Sinkronkan ke GitHub (membuat label, membuat/memperbarui 57 issue, sinkron status,
  *   dan menulis balik nomor #Issue ke TASK.md):
  *     GITHUB_TOKEN=ghp_xxx node scripts/sync-issues.mjs --apply
- *     # Opsional bila remote git belum diset:
- *     GITHUB_REPOSITORY=owner/repo GITHUB_TOKEN=ghp_xxx node scripts/sync-issues.mjs --apply
  */
 
 import fs from 'node:fs';
@@ -42,6 +40,8 @@ const LABEL_COLORS = {
   'P3': 'C2E0C6',
   'in-progress': '1D76DB',
 };
+
+const MANAGED_LABELS = new Set(Object.keys(LABEL_COLORS));
 
 function parseTasks(markdown) {
   const lines = markdown.split(/\r?\n/);
@@ -107,22 +107,27 @@ function parseTasks(markdown) {
 }
 
 function buildIssueBody(task) {
-  const details = task.detailLines
+  const mark = task.status === 'done' ? 'x' : ' ';
+  const formattedDetails = task.detailLines
+    .map((line) => {
+      // Ubah sub-bullet (2 spasi) di Rincian Pekerjaan & Kriteria Selesai menjadi checkbox interaktif GitHub
+      if (/^ {2}-\s+(?!\[[ x]\])/.test(line)) {
+        return line.replace(/^ {2}-\s+/, `  - [${mark}] `);
+      }
+      return line;
+    })
     .join('\n')
-    .trim()
-    .replace(/^ {2}-\s+/gm, '  - [ ] ');
+    .trim();
 
   return [
-    `> Auto-generated & disinkronkan dari \`TASK.md\` (**${task.id}**).`,
+    `> Auto-generated & disinkronkan dari \`TASK.md\` (**${task.id}** — **VULKAS**).`,
     `> Wajib kerjakan di branch dari \`dev\` (\`${task.branch}\`), update status di \`TASK.md\`, dan buka PR kembali ke \`dev\` (bukan \`main\`).`,
     '',
-    `- **Task ID:** \`${task.id}\``,
-    `- **Epic:** \`${task.epic}\``,
-    `- **Prioritas:** \`${task.priority}\``,
-    `- **Branch Fitur:** \`${task.branch}\``,
-    `- **Depends on:** \`${task.dependsOn}\``,
+    `| Task ID | Epic | Prioritas | Branch Fitur | Depends On |`,
+    `| :--- | :--- | :--- | :--- | :--- |`,
+    `| \`${task.id}\` | \`${task.epic}\` | \`${task.priority}\` | \`${task.branch}\` | \`${task.dependsOn}\` |`,
     '',
-    details,
+    formattedDetails,
   ].join('\n');
 }
 
@@ -147,7 +152,7 @@ async function ghRequest(token, repo, method, endpoint, body) {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'magma-hackathon-task-sync',
+      'User-Agent': 'vulkas-magma-hackathon-task-sync',
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -169,7 +174,7 @@ async function main() {
   console.log(`Terbaca ${filtered.length} task dari TASK.md:\n`);
   for (const t of filtered) {
     const issueTag = t.issueNumber ? `#${t.issueNumber}` : '(belum ada issue)';
-    console.log(`  [${t.status.padEnd(11)}] ${t.id} (${t.priority} | ${t.epic}) ${issueTag} -> ${t.title}`);
+    console.log(`  [${t.status.padEnd(11)}] ${t.id} (${t.priority} | ${t.epic.padEnd(21)}) ${issueTag} -> ${t.title}`);
   }
 
   if (!applyMode) {
@@ -186,7 +191,7 @@ async function main() {
     throw new Error('Tidak dapat mendeteksi owner/repo dari `git remote get-url origin`. Isi env GITHUB_REPOSITORY=owner/repo.');
   }
 
-  console.log(`\nMenyinkronkan ke repositori GitHub: ${repo}...`);
+  console.log(`\nMenyinkronkan ${filtered.length} task ke repositori GitHub: ${repo}...`);
 
   // 1. Pastikan seluruh label tersedia
   const existingLabels = await ghRequest(token, repo, 'GET', '/labels?per_page=100');
@@ -198,9 +203,9 @@ async function main() {
     }
   }
 
-  // 2. Muat semua issue yang sudah ada untuk mencegah duplikasi
+  // 2. Muat semua issue yang sudah ada untuk mencegah duplikasi & menyinkronkan perubahan
   const allIssues = [];
-  for (let page = 1; page <= 5; page++) {
+  for (let page = 1; page <= 10; page++) {
     const batch = await ghRequest(token, repo, 'GET', `/issues?state=all&per_page=100&page=${page}`);
     const onlyIssues = batch.filter((it) => !it.pull_request);
     allIssues.push(...onlyIssues);
@@ -221,17 +226,18 @@ async function main() {
 
   for (const task of filtered) {
     const issueTitle = `[${task.id}] ${task.title}`;
-    const labels = [task.epic, task.priority, ...(task.status === 'in_progress' ? ['in-progress'] : [])];
+    const issueBody = buildIssueBody(task);
+    const managedForTask = [task.epic, task.priority, ...(task.status === 'in_progress' ? ['in-progress'] : [])];
     const desiredState = task.status === 'done' ? 'closed' : 'open';
 
-    let existing =
-      (task.issueNumber && issueByNumber.get(task.issueNumber)) || issueByTaskId.get(task.id) || null;
+    // Prioritaskan kecocokan prefix [T-XX] agar perombakan urutan task tetap menyasar ID yang tepat
+    let existing = issueByTaskId.get(task.id) || (task.issueNumber && issueByNumber.get(task.issueNumber)) || null;
 
     if (!existing) {
       const created = await ghRequest(token, repo, 'POST', '/issues', {
         title: issueTitle,
-        body: buildIssueBody(task),
-        labels,
+        body: issueBody,
+        labels: managedForTask,
       });
       if (desiredState === 'closed') {
         await ghRequest(token, repo, 'PATCH', `/issues/${created.number}`, { state: 'closed' });
@@ -240,23 +246,25 @@ async function main() {
       console.log(`  + Issue dibuat: #${created.number} -> ${issueTitle}`);
     } else {
       task.issueNumber = existing.number;
-      const currentLabels = new Set(existing.labels.map((l) => (typeof l === 'string' ? l : l.name)));
-      const needsLabelSync =
-        labels.some((l) => !currentLabels.has(l)) ||
-        (task.status !== 'in_progress' && currentLabels.has('in-progress'));
-      const needsStateSync = existing.state !== desiredState;
+      const currentLabels = existing.labels.map((l) => (typeof l === 'string' ? l : l.name));
+      // Pertahankan label custom tim (di luar MANAGED_LABELS), lalu ganti label epic/priority/in-progress sesuai TASK.md terbaru
+      const customLabels = currentLabels.filter((l) => !MANAGED_LABELS.has(l));
+      const nextLabels = [...new Set([...customLabels, ...managedForTask])];
 
-      if (needsLabelSync || needsStateSync || existing.title !== issueTitle) {
-        const nextLabels = [...currentLabels].filter((l) => l !== 'in-progress');
-        for (const l of labels) {
-          if (!nextLabels.includes(l)) nextLabels.push(l);
-        }
+      const sameLabels =
+        currentLabels.length === nextLabels.length && nextLabels.every((l) => currentLabels.includes(l));
+      const sameBody = (existing.body || '').trim() === issueBody.trim();
+      const sameTitle = existing.title === issueTitle;
+      const sameState = existing.state === desiredState;
+
+      if (!sameLabels || !sameBody || !sameTitle || !sameState) {
         await ghRequest(token, repo, 'PATCH', `/issues/${existing.number}`, {
           title: issueTitle,
+          body: issueBody,
           state: desiredState,
           labels: nextLabels,
         });
-        console.log(`  ~ Issue diperbarui: #${existing.number} (${desiredState})`);
+        console.log(`  ~ Issue diperbarui: #${existing.number} -> ${issueTitle} (${desiredState})`);
       }
     }
 

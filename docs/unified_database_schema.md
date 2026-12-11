@@ -7,7 +7,7 @@
 
 ## 1. Aturan Penggunaan Skema bagi Agent
 
-1. Skema ini dikunci dan dimigrasikan pada task **`T-02`**.
+1. Skema ini dikunci dan dimigrasikan pada task **`T-05`**.
 2. Selama mengerjakan branch fitur paralel (**Fase 2**), agent **dilarang mengubah atau menghapus kolom yang sudah ada** tanpa koordinasi ke branch `dev`. Penambahan indeks atau kolom opsional baru harus didiskusikan terlebih dahulu.
 3. Token rahasia (`MagmaAuth.token`) dan hash sesi (`*Session.tokenHash`, `CitizenDevice.sessionTokenHash`) **dilarang pernah dicatat ke `console.log` atau dikembalikan ke respons API**.
 
