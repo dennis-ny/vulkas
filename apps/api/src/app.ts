@@ -1,0 +1,21 @@
+import { Hono } from "hono";
+import type { DataMode } from "@vulkas/shared";
+
+function resolveDataMode(): DataMode {
+  const hasCredentials = Boolean(
+    process.env.MAGMA_APP_ID?.trim() && process.env.MAGMA_SECRET_KEY?.trim(),
+  );
+  return hasCredentials ? "LIVE API" : "SNAPSHOT LOKAL";
+}
+
+export const app = new Hono();
+
+app.get("/api/health", (c) => {
+  return c.json({
+    ok: true,
+    mode: resolveDataMode(),
+    db: false,
+  });
+});
+
+export type AppType = typeof app;

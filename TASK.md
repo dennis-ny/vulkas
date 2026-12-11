@@ -83,7 +83,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 0 — Setup Fondasi Monorepo, Container, Database, & Design System (`P0`)
 
-### - [ ] SETUP-01: Inisialisasi Struktur Monorepo Workspace & File Konfigurasi Dasar
+### - [x] SETUP-01: Inisialisasi Struktur Monorepo Workspace & File Konfigurasi Dasar
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #58 | **Branch:** `chore/SETUP-01-monorepo-skeleton` | **Depends on:** `-`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 2 & 4.3)
 - **Tujuan Singkat:** Menyiapkan kerangka dasar folder monorepo (`apps/api`, `apps/web`, `packages/shared`) beserta template `.env.example` yang aman tanpa nilai rahasia.

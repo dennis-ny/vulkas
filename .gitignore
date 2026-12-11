@@ -6,7 +6,10 @@
 # Dependencies & Build Outputs
 node_modules/
 dist/
+build/
 .astro/
+coverage/
+*.tsbuildinfo
 
 # Local Runtime Data & Logs
 data/
@@ -15,3 +18,4 @@ npm-debug.log*
 
 # OS & Editor
 .DS_Store
+Thumbs.db
