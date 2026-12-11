@@ -118,7 +118,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - `podman compose -f compose.prod.yaml build` berhasil mengompilasi Astro dan membangun image `gateway` serta `api`.
   - Rute `/`, `/api/health`, dan rewrite `/j/K7Q2XM` berjalan mulus melalui port gateway produksi.
 
-### - [ ] SETUP-04: Paket Shared Geometri Bola, Generator Kode, & Validasi Dasar (`packages/shared`)
+### - [x] SETUP-04: Paket Shared Geometri Bola, Generator Kode, & Validasi Dasar (`packages/shared`)
 - **Epic:** `epic:setup` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #61 | **Branch:** `feat/SETUP-04-shared-geo-validators` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 8.2 & 12), `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 7 & 15.4)
 - **Tujuan Singkat:** Menyediakan fungsi matematika geospasial dan validator Zod bersama yang dipakai seragam oleh backend maupun frontend.

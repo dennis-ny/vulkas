@@ -33,6 +33,12 @@
     "packages/shared": {
       "name": "@vulkas/shared",
       "version": "0.1.0",
+      "dependencies": {
+        "zod": "^3.24.4",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.2.12",
+      },
     },
   },
   "packages": {
