@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
+import { createVolcano3dRoutes } from "./volcano3d";
 
 function resolveDataMode(): DataMode {
   const hasCredentials = Boolean(
@@ -17,5 +18,7 @@ app.get("/api/health", (c) => {
     db: false,
   });
 });
+
+app.route("/api/volcano3d", createVolcano3dRoutes());
 
 export type AppType = typeof app;
