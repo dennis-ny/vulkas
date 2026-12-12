@@ -3,6 +3,7 @@ import type { DataMode } from "@vulkas/shared";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
 import { createCitizenRoutes } from "./routes/citizen";
+import { createCircleRoutes } from "./routes/circles";
 import { createPublicRiskRoutes } from "./routes/public";
 import {
   createOperatorAuthRoutes,
@@ -45,6 +46,7 @@ app.route(
     },
   }),
 );
+app.route("/api/circles", createCircleRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
