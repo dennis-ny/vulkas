@@ -29,6 +29,16 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), rewriteJoinInvitePlugin()],
+    ssr: {
+      // Mencegah Vite 6 SSR module-runner di Bun meng-inline file CJS React runtime
+      external: [
+        "react",
+        "react-dom",
+        "react-dom/server",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+      ],
+    },
     server: {
       proxy: {
         "/api": {
