@@ -1092,3 +1092,225 @@ export function buildOperatorExportDownloadUrl(
   const qs = buildExportQueryString(options);
   return `/api/operator/export.${format}?${qs}`;
 }
+
+// ---------------------------------------------------------------------------
+// S-06, S-07, S-08, S-10, S-11: Beban Kerja, Instansi, Status Sistem, Operator (PIC-07)
+// ---------------------------------------------------------------------------
+
+export type OperatorAccountRole = "admin" | "operator";
+
+export interface OperatorAccountItem {
+  id: string;
+  username: string;
+  display_name: string;
+  role: OperatorAccountRole;
+  disabled_at: string | null;
+  last_seen_at: string | null;
+  created_at: string;
+}
+
+export interface CreateAgencyPayload {
+  name: string;
+  role: string;
+  division?: string | null;
+  region_focus?: string | null;
+  keywords: string[];
+  max_capacity: number;
+}
+
+export interface UpdateAgencyPayload {
+  name?: string;
+  role?: string;
+  division?: string | null;
+  region_focus?: string | null;
+  keywords?: string[];
+  max_capacity?: number;
+  active?: boolean;
+}
+
+export interface CreateOperatorUserPayload {
+  username: string;
+  display_name: string;
+  role: OperatorAccountRole;
+  password: string;
+}
+
+export interface UpdateOperatorUserPayload {
+  display_name?: string;
+  role?: OperatorAccountRole;
+  disabled?: boolean;
+  password?: string;
+}
+
+export const SYNC_JOB_DISPLAY_LABELS: Readonly<Record<string, string>> = {
+  volcano_list: "Daftar & Status Gunung Api",
+  volcanoes: "Daftar & Status Gunung Api",
+  var: "Laporan Aktivitas Gunung Api (VAR)",
+  ven: "Informasi Letusan (VEN)",
+  vona: "Peringatan Penerbangan (VONA)",
+  ground_movement: "Gerakan Tanah",
+  earthquake: "Gempa Bumi & Tsunami",
+};
+
+export function formatSyncJobLabel(job: string): string {
+  return SYNC_JOB_DISPLAY_LABELS[job] ?? job.replace(/_/g, " ");
+}
+
+export function getWorkloadRatioPercent(
+  activeCount: number,
+  maxCapacity: number,
+): number {
+  if (!Number.isFinite(maxCapacity) || maxCapacity <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((activeCount / maxCapacity) * 100)));
+}
+
+export function addKeywordChip(
+  existing: readonly string[],
+  rawInput: string,
+): { ok: true; keywords: string[] } | { ok: false; message: string } {
+  const cleaned = rawInput.trim().replace(/\s+/g, " ");
+  if (!cleaned) {
+    return { ok: false, message: "Kata kunci tidak boleh kosong." };
+  }
+  if (cleaned.length > 40) {
+    return { ok: false, message: "Setiap kata kunci maksimal 40 karakter." };
+  }
+  if (existing.length >= 20) {
+    return { ok: false, message: "Kata kunci maksimal 20 item." };
+  }
+  const normalized = cleaned.toLowerCase();
+  if (existing.some((k) => k.trim().toLowerCase() === normalized)) {
+    return { ok: false, message: `Kata kunci "${cleaned}" sudah ada.` };
+  }
+  return { ok: true, keywords: [...existing, cleaned] };
+}
+
+export function validateAgencyFormInput(input: {
+  name: string;
+  role: string;
+  division: string;
+  region_focus: string;
+  keywords: readonly string[];
+  max_capacity: number;
+}): { ok: true; payload: CreateAgencyPayload } | { ok: false; message: string } {
+  const name = input.name.trim();
+  const role = input.role.trim();
+  const division = input.division.trim();
+  const region_focus = input.region_focus.trim();
+
+  if (!name) return { ok: false, message: "Nama instansi wajib diisi." };
+  if (name.length > 60) {
+    return { ok: false, message: "Nama instansi maksimal 60 karakter." };
+  }
+  if (!role) {
+    return { ok: false, message: "Mandat atau peran utama wajib diisi." };
+  }
+  if (role.length > 120) {
+    return {
+      ok: false,
+      message: "Mandat atau peran utama maksimal 120 karakter.",
+    };
+  }
+  if (division.length > 80) {
+    return { ok: false, message: "Bidang maksimal 80 karakter." };
+  }
+  if (region_focus.length > 80) {
+    return { ok: false, message: "Wilayah kerja maksimal 80 karakter." };
+  }
+  if (input.keywords.length < 1 || input.keywords.length > 20) {
+    return {
+      ok: false,
+      message: "Kata kunci mandat wajib berisi 1–20 item.",
+    };
+  }
+  if (
+    !Number.isInteger(input.max_capacity) ||
+    input.max_capacity < 1 ||
+    input.max_capacity > 100
+  ) {
+    return {
+      ok: false,
+      message: "Kapasitas maksimal harus bilangan bulat antara 1 dan 100.",
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name,
+      role,
+      division: division.length > 0 ? division : null,
+      region_focus: region_focus.length > 0 ? region_focus : null,
+      keywords: [...input.keywords],
+      max_capacity: input.max_capacity,
+    },
+  };
+}
+
+export function createOperatorAgency(
+  payload: CreateAgencyPayload,
+): Promise<PicApiResult<{ agency: PicAgencyItem }>> {
+  return requestPicJson<{ agency: PicAgencyItem }>(
+    "/api/operator/agencies",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Gagal menambahkan instansi PIC.",
+  );
+}
+
+export function updateOperatorAgency(
+  agencyId: string,
+  payload: UpdateAgencyPayload,
+): Promise<PicApiResult<{ agency: PicAgencyItem }>> {
+  return requestPicJson<{ agency: PicAgencyItem }>(
+    `/api/operator/agencies/${encodeURIComponent(agencyId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Gagal memperbarui instansi PIC.",
+  );
+}
+
+export function fetchOperatorUsers(): Promise<
+  PicApiResult<{ users: OperatorAccountItem[] }>
+> {
+  return requestPicJson<{ users: OperatorAccountItem[] }>(
+    "/api/operator/users",
+    undefined,
+    "Gagal memuat daftar akun operator.",
+  );
+}
+
+export function createOperatorUser(
+  payload: CreateOperatorUserPayload,
+): Promise<PicApiResult<{ user: OperatorAccountItem }>> {
+  return requestPicJson<{ user: OperatorAccountItem }>(
+    "/api/operator/users",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Gagal menambahkan akun operator.",
+  );
+}
+
+export function updateOperatorUser(
+  userId: string,
+  payload: UpdateOperatorUserPayload,
+): Promise<PicApiResult<{ user: OperatorAccountItem }>> {
+  return requestPicJson<{ user: OperatorAccountItem }>(
+    `/api/operator/users/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Gagal memperbarui akun operator.",
+  );
+}
