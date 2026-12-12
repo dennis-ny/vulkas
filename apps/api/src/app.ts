@@ -4,6 +4,8 @@ import { csrfOriginGuard, securityHeaders } from "./middleware";
 import { createCitizenRoutes } from "./routes/citizen";
 import {
   createOperatorAuthRoutes,
+  createOperatorDrillsRoutes,
+  createOperatorRadarRoutes,
   createOperatorUsersRoutes,
 } from "./routes/operator";
 
@@ -30,5 +32,7 @@ app.get("/api/health", (c) => {
 app.route("/api/citizen", createCitizenRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
+app.route("/api/operator/radar", createOperatorRadarRoutes());
+app.route("/api/operator/drills", createOperatorDrillsRoutes());
 
 export type AppType = typeof app;
