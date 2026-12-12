@@ -1,0 +1,506 @@
+import { randomInt } from "node:crypto";
+import { zValidator } from "@hono/zod-validator";
+import {
+  circleCodeSchema,
+  circleNameSchema,
+  formatCircleCode,
+  generateCircleCode,
+  nicknameSchema,
+  normalizeNickname,
+  parseDeviceLabel,
+} from "@vulkas/shared";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import {
+  clearSessionCookie,
+  createRateLimiter,
+  extractClientIp,
+  generateSessionToken,
+  hashSessionToken,
+  isProductionCookieMode,
+  readSessionCookie,
+  setSessionCookie,
+} from "../../middleware";
+import {
+  CircleCodeCollisionError,
+  createPrismaCircleStore,
+  JOIN_REQUEST_TTL_MS,
+  MAX_CIRCLE_MEMBERS,
+  MAX_PENDING_REQUESTS,
+  type CircleStore,
+  type JoinRequestRecord,
+} from "./store";
+
+const DEFAULT_APP_ORIGIN = "http://localhost:4321";
+const MAX_CODE_ATTEMPTS = 5;
+const TOUCH_THROTTLE_MS = 60_000;
+
+export const CREATE_RATE_LIMIT = { limit: 5, windowMs: 60 * 60_000 };
+export const JOIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60_000 };
+export const CODE_FAILURE_LIMIT = { limit: 30, windowMs: 60 * 60_000 };
+
+const createBodySchema = z
+  .object({
+    circle_name: circleNameSchema,
+    nickname: nicknameSchema,
+    consent: z.literal(true, {
+      errorMap: () => ({
+        message: "Persetujuan (consent: true) wajib diberikan.",
+      }),
+    }),
+  })
+  .strict();
+
+const joinBodySchema = z
+  .object({
+    code: circleCodeSchema,
+    nickname: nicknameSchema,
+    type: z.enum(["new", "device_change"]),
+    consent: z.literal(true, {
+      errorMap: () => ({
+        message: "Persetujuan (consent: true) wajib diberikan.",
+      }),
+    }),
+  })
+  .strict();
+
+export interface CircleRoutesOptions {
+  store?: CircleStore;
+  isProd?: boolean;
+  appOrigin?: string;
+  trustProxy?: boolean;
+  now?: () => number;
+  createRateLimit?: { limit: number; windowMs: number };
+  joinRateLimit?: { limit: number; windowMs: number };
+  codeFailureLimit?: { limit: number; windowMs: number };
+}
+
+function validationHook(
+  result: { success: boolean; error?: z.ZodError },
+  c: import("hono").Context,
+) {
+  if (!result.success) {
+    return c.json(
+      {
+        error: "VALIDATION_ERROR",
+        message:
+          result.error?.issues[0]?.message ??
+          "Data yang dikirim tidak valid.",
+      },
+      400,
+    );
+  }
+}
+
+function serializeRequest(r: JoinRequestRecord) {
+  return {
+    type: r.type,
+    nickname: r.nickname,
+    verification_code: r.verificationCode,
+    circle_name: r.circleName,
+    expires_at: r.expiresAt.toISOString(),
+  };
+}
+
+/**
+ * Lingkar Aman Keluarga — CIRCLE-01:
+ * buat lingkar, ajukan bergabung (anggota baru / pindah HP), status sesi, & undangan pengelola.
+ * Respons tidak pernah memuat daftar nama anggota lingkar.
+ */
+export function createCircleRoutes(options: CircleRoutesOptions = {}) {
+  const store = options.store ?? createPrismaCircleStore();
+  const isProd = options.isProd ?? isProductionCookieMode();
+  const now = options.now ?? (() => Date.now());
+  const appOrigin = (
+    options.appOrigin ??
+    process.env.APP_ORIGIN ??
+    DEFAULT_APP_ORIGIN
+  ).replace(/\/+$/, "");
+  const failCfg = options.codeFailureLimit ?? CODE_FAILURE_LIMIT;
+
+  const codeFailures = new Map<string, { count: number; resetAt: number }>();
+
+  const router = new Hono();
+
+  router.use(
+    "*",
+    bodyLimit({
+      maxSize: 10 * 1024,
+      onError: (c) =>
+        c.json(
+          {
+            error: "PAYLOAD_TOO_LARGE",
+            message: "Ukuran data yang dikirim terlalu besar.",
+          },
+          413,
+        ),
+    }),
+  );
+
+  function clientIp(c: import("hono").Context): string {
+    return extractClientIp(c, { trustProxy: options.trustProxy });
+  }
+
+  function failureCount(ip: string): number {
+    const b = codeFailures.get(ip);
+    if (!b || b.resetAt <= now()) return 0;
+    return b.count;
+  }
+
+  function recordFailure(ip: string) {
+    const t = now();
+    const b = codeFailures.get(ip);
+    if (!b || b.resetAt <= t) {
+      codeFailures.set(ip, { count: 1, resetAt: t + failCfg.windowMs });
+    } else {
+      b.count += 1;
+    }
+  }
+
+  async function revokeCurrentSession(c: import("hono").Context) {
+    const raw = readSessionCookie(c, "circle", isProd);
+    if (!raw) return;
+    const existing = await store.findSessionByTokenHash(hashSessionToken(raw));
+    if (existing && !existing.revoked) {
+      await store.revokeSession(existing.id, new Date(now()));
+    }
+  }
+
+  // ── POST /api/circles ────────────────────────────────────────────────
+  router.post(
+    "/",
+    createRateLimiter({
+      ...(options.createRateLimit ?? CREATE_RATE_LIMIT),
+      trustProxy: options.trustProxy,
+      now,
+    }),
+    zValidator("json", createBodySchema, validationHook),
+    async (c) => {
+      const body = c.req.valid("json");
+      const nowDate = new Date(now());
+      const token = generateSessionToken();
+      const tokenHash = hashSessionToken(token);
+
+      let created: Awaited<ReturnType<CircleStore["createCircleWithAdmin"]>> | null =
+        null;
+      for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
+        try {
+          created = await store.createCircleWithAdmin({
+            code: generateCircleCode(),
+            name: body.circle_name,
+            nickname: body.nickname,
+            nicknameNorm: normalizeNickname(body.nickname),
+            tokenHash,
+            now: nowDate,
+          });
+          break;
+        } catch (err) {
+          if (err instanceof CircleCodeCollisionError) continue;
+          throw err;
+        }
+      }
+      if (!created) {
+        return c.json(
+          {
+            error: "CODE_GENERATION_FAILED",
+            message: "Gagal membuat kode keluarga. Silakan coba lagi.",
+          },
+          503,
+        );
+      }
+
+      // Cabut sesi lama perangkat ini (bila ada) lalu pasang sesi baru
+      await revokeCurrentSession(c);
+      setSessionCookie(c, "circle", token, isProd);
+
+      return c.json(
+        {
+          circle: {
+            id: created.circle.id,
+            name: created.circle.name,
+            code: formatCircleCode(created.circle.code),
+          },
+          member: {
+            id: created.member.id,
+            nickname: created.member.nickname,
+            role: created.member.role,
+          },
+        },
+        201,
+      );
+    },
+  );
+
+  // ── POST /api/circles/join ───────────────────────────────────────────
+  router.post(
+    "/join",
+    createRateLimiter({
+      ...(options.joinRateLimit ?? JOIN_RATE_LIMIT),
+      trustProxy: options.trustProxy,
+      now,
+    }),
+    zValidator("json", joinBodySchema, validationHook),
+    async (c) => {
+      const ip = clientIp(c);
+      if (failureCount(ip) >= failCfg.limit) {
+        return c.json(
+          {
+            error: "TOO_MANY_ATTEMPTS",
+            message:
+              "Terlalu banyak percobaan kode yang salah. Coba lagi beberapa saat lagi.",
+          },
+          429,
+        );
+      }
+
+      const body = c.req.valid("json");
+      const nowDate = new Date(now());
+
+      const circle = await store.getCircleByCode(body.code);
+      if (!circle) {
+        recordFailure(ip);
+        return c.json(
+          {
+            error: "CODE_NOT_FOUND",
+            message: "Kode keluarga tidak ditemukan.",
+          },
+          404,
+        );
+      }
+
+      const nicknameNorm = normalizeNickname(body.nickname);
+      const existingMember = await store.findMemberByNickname(
+        circle.id,
+        nicknameNorm,
+      );
+      let targetMemberId: string | null = null;
+
+      if (body.type === "new") {
+        if (existingMember) {
+          return c.json(
+            {
+              error: "NAME_TAKEN",
+              message: `Nama '${body.nickname}' sudah ada di lingkar ini. Kalau Anda ganti HP, pilih 'Saya sudah pernah bergabung'.`,
+            },
+            409,
+          );
+        }
+        if ((await store.countMembers(circle.id)) >= MAX_CIRCLE_MEMBERS) {
+          return c.json(
+            {
+              error: "CIRCLE_FULL",
+              message: `Lingkar sudah penuh (maksimal ${MAX_CIRCLE_MEMBERS} anggota).`,
+            },
+            409,
+          );
+        }
+      } else {
+        if (!existingMember) {
+          return c.json(
+            {
+              error: "NAME_NOT_FOUND",
+              message: `Nama '${body.nickname}' tidak ada di lingkar ini. Coba nama lain, atau gabung sebagai anggota baru.`,
+            },
+            404,
+          );
+        }
+        const pendingForTarget = await store.findPendingDeviceChange(
+          circle.id,
+          existingMember.id,
+          nowDate,
+        );
+        if (pendingForTarget) {
+          return c.json(
+            {
+              error: "REQUEST_ALREADY_PENDING",
+              message: `Permintaan untuk ${existingMember.nickname} sudah dikirim, tunggu persetujuan pengelola.`,
+            },
+            409,
+          );
+        }
+        targetMemberId = existingMember.id;
+      }
+
+      if (
+        (await store.countPendingRequests(circle.id, nowDate)) >=
+        MAX_PENDING_REQUESTS
+      ) {
+        return c.json(
+          {
+            error: "TOO_MANY_PENDING",
+            message:
+              "Sudah ada terlalu banyak permintaan yang menunggu. Minta pengelola memproses permintaan terlebih dahulu.",
+          },
+          429,
+        );
+      }
+
+      // Cabut sesi lama perangkat ini sebelum membuat sesi baru
+      await revokeCurrentSession(c);
+
+      const token = generateSessionToken();
+      const request = await store.createJoinRequestWithSession({
+        circleId: circle.id,
+        nickname: body.nickname,
+        nicknameNorm,
+        type: body.type,
+        targetMemberId,
+        verificationCode: String(randomInt(10, 100)),
+        deviceLabel: parseDeviceLabel(c.req.header("user-agent")),
+        expiresAt: new Date(nowDate.getTime() + JOIN_REQUEST_TTL_MS),
+        tokenHash: hashSessionToken(token),
+        now: nowDate,
+      });
+
+      setSessionCookie(c, "circle", token, isProd);
+      return c.json(
+        { state: "pending", request: serializeRequest(request) },
+        201,
+      );
+    },
+  );
+
+  // ── GET /api/circles/me ──────────────────────────────────────────────
+  router.get("/me", async (c) => {
+    const raw = readSessionCookie(c, "circle", isProd);
+    if (!raw) return c.json({ state: "anonymous" });
+
+    const session = await store.findSessionByTokenHash(hashSessionToken(raw));
+    if (!session) {
+      clearSessionCookie(c, "circle", isProd);
+      return c.json({ state: "anonymous" });
+    }
+
+    if (session.revoked) {
+      return c.json({
+        state: "revoked",
+        message:
+          "Perangkat ini sudah tidak terhubung ke lingkar. Hubungi pengelola atau gabung kembali.",
+      });
+    }
+
+    const nowDate = new Date(now());
+
+    if (session.memberId) {
+      const member = await store.getMember(session.memberId);
+      const circle = member ? await store.getCircle(member.circleId) : null;
+      if (!member || !circle) {
+        clearSessionCookie(c, "circle", isProd);
+        return c.json({ state: "anonymous" });
+      }
+      if (nowDate.getTime() - session.lastSeenAt.getTime() >= TOUCH_THROTTLE_MS) {
+        await store.touchSession(session.id, member.id, nowDate);
+      }
+      return c.json({
+        state: "active",
+        circle: {
+          id: circle.id,
+          name: circle.name,
+          // Kode lingkar hanya terlihat oleh pengelola
+          ...(member.role === "admin"
+            ? { code: formatCircleCode(circle.code) }
+            : {}),
+        },
+        member: {
+          id: member.id,
+          nickname: member.nickname,
+          role: member.role,
+        },
+      });
+    }
+
+    if (session.joinRequestId) {
+      const request = await store.getJoinRequest(session.joinRequestId);
+      if (!request) {
+        clearSessionCookie(c, "circle", isProd);
+        return c.json({ state: "anonymous" });
+      }
+
+      let status = request.status;
+      if (status === "pending" && request.expiresAt.getTime() <= nowDate.getTime()) {
+        await store.markJoinRequestExpired(request.id);
+        status = "expired";
+      }
+
+      if (status === "rejected") {
+        return c.json({
+          state: "rejected",
+          request: serializeRequest(request),
+          message: "Permintaan bergabung ditolak pengelola lingkar.",
+        });
+      }
+      if (status === "expired") {
+        return c.json({
+          state: "expired",
+          request: serializeRequest(request),
+          message: "Permintaan bergabung sudah kedaluwarsa. Silakan ajukan ulang.",
+        });
+      }
+      return c.json({ state: "pending", request: serializeRequest(request) });
+    }
+
+    return c.json({ state: "anonymous" });
+  });
+
+  // ── POST /api/circles/me/clear ───────────────────────────────────────
+  router.post("/me/clear", async (c) => {
+    await revokeCurrentSession(c);
+    clearSessionCookie(c, "circle", isProd);
+    return c.json({ state: "anonymous" });
+  });
+
+  // ── GET /api/circles/invite (khusus pengelola) ───────────────────────
+  router.get("/invite", async (c) => {
+    const raw = readSessionCookie(c, "circle", isProd);
+    const session = raw
+      ? await store.findSessionByTokenHash(hashSessionToken(raw))
+      : null;
+    if (!session || session.revoked || !session.memberId) {
+      return c.json(
+        {
+          error: "UNAUTHORIZED",
+          message: "Anda belum tergabung dalam lingkar mana pun.",
+        },
+        401,
+      );
+    }
+
+    const member = await store.getMember(session.memberId);
+    if (!member) {
+      return c.json(
+        { error: "UNAUTHORIZED", message: "Sesi lingkar tidak valid." },
+        401,
+      );
+    }
+    if (member.role !== "admin") {
+      return c.json(
+        {
+          error: "FORBIDDEN",
+          message: "Hanya pengelola lingkar yang dapat melihat kode undangan.",
+        },
+        403,
+      );
+    }
+
+    const circle = await store.getCircle(member.circleId);
+    if (!circle) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Lingkar tidak ditemukan." },
+        404,
+      );
+    }
+
+    const url = `${appOrigin}/j/${circle.code}`;
+    const display = formatCircleCode(circle.code);
+    const text = `Ayo bergabung ke Lingkar Aman "${circle.name}". Kode keluarga: ${display}. Buka: ${url}`;
+
+    return c.json({
+      url,
+      code_display: display,
+      wa_url: `https://wa.me/?text=${encodeURIComponent(text)}`,
+    });
+  });
+
+  return router;
+}

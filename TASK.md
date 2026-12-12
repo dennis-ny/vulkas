@@ -369,7 +369,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟢 JALUR B — Pilar 2: Lingkar Aman Keluarga
 
-### - [ ] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP
+### - [x] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #82 | **Branch:** `feat/CIRCLE-01-circle-create-join-api` | **Depends on:** `CORE-05, CORE-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.1–7.4 & 7.6)
 - **Tujuan Singkat:** Memungkinkan keluarga membuat grup privat berkode 6 karakter dan mengajukan bergabung (anggota baru maupun pindah HP) menggunakan angka verifikasi 2 digit tanpa membocorkan daftar anggota.

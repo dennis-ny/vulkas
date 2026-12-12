@@ -1,22 +1,23 @@
-import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
+import { Hono } from "hono";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
 import {
   createDrillEmergencyPushHandler,
   createEmergencyPushSender,
 } from "./push";
+import { createCircleRoutes } from "./routes/circles";
 import {
   createCitizenRoutes,
   createPrismaCitizenStore,
 } from "./routes/citizen";
-import { createPublicRiskRoutes } from "./routes/public";
 import {
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
   createOperatorRadarRoutes,
   createOperatorUsersRoutes,
 } from "./routes/operator";
+import { createPublicRiskRoutes } from "./routes/public";
 import { createVolcano3dRoutes } from "./volcano3d";
 
 function resolveDataMode(): DataMode {
@@ -57,6 +58,7 @@ app.route(
     },
   }),
 );
+app.route("/api/circles", createCircleRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
