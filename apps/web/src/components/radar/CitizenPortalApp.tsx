@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleTabApp } from "@/components/circle";
 import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
 import { PublicRecommendationsTab } from "@/components/public";
-import type { DataSourceMode } from "@/components/shared";
+import { type DataSourceMode, PwaInstallBanner } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
 import {
   type ActiveEmergencyDto,
@@ -144,6 +144,27 @@ export function CitizenPortalApp({
 
     return () => {
       active = false;
+    };
+  }, [applyMeResponse]);
+
+  // Tangani klik notifikasi Web Push dari Service Worker agar langsung memfokuskan layar darurat
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === "VULKAS_PUSH_CLICK") {
+        void fetchCitizenMe().then((me) => {
+          applyMeResponse(me);
+          if (me?.active_emergency) {
+            setManualAlarmOpen(true);
+          }
+        });
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
     };
   }, [applyMeResponse]);
 
@@ -495,18 +516,30 @@ export function CitizenPortalApp({
   }
 
   const risikoPanel = (
-    <CitizenMyRiskView
-      device={device}
-      vulnerability={vulnerability}
-      riskProfile={riskProfile}
-      activeEmergency={activeEmergency}
-      externalUserCoords={lastKnownCoords}
-      locationNotice={locationNotice}
-      onOpenProfile={() => setProfileSheetOpen(true)}
-      onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
-      onLocationUpdated={handleLocationUpdated}
-      onLocationErrorNotice={setLocationNotice}
-    />
+    <div className="space-y-4">
+      <PwaInstallBanner
+        deviceRegistered={Boolean(device)}
+        onPushMessage={(msg, ok) => {
+          if (ok) {
+            toast.success(msg);
+          } else {
+            toast.error(msg);
+          }
+        }}
+      />
+      <CitizenMyRiskView
+        device={device}
+        vulnerability={vulnerability}
+        riskProfile={riskProfile}
+        activeEmergency={activeEmergency}
+        externalUserCoords={lastKnownCoords}
+        locationNotice={locationNotice}
+        onOpenProfile={() => setProfileSheetOpen(true)}
+        onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
+        onLocationUpdated={handleLocationUpdated}
+        onLocationErrorNotice={setLocationNotice}
+      />
+    </div>
   );
 
   return (

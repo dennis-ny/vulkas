@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "VULKAS — Tanggap Darurat Gunung Api",
+  "short_name": "VULKAS",
+  "description": "Ekosistem tanggap darurat gunung api, radar evakuasi, lingkar aman keluarga, dan simulasi 3D berbasis MAGMA Indonesia, PVMBG.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F0B2C",
+  "theme_color": "#0F0B2C",
+  "lang": "id",
+  "categories": ["utilities", "weather", "navigation"],
+  "icons": [
+    {
+      "src": "/icons/vulkas-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/vulkas-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/vulkas-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/vulkas-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -636,7 +636,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 3 — Integrasi Akhir, PWA, Audit Keamanan (7%), & Pengumpulan (`P2`)
 
-### - [ ] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
+### - [x] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
 - **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4), `docs/radar_evakuasi/radar-evakuasi-technical-spec.md`
 - **Tujuan Singkat:** Menjadikan aplikasi warga dapat di-install ke layar utama ponsel sebagai PWA penuh dengan dukungan Web Push dan cache aset statis yang aman.
