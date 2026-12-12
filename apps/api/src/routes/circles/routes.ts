@@ -23,6 +23,18 @@ import {
   setSessionCookie,
 } from "../../middleware";
 import {
+  createGeohazardCacheManager,
+  type GeohazardCacheManager,
+} from "../../risk";
+import {
+  CIRCLE_LOCATION_RATE_LIMIT_MS,
+  registerCircleStateRoutes,
+} from "./state-routes";
+import {
+  createPrismaCircleStateStore,
+  type CircleStateStore,
+} from "./state-store";
+import {
   CircleCodeCollisionError,
   createPrismaCircleStore,
   JOIN_REQUEST_TTL_MS,
@@ -70,6 +82,8 @@ const joinBodySchema = z
 
 export interface CircleRoutesOptions {
   store?: CircleStore;
+  stateStore?: CircleStateStore;
+  geohazardCache?: GeohazardCacheManager;
   isProd?: boolean;
   appOrigin?: string;
   trustProxy?: boolean;
@@ -78,6 +92,7 @@ export interface CircleRoutesOptions {
   joinRateLimit?: { limit: number; windowMs: number };
   codeFailureLimit?: { limit: number; windowMs: number };
   adminRateLimit?: { limit: number; windowMs: number };
+  locationRateLimitMs?: number;
 }
 
 function validationHook(
@@ -114,6 +129,9 @@ function serializeRequest(r: JoinRequestRecord) {
  */
 export function createCircleRoutes(options: CircleRoutesOptions = {}) {
   const store = options.store ?? createPrismaCircleStore();
+  const stateStore = options.stateStore ?? createPrismaCircleStateStore();
+  const geohazardCache =
+    options.geohazardCache ?? createGeohazardCacheManager();
   const isProd = options.isProd ?? isProductionCookieMode();
   const now = options.now ?? (() => Date.now());
   const appOrigin = (
@@ -788,6 +806,16 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
 
     clearSessionCookie(c, "circle", isProd);
     return c.json({ dissolved: true });
+  });
+
+  // CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & Share Text
+  registerCircleStateRoutes(router, {
+    stateStore,
+    geohazardCache,
+    now,
+    locationRateLimitMs:
+      options.locationRateLimitMs ?? CIRCLE_LOCATION_RATE_LIMIT_MS,
+    requireActiveMember,
   });
 
   return router;
