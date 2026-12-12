@@ -353,7 +353,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Begitu Drill Level IV dipicu operator, HP warga yang sedang membuka aplikasi langsung menampilkan layar `W-03` & membunyikan sirene dalam hitungan detik, dan menekan satu tombol kondisi langsung menghentikan sirene serta mengirim titik GPS.
 
-### - [ ] RADAR-08: [Radar-UI Operator] Tab *Radar Evakuasi* di Dashboard Pusdalops & Modal Simulasi Drill (`R-01`..`R-03`)
+### - [x] RADAR-08: [Radar-UI Operator] Tab *Radar Evakuasi* di Dashboard Pusdalops & Modal Simulasi Drill (`R-01`..`R-03`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #81 | **Branch:** `feat/RADAR-08-operator-radar-dashboard-ui` | **Depends on:** `SETUP-08, RADAR-03`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`..`R-03`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
 - **Tujuan Singkat:** Menampilkan peta pemantauan *real-time* titik warga berdasarkan warna kategori kerentanan, kesegaran sinyal GPS, filter cepat, dan statistik jiwa bagi petugas Pusdalops.
