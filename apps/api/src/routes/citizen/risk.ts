@@ -9,7 +9,7 @@ import {
 } from "@vulkas/shared";
 import type { VolcanoCacheRecord } from "./store";
 
-export const NEAREST_VOLCANO_RADIUS_KM = 30;
+export const NEAREST_VOLCANO_RADIUS_KM = 40;
 
 export interface CitizenRiskProfile {
   grid_key: string;

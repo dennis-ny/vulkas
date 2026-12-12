@@ -22,6 +22,7 @@ import {
   SAFETY_STATUS_LABELS,
   shouldShowFullScreenAlarm,
 } from "@/lib/emergency-alarm";
+import { clearEmergencyNotifications } from "@/lib/pwa";
 import { CitizenEmergencyAlarmOverlay } from "./CitizenEmergencyAlarmOverlay";
 import { CitizenMyRiskView } from "./CitizenMyRiskView";
 import {
@@ -90,6 +91,9 @@ export function CitizenPortalApp({
       } else {
         setDrillActive(false);
         setDrillVolcanoName(undefined);
+        if (!emergency) {
+          void clearEmergencyNotifications();
+        }
       }
     },
     [],
@@ -110,6 +114,9 @@ export function CitizenPortalApp({
         const nextEmergency = me.active_emergency ?? null;
         setActiveEmergency(nextEmergency);
         syncDrillBanner(nextEmergency);
+        if (!nextEmergency) {
+          setManualAlarmOpen(false);
+        }
         setShowOnboarding(false);
         setRecheckClockMs(Date.now());
       }
@@ -153,7 +160,11 @@ export function CitizenPortalApp({
       return;
     }
     const handleSwMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === "VULKAS_PUSH_CLICK") {
+      if (
+        event.data &&
+        (event.data.type === "VULKAS_PUSH_CLICK" ||
+          event.data.type === "VULKAS_PUSH_RECEIVED")
+      ) {
         void fetchCitizenMe().then((me) => {
           applyMeResponse(me);
           if (me?.active_emergency) {
@@ -167,6 +178,33 @@ export function CitizenPortalApp({
       navigator.serviceWorker.removeEventListener("message", handleSwMessage);
     };
   }, [applyMeResponse]);
+
+  // Sinkronisasi cepat saat tab kembali aktif & polling ringan (4 dtk) HANYA ketika darurat/drill sedang aktif
+  // agar pita kuning & overlay langsung hilang walau SSE mobile sempat terputus oleh proxy/jaringan
+  const hasActiveEmergency = activeEmergency !== null;
+  useEffect(() => {
+    if (!device?.id || typeof window === "undefined") return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchCitizenMe().then((me) => applyMeResponse(me));
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    if (hasActiveEmergency) {
+      pollTimer = setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        void fetchCitizenMe().then((me) => applyMeResponse(me));
+      }, 4_000);
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (pollTimer !== null) clearInterval(pollTimer);
+    };
+  }, [device?.id, hasActiveEmergency, applyMeResponse]);
 
   // Koneksi SSE 1-arah `/api/events/citizen` selama perangkat warga terdaftar
   const registeredDeviceId = device?.id ?? null;
@@ -217,6 +255,7 @@ export function CitizenPortalApp({
         setManualAlarmOpen(false);
         setDismissedExitedIncident(null);
         setDismissedStaleIncident(null);
+        void clearEmergencyNotifications();
         toast.info(
           cleared.is_drill
             ? "Simulasi latihan evakuasi telah dihentikan oleh Pusdalops."
@@ -519,6 +558,7 @@ export function CitizenPortalApp({
     <div className="space-y-4">
       <PwaInstallBanner
         deviceRegistered={Boolean(device)}
+        serverPushSubscribed={Boolean(device?.push_subscribed)}
         onPushMessage={(msg, ok) => {
           if (ok) {
             toast.success(msg);

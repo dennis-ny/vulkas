@@ -8,6 +8,7 @@ import {
   isStandalonePwa,
   requestPersistentStorage,
   subscribeCitizenWebPush,
+  syncExistingBrowserPushSubscription,
   type WebPushStatus,
 } from "@/lib/pwa";
 
@@ -19,6 +20,8 @@ interface BeforeInstallPromptEvent extends Event {
 export interface PwaInstallBannerProps {
   /** Apakah perangkat warga sudah terdaftar (agar tombol aktifkan Web Push tampil). */
   deviceRegistered?: boolean;
+  /** Apakah server sudah menyimpan langganan Web Push perangkat ini. */
+  serverPushSubscribed?: boolean;
   /** Callback notifikasi ringan (toast) saat status push berubah. */
   onPushMessage?: (message: string, ok: boolean) => void;
 }
@@ -28,6 +31,7 @@ const DISMISS_PUSH_KEY = "vulkas_pwa_push_dismissed";
 
 export function PwaInstallBanner({
   deviceRegistered = false,
+  serverPushSubscribed = false,
   onPushMessage,
 }: PwaInstallBannerProps) {
   const [deferredPrompt, setDeferredPrompt] =
@@ -75,9 +79,15 @@ export function PwaInstallBanner({
     void requestPersistentStorage();
 
     Promise.all([fetchPushPublicKey(), getBrowserPushStatus()]).then(
-      ([keyInfo, status]) => {
+      async ([keyInfo, status]) => {
         if (!active) return;
         setVapidEnabled(keyInfo.enabled);
+        if (keyInfo.enabled && status === "subscribed" && !serverPushSubscribed) {
+          const synced = await syncExistingBrowserPushSubscription();
+          if (!active) return;
+          setPushStatus(synced ? "subscribed" : "unsubscribed");
+          return;
+        }
         setPushStatus(status);
       },
     );
@@ -85,7 +95,7 @@ export function PwaInstallBanner({
     return () => {
       active = false;
     };
-  }, [deviceRegistered]);
+  }, [deviceRegistered, serverPushSubscribed]);
 
   async function handleInstallClick() {
     if (!deferredPrompt) return;

@@ -92,7 +92,7 @@ flowchart TD
   - Selama layar ini terbuka, lokasi diperbarui ke server setiap berpindah ≥ 200 m atau setiap 5 menit (pada kondisi normal), dan setiap 30–60 detik saat Mode Darurat Level IV / Drill aktif.
 
 ### W-03 Alarm Darurat Layar Penuh (*Full-Screen Emergency Takeover*)
-- **Kapan muncul:** otomatis menutup seluruh layar saat gunung tempat warga berada (`≤ 30 km` dari puncak) berstatus **Level IV (Awas)** — atau saat **Simulasi Drill Level IV** dipicu operator — dan warga belum mengirim konfirmasi kondisi untuk kejadian tersebut.
+- **Kapan muncul:** otomatis menutup seluruh layar saat gunung tempat warga berada (`≤ 40 km` dari puncak) berstatus **Level IV (Awas)** — atau saat **Simulasi Drill Level IV** dipicu operator (termasuk mode siaran ke semua perangkat) — dan warga belum mengirim konfirmasi kondisi untuk kejadian tersebut.
 - **Perilaku perangkat:**
   - Layar dikunci tetap menyala (*Screen Wake Lock*).
   - Ponsel bergetar berpola darurat dan membunyikan **sirene peringatan** (*Web Audio API*). Tersedia tombol kecil **"Bisukan Suara"** di pojok kanan atas agar warga lansia tidak panik, tetapi layar konfirmasi tetap terbuka.
@@ -140,7 +140,7 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
   - Dropdown pencarian 69 gunung api (diurutkan Level IV → Level I, gunung dengan Drill aktif dinaikkan ke paling atas dengan tag `[DRILL]`).
   - Tombol pintas **`Buka Kontur 3D Gunung Ini`** (membuka tampilan `/3d?code={code}&embed=1`).
 - **3. Empat Kartu Statistik Ringkas Kawasan Gunung Terpilih:**
-  - **Total Perangkat Terdeteksi** (dalam radius pantau 30 km, aktif ≤ 24 jam)
+  - **Total Perangkat Terdeteksi** (dalam radius pantau 40 km, aktif ≤ 24 jam)
   - **Di Dalam Radius Larangan Resmi**
   - **Kelompok Rentan** (jumlah Lansia + Disabilitas + Ibu Hamil di kawasan tersebut)
   - **Butuh Bantuan Aktif** (hanya menghitung yang masih di lokasi / belum keluar radius)

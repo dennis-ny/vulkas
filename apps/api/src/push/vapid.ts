@@ -30,6 +30,7 @@ export interface EmergencyPushInput {
   incidentRef: string;
   drillId?: string | null;
   drillExpiresAt?: Date | string | null;
+  broadcastAll?: boolean;
 }
 
 export interface EmergencyPushPayload {
@@ -82,7 +83,9 @@ export interface EmergencyPushLogger {
 export interface EmergencyPushSenderOptions {
   store: Pick<
     CitizenStore,
-    "listPushSubscribersByVolcano" | "clearPushSubscription"
+    | "listPushSubscribersByVolcano"
+    | "listAllPushSubscribers"
+    | "clearPushSubscription"
   >;
   vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
   transport?: PushTransport;
@@ -313,9 +316,10 @@ export function createEmergencyPushSender(
         };
       }
 
-      const subscribers = await options.store.listPushSubscribersByVolcano(
-        input.volcanoCode,
-      );
+      const subscribers =
+        input.broadcastAll && options.store.listAllPushSubscribers
+          ? await options.store.listAllPushSubscribers()
+          : await options.store.listPushSubscribersByVolcano(input.volcanoCode);
       const payload = buildEmergencyPushPayload(input);
       if (subscribers.length === 0) {
         return {
@@ -389,6 +393,7 @@ export function createDrillEmergencyPushHandler(
         incidentRef: event.incident_ref,
         drillId: event.drill_id,
         drillExpiresAt: event.expires_at,
+        broadcastAll: Boolean(event.broadcast_all),
       });
     } catch (err) {
       logger.error(

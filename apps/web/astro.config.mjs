@@ -40,6 +40,7 @@ export default defineConfig({
       ],
     },
     server: {
+      allowedHosts: [".trycloudflare.com"],
       proxy: {
         "/api": {
           target: apiProxyTarget,
