@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ChevronRight,
   Compass,
+  ExternalLink,
+  FileText,
   MapPin,
   RefreshCw,
   SlidersHorizontal,
@@ -19,6 +21,12 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui";
 import {
   type CircleStateResponse,
@@ -106,6 +114,7 @@ export function CitizenMyRiskView({
   );
   const [sheetHeightPct, setSheetHeightPct] = useState(36);
   const [isDraggingSheet, setIsDraggingSheet] = useState(false);
+  const [recSourceOpen, setRecSourceOpen] = useState(false);
 
   const dragStartRef = useRef<{ startY: number; startPct: number } | null>(
     null,
@@ -511,9 +520,13 @@ export function CitizenMyRiskView({
               </div>
 
               {volcanoDetail?.recommendation_date && (
-                <span className="text-xs font-medium text-white/90 tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => setRecSourceOpen(true)}
+                  className="cursor-pointer text-xs font-medium text-white/90 underline decoration-accent/70 decoration-dotted underline-offset-4 tabular-nums transition-colors hover:text-accent"
+                >
                   Rekomendasi {volcanoDetail.recommendation_date.slice(0, 10)}
-                </span>
+                </button>
               )}
             </div>
 
@@ -541,11 +554,17 @@ export function CitizenMyRiskView({
                       .toFixed(1)
                       .replace(".", ",")}{" "}
                     km arah {riskProfile.volcano.sector_name} dari puncak •{" "}
-                    {activePrimaryRadiusKm !== null
-                      ? riskProfile.exclusion.inside_primary_zone
-                        ? `Di dalam radius larangan utama ${activePrimaryRadiusKm} km`
-                        : `Di luar radius larangan utama ${activePrimaryRadiusKm} km`
-                      : "Radius larangan: lihat rekomendasi resmi"}
+                    <button
+                      type="button"
+                      onClick={() => setRecSourceOpen(true)}
+                      className="inline cursor-pointer text-left font-bold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                    >
+                      {activePrimaryRadiusKm !== null
+                        ? riskProfile.exclusion.inside_primary_zone
+                          ? `Di dalam radius larangan utama ${activePrimaryRadiusKm} km`
+                          : `Di luar radius larangan utama ${activePrimaryRadiusKm} km`
+                        : "Radius larangan: lihat rekomendasi resmi"}
+                    </button>
                   </p>
 
                   {riskProfile.exclusion.sector_warnings.map((warning) => (
@@ -563,11 +582,15 @@ export function CitizenMyRiskView({
                     className="size-4 shrink-0 text-accent"
                     aria-hidden="true"
                   />
-                  <span>
+                  <button
+                    type="button"
+                    onClick={() => setRecSourceOpen(true)}
+                    className="cursor-pointer text-left font-semibold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                  >
                     {activePrimaryRadiusKm !== null
                       ? `Radius larangan utama resmi: ${activePrimaryRadiusKm} km dari puncak`
                       : "Radius larangan: lihat teks rekomendasi resmi PVMBG"}
-                  </span>
+                  </button>
                 </p>
               )}
             </div>
@@ -849,6 +872,82 @@ export function CitizenMyRiskView({
         )}
         </div>
       </section>
+
+      {/* Modal Sumber Rekomendasi Resmi MAGMA */}
+      <Dialog open={recSourceOpen} onOpenChange={setRecSourceOpen}>
+        <DialogContent className="max-h-[85dvh] max-w-[520px] overflow-y-auto rounded-[24px]">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <VolcanoLevelBadge level={activeVolcanoLevel} />
+              {volcanoDetail?.recommendation_date && (
+                <Badge variant="outline" className="tabular-nums">
+                  Laporan {volcanoDetail.recommendation_date.slice(0, 10)}
+                </Badge>
+              )}
+            </div>
+            <DialogTitle className="mt-1 flex items-center gap-2 text-lg">
+              <FileText className="size-4 text-primary" aria-hidden="true" />
+              <span>Sumber Rekomendasi Resmi — G. {activeVolcanoName}</span>
+            </DialogTitle>
+            <DialogDescription>
+              Kutipan teks rekomendasi resmi dari laporan MAGMA Indonesia
+              (PVMBG) yang menjadi dasar perhitungan radius larangan pada peta.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {activePrimaryRadiusKm !== null && (
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs font-bold text-foreground">
+                Radius larangan utama terekstrak:{" "}
+                <span className="text-primary">
+                  {activePrimaryRadiusKm} km dari puncak/kawah
+                </span>
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-border bg-muted/40 p-4 text-xs leading-relaxed text-foreground">
+              <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                Teks Rekomendasi Original MAGMA Indonesia (PVMBG)
+              </p>
+              <p className="whitespace-pre-line">
+                {volcanoDetail?.recommendation_text?.trim() ||
+                  "Teks rekomendasi resmi belum tersedia untuk gunung api ini."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-ink px-3.5 py-2.5 text-[11px] leading-relaxed text-white/85">
+              <p className="font-bold text-white">
+                Sumber: MAGMA Indonesia, PVMBG
+                {volcanoDetail?.recommendation_date
+                  ? ` · Diperbarui ${volcanoDetail.recommendation_date.slice(0, 10)}`
+                  : ""}
+              </p>
+              <p className="mt-0.5 text-white/75">
+                Aplikasi ini bukan merupakan kanal peringatan resmi PVMBG.
+                Selalu ikuti arahan resmi PVMBG dan BPBD setempat.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 pt-1">
+            <a
+              href={`/3d?code=${encodeURIComponent(volcanoDetail?.code ?? riskProfile?.volcano?.code ?? DEFAULT_PREVIEW_VOLCANO)}`}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-bold text-primary no-underline transition-colors hover:bg-muted"
+            >
+              <span>Buka Kontur 3D</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setRecSourceOpen(false)}
+            >
+              Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
