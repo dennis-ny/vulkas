@@ -327,57 +327,63 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
             404,
           );
         }
-        const pendingForTarget = await store.findPendingDeviceChange(
-          circle.id,
-          existingMember.id,
-          nowDate,
-        );
-        if (pendingForTarget) {
-          return c.json(
-            {
-              error: "REQUEST_ALREADY_PENDING",
-              message: `Permintaan untuk ${existingMember.nickname} sudah dikirim, tunggu persetujuan pengelola.`,
-            },
-            409,
-          );
-        }
         targetMemberId = existingMember.id;
-      }
-
-      if (
-        (await store.countPendingRequests(circle.id, nowDate)) >=
-        MAX_PENDING_REQUESTS
-      ) {
-        return c.json(
-          {
-            error: "TOO_MANY_PENDING",
-            message:
-              "Sudah ada terlalu banyak permintaan yang menunggu. Minta pengelola memproses permintaan terlebih dahulu.",
-          },
-          429,
-        );
       }
 
       // Cabut sesi lama perangkat ini sebelum membuat sesi baru
       await revokeCurrentSession(c);
 
       const token = generateSessionToken();
-      const request = await store.createJoinRequestWithSession({
+      const joined = await store.joinCircleDirectly({
         circleId: circle.id,
         nickname: body.nickname,
         nicknameNorm,
         type: body.type,
         targetMemberId,
-        verificationCode: String(randomInt(10, 100)),
         deviceLabel: parseDeviceLabel(c.req.header("user-agent")),
-        expiresAt: new Date(nowDate.getTime() + JOIN_REQUEST_TTL_MS),
         tokenHash: hashSessionToken(token),
         now: nowDate,
       });
 
+      if (!joined.ok) {
+        if (joined.code === "CIRCLE_FULL") {
+          return c.json(
+            {
+              error: "CIRCLE_FULL",
+              message: `Lingkar sudah penuh (maksimal ${MAX_CIRCLE_MEMBERS} anggota).`,
+            },
+            409,
+          );
+        }
+        if (joined.code === "NAME_TAKEN") {
+          return c.json(
+            {
+              error: "NAME_TAKEN",
+              message: `Nama '${body.nickname}' sudah ada di lingkar ini. Kalau Anda ganti HP, pilih 'Saya sudah pernah bergabung'.`,
+            },
+            409,
+          );
+        }
+        return c.json(
+          {
+            error: "NAME_NOT_FOUND",
+            message: `Nama '${body.nickname}' tidak ada di lingkar ini.`,
+          },
+          404,
+        );
+      }
+
       setSessionCookie(c, "circle", token, isProd);
       return c.json(
-        { state: "pending", request: serializeRequest(request) },
+        {
+          state: "active",
+          circle: { id: circle.id, name: circle.name },
+          member: {
+            id: joined.member.id,
+            nickname: joined.member.nickname,
+            role: joined.member.role,
+          },
+        },
         201,
       );
     },

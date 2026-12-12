@@ -254,7 +254,11 @@ export async function joinCircle(input: {
   type: "new" | "device_change";
   consent: true;
 }): Promise<
-  | { ok: true; request: CirclePendingRequestDto }
+  | {
+      ok: true;
+      circle: { id: string; name: string };
+      member: { id: string; nickname: string; role: "admin" | "member" };
+    }
   | { ok: false; error?: string; message: string }
 > {
   try {
@@ -270,21 +274,22 @@ export async function joinCircle(input: {
     const body = (await res.json().catch(() => null)) as
       | {
           state?: string;
-          request?: CirclePendingRequestDto;
+          circle?: { id: string; name: string };
+          member?: { id: string; nickname: string; role: "admin" | "member" };
           error?: string;
           message?: string;
         }
       | null;
-    if (!res.ok || !body?.request) {
+    if (!res.ok || !body?.circle || !body?.member) {
       return {
         ok: false,
         error: body?.error,
         message:
           body?.message ??
-          "Gagal mengirim permintaan bergabung. Silakan coba lagi.",
+          "Gagal bergabung ke lingkar. Silakan coba lagi.",
       };
     }
-    return { ok: true, request: body.request };
+    return { ok: true, circle: body.circle, member: body.member };
   } catch {
     return {
       ok: false,

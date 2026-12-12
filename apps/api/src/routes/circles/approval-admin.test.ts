@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { normalizeNickname } from "@vulkas/shared";
 import { Hono } from "hono";
-import { csrfOriginGuard, getSessionCookieName } from "../../middleware";
+import {
+  csrfOriginGuard,
+  generateSessionToken,
+  getSessionCookieName,
+  hashSessionToken,
+} from "../../middleware";
 import {
   createCircleRoutes,
   createJoinRequestCleanupScheduler,
@@ -47,13 +53,47 @@ function buildHarness(initialNowMs = Date.parse("2026-12-12T10:00:00.000Z")) {
       const text = await res.text();
       return { status: res.status, text, json: text ? JSON.parse(text) : null };
     }
-    return { call };
+    function setRawCookie(token: string) {
+      cookie = `${COOKIE}=${token}`;
+    }
+    return { call, setRawCookie };
+  }
+
+  async function seedPending(
+    dev: ReturnType<typeof device>,
+    code: string,
+    nickname: string,
+    type: "new" | "device_change" = "new",
+  ) {
+    const circle = await store.getCircleByCode(code);
+    if (!circle) throw new Error(`Circle ${code} not found`);
+    const nicknameNorm = normalizeNickname(nickname);
+    const targetMember =
+      type === "device_change"
+        ? await store.findMemberByNickname(circle.id, nicknameNorm)
+        : null;
+    const token = generateSessionToken();
+    const req = await store.createJoinRequestWithSession({
+      circleId: circle.id,
+      nickname,
+      nicknameNorm,
+      type,
+      targetMemberId: targetMember?.id ?? null,
+      verificationCode: "47",
+      deviceLabel: "Android · Chrome",
+      expiresAt: new Date(nowMs + 24 * 60 * 60_000),
+      tokenHash: hashSessionToken(token),
+      now: new Date(nowMs),
+    });
+    dev.setRawCookie(token);
+    return req;
   }
 
   return {
     app,
     store,
     device,
+    seedPending,
     getNow: () => new Date(nowMs),
     advanceMs: (ms: number) => {
       nowMs += ms;
@@ -83,14 +123,8 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
 
     // 1. Ibu mengajukan bergabung sebagai anggota baru
     const ibu = h.device();
-    const joinIbu = await ibu.call("POST", "/join", {
-      code: rawCode,
-      nickname: "Ibu",
-      type: "new",
-      consent: true,
-    });
-    expect(joinIbu.status).toBe(201);
-    const ibuReqId = h.store.listAllRequests()[0]!.id;
+    const ibuReq = await h.seedPending(ibu, rawCode, "Ibu", "new");
+    const ibuReqId = ibuReq.id;
 
     // Ayah menyetujui Ibu -> Ibu menjadi anggota aktif
     const approveIbu = await ayahOld.call(
@@ -120,16 +154,8 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
 
     // 3. Ayah pindah HP (device_change)
     const ayahNew = h.device();
-    const joinChange = await ayahNew.call("POST", "/join", {
-      code: rawCode,
-      nickname: "Ayah",
-      type: "device_change",
-      consent: true,
-    });
-    expect(joinChange.status).toBe(201);
-    const changeReqId = h.store
-      .listAllRequests()
-      .find((r) => r.type === "device_change")!.id;
+    const changeReq = await h.seedPending(ayahNew, rawCode, "Ayah", "device_change");
+    const changeReqId = changeReq.id;
 
     // Ayah mencoba menyetujui pindah HP dirinya sendiri -> 409 CANNOT_APPROVE_SELF
     const selfApprove = await ayahOld.call(
@@ -173,13 +199,8 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
     const memberAId = circleA.json.member.id as string;
 
     const candA = h.device();
-    await candA.call("POST", "/join", {
-      code: codeA,
-      nickname: "Anak A",
-      type: "new",
-      consent: true,
-    });
-    const reqAId = h.store.listAllRequests()[0]!.id;
+    const reqA = await h.seedPending(candA, codeA, "Anak A", "new");
+    const reqAId = reqA.id;
 
     // Lingkar B
     const adminB = h.device();
@@ -218,15 +239,13 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
 
     // Tambah anggota Ibu
     const ibu = h.device();
-    await ibu.call("POST", "/join", {
+    const joinedIbu = await ibu.call("POST", "/join", {
       code: oldCodeRaw,
       nickname: "Ibu",
       type: "new",
       consent: true,
     });
-    const ibuReqId = h.store.listAllRequests()[0]!.id;
-    const appIbu = await admin.call("POST", `/join-requests/${ibuReqId}/approve`);
-    const ibuId = appIbu.json.member.id as string;
+    const ibuId = joinedIbu.json.member.id as string;
 
     // R-LAST-ADMIN: Ayah (pengelola terakhir) tidak boleh keluar atau mengeluarkan diri sendiri
     const leaveBlocked = await admin.call("DELETE", "/membership");
@@ -240,15 +259,8 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
 
     // Anak mengajukan bergabung, lalu kode di-rotate -> permintaan pending tetap dapat disetujui!
     const anak = h.device();
-    await anak.call("POST", "/join", {
-      code: oldCodeRaw,
-      nickname: "Anak",
-      type: "new",
-      consent: true,
-    });
-    const anakReqId = h.store
-      .listAllRequests()
-      .find((r) => r.nickname === "Anak")!.id;
+    const anakReq = await h.seedPending(anak, oldCodeRaw, "Anak", "new");
+    const anakReqId = anakReq.id;
 
     const rotated = await admin.call("POST", "/rotate-code");
     expect(rotated.status).toBe(200);
@@ -262,15 +274,8 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
     // Reject permintaan lain
     const newCodeRaw = (rotated.json.code_display as string).replace("-", "");
     const stranger = h.device();
-    await stranger.call("POST", "/join", {
-      code: newCodeRaw,
-      nickname: "Tamu",
-      type: "new",
-      consent: true,
-    });
-    const strangerReqId = h.store
-      .listAllRequests()
-      .find((r) => r.nickname === "Tamu")!.id;
+    const strangerReq = await h.seedPending(stranger, newCodeRaw, "Tamu", "new");
+    const strangerReqId = strangerReq.id;
     expect(
       (await admin.call("POST", `/join-requests/${strangerReqId}/reject`)).status,
     ).toBe(200);
@@ -301,12 +306,7 @@ describe("CIRCLE-02: Persetujuan pengelola, pindah HP, administrasi, & isolasi l
     const code = (created.json.circle.code as string).replace("-", "");
 
     const cand = h.device();
-    await cand.call("POST", "/join", {
-      code,
-      nickname: "Budi",
-      type: "new",
-      consent: true,
-    });
+    await h.seedPending(cand, code, "Budi", "new");
     expect(h.store.totalSessionCount()).toBe(2);
 
     const scheduler = createJoinRequestCleanupScheduler({

@@ -124,8 +124,8 @@ describe("CIRCLE-01: buat lingkar, /me, /invite, & /me/clear", () => {
       consent: true,
     });
     expect(join.status).toBe(201);
-    // Peminta (pending) belum dapat mengakses undangan
-    expect((await member.call("GET", "/invite")).status).toBe(401);
+    // Anggota biasa (non-admin) ditolak 403 saat mengakses kode undangan
+    expect((await member.call("GET", "/invite")).status).toBe(403);
   });
 });
 
@@ -145,30 +145,25 @@ describe("CIRCLE-01: POST /api/circles/join (new & device_change)", () => {
     });
 
     expect(res.status).toBe(201);
-    expect(res.json.state).toBe("pending");
-    expect(res.json.request.type).toBe("new");
-    expect(res.json.request.nickname).toBe("Ibu");
-    expect(res.json.request.circle_name).toBe("Keluarga Suryo");
-    expect(Number(res.json.request.verification_code)).toBeGreaterThanOrEqual(10);
-    expect(Number(res.json.request.verification_code)).toBeLessThanOrEqual(99);
-    // Calon anggota tidak pernah menerima nama anggota lain
-    expect(res.text).not.toContain("Ayah");
+    expect(res.json.state).toBe("active");
+    expect(res.json.circle.name).toBe("Keluarga Suryo");
+    expect(res.json.member.nickname).toBe("Ibu");
+    expect(res.json.member.role).toBe("member");
     expect(res.text).not.toContain(rawCode);
 
     const me = await cand.call("GET", "/me");
-    expect(me.json.state).toBe("pending");
-    expect(me.text).not.toContain("Ayah");
-    expect(me.json.circle).toBeUndefined();
+    expect(me.json.state).toBe("active");
+    expect(me.json.circle.name).toBe("Keluarga Suryo");
+    expect(me.json.member.nickname).toBe("Ibu");
 
-    // Calon tidak boleh mengakses kode undangan
-    expect((await cand.call("GET", "/invite")).status).toBe(401);
+    // Anggota biasa tidak boleh mengakses kode undangan khusus pengelola
+    expect((await cand.call("GET", "/invite")).status).toBe(403);
   });
 
-  it("menolak dengan kode error presisi: CODE_NOT_FOUND, NAME_TAKEN, CIRCLE_FULL, TOO_MANY_PENDING, validasi", async () => {
-    const { app, store } = buildApp();
+  it("menolak dengan kode error presisi: CODE_NOT_FOUND, NAME_TAKEN, CIRCLE_FULL, validasi", async () => {
+    const { app } = buildApp();
     const admin = device(app);
-    const { res: created, rawCode } = await createCircleAs(admin, "Keluarga Suryo", "Ayah");
-    const circleId = created.json.circle.id as string;
+    const { rawCode } = await createCircleAs(admin, "Keluarga Suryo", "Ayah");
 
     // Kode tidak ditemukan
     const nf = await device(app).call("POST", "/join", {
@@ -206,19 +201,6 @@ describe("CIRCLE-01: POST /api/circles/join (new & device_change)", () => {
     expect(taken.json.error).toBe("NAME_TAKEN");
     expect(taken.json.message).toContain("sudah ada di lingkar ini");
     expect(taken.json.message).toContain("Saya sudah pernah bergabung");
-
-    // TOO_MANY_PENDING (5 antrean)
-    for (let i = 0; i < 5; i++) {
-      store.seedPendingRequest(circleId, `Calon${i}`, new Date());
-    }
-    const tooMany = await device(app).call("POST", "/join", {
-      code: rawCode,
-      nickname: "Budi",
-      type: "new",
-      consent: true,
-    });
-    expect(tooMany.status).toBe(429);
-    expect(tooMany.json.error).toBe("TOO_MANY_PENDING");
   });
 
   it("CIRCLE_FULL pada 10 anggota", async () => {
@@ -240,7 +222,7 @@ describe("CIRCLE-01: POST /api/circles/join (new & device_change)", () => {
     expect(full.json.error).toBe("CIRCLE_FULL");
   });
 
-  it("pindah HP: NAME_NOT_FOUND, sukses untuk nama yang ada, lalu REQUEST_ALREADY_PENDING", async () => {
+  it("pindah HP: NAME_NOT_FOUND untuk nama yang tidak ada, dan langsung aktif + cabut HP lama untuk nama yang ada", async () => {
     const { app } = buildApp();
     const admin = device(app);
     const { rawCode } = await createCircleAs(admin, "Keluarga Suryo", "Ayah");
@@ -267,29 +249,21 @@ describe("CIRCLE-01: POST /api/circles/join (new & device_change)", () => {
       consent: true,
     });
     expect(ok.status).toBe(201);
-    expect(ok.json.request.type).toBe("device_change");
-    expect(ok.json.state).toBe("pending");
+    expect(ok.json.state).toBe("active");
+    expect(ok.json.member.nickname).toBe("Ayah");
 
-    const dup = await device(app).call("POST", "/join", {
-      code: rawCode,
-      nickname: "Ayah",
-      type: "device_change",
-      consent: true,
-    });
-    expect(dup.status).toBe(409);
-    expect(dup.json.error).toBe("REQUEST_ALREADY_PENDING");
-    expect(dup.json.message).toBe(
-      "Permintaan untuk Ayah sudah dikirim, tunggu persetujuan pengelola.",
-    );
+    // HP lama otomatis dicabut
+    expect((await admin.call("GET", "/me")).json.state).toBe("revoked");
+    expect((await newPhone.call("GET", "/me")).json.state).toBe("active");
   });
 
-  it("mencabut sesi lama saat perangkat yang sama mengajukan bergabung, dan /me menampilkan rejected/expired", async () => {
-    let nowMs = Date.parse("2026-12-12T10:00:00.000Z");
+  it("mencabut sesi lama saat perangkat yang sama bergabung ke lingkar lain, dan /me/clear membersihkan sesi", async () => {
+    const nowMs = Date.parse("2026-12-12T10:00:00.000Z");
     const { app, store } = buildApp({ now: () => nowMs });
     const admin = device(app);
     const { rawCode } = await createCircleAs(admin);
 
-    // Perangkat membuat lingkar sendiri, lalu mengajukan bergabung ke lingkar lain
+    // Perangkat membuat lingkar sendiri, lalu bergabung ke lingkar lain
     const other = device(app);
     await createCircleAs(other, "Keluarga Lain", "Kakek");
     expect(store.activeSessionCount()).toBe(2);
@@ -301,21 +275,9 @@ describe("CIRCLE-01: POST /api/circles/join (new & device_change)", () => {
       consent: true,
     });
     expect(join.status).toBe(201);
-    // Sesi lama dicabut → total aktif tetap 2 (admin + sesi pending baru)
+    // Sesi lama dicabut → total aktif tetap 2 (admin + sesi aktif baru)
     expect(store.activeSessionCount()).toBe(2);
-    expect((await other.call("GET", "/me")).json.state).toBe("pending");
-
-    // Kedaluwarsa setelah 24 jam
-    nowMs += 25 * 60 * 60_000;
-    const expired = await other.call("GET", "/me");
-    expect(expired.json.state).toBe("expired");
-
-    // Ditolak pengelola
-    const requestId = store.listAllRequests()[0]!.id;
-    const req = store.listAllRequests().find((r) => r.id === requestId)!;
-    req.status = "rejected";
-    const rejected = await other.call("GET", "/me");
-    expect(rejected.json.state).toBe("rejected");
+    expect((await other.call("GET", "/me")).json.state).toBe("active");
 
     // /me/clear membersihkan sesi
     expect((await other.call("POST", "/me/clear")).json.state).toBe("anonymous");

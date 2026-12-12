@@ -422,8 +422,12 @@ export function CircleTabApp({
       <CircleJoinScreen
         initialCode={state.initialCode}
         onBack={inviteMode ? undefined : () => setState({ view: "S-01" })}
-        onSubmitted={(request) =>
-          setState({ view: "S-05", request, status: "pending" })
+        onJoined={(data) =>
+          handleApproved({
+            state: "active",
+            circle: data.circle,
+            member: data.member,
+          })
         }
       />
     );
