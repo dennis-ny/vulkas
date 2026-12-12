@@ -8,6 +8,7 @@ import {
   createOperatorRadarRoutes,
   createOperatorUsersRoutes,
 } from "./routes/operator";
+import { createVolcano3dRoutes } from "./volcano3d";
 
 function resolveDataMode(): DataMode {
   const hasCredentials = Boolean(
@@ -35,5 +36,6 @@ app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
 app.route("/api/operator/drills", createOperatorDrillsRoutes());
+app.route("/api/volcano3d", createVolcano3dRoutes());
 
 export type AppType = typeof app;
