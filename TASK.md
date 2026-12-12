@@ -441,7 +441,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Mengetuk titik di peta pada `S-13` langsung menampilkan kartu pratinjau profil risiko titik tersebut sebelum tombol *Simpan* ditekan.
 
-### - [ ] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
+### - [x] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #89 | **Branch:** `feat/CIRCLE-08-circle-manager-settings-ui` | **Depends on:** `CIRCLE-02, CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-14`, `S-15`)
 - **Tujuan Singkat:** Menyediakan antarmuka satu-keputusan bagi Pengelola Lingkar untuk memverifikasi permintaan anggota baru/pindah HP serta mengelola keamanan kode keluarga.
@@ -695,7 +695,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 ## Fase 4 — Fitur Tambahan / Stretch Goals (`P3` — Opsional)
 *HANYA dikerjakan apabila seluruh task `SETUP-01` s/d `FINAL-05` sudah selesai (`[x]`) dan stabil di branch `dev`.*
 
-### - [ ] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
+### - [x] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
 - **Epic:** `epic:stretch` | **Owner:** `Dev-D` | **Priority:** `P3` | **Issue:** #112 | **Branch:** `feat/PLUS-01-stretch-3d-citizens-villages` | **Depends on:** `SIM-08`
 - **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 1)
 - **Tujuan Singkat:** Menampilkan posisi warga yang masih bertahan di zona larangan vs warga yang sudah bergerak mengungsi beserta titik desa terdekat langsung di atas kontur lereng 3D khusus bagi sesi Operator.
@@ -704,14 +704,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pengunjung `/3d` publik tidak pernah menerima data titik warga, sedangkan operator yang login dapat melihat sebaran warga & desa terdekat di lereng 3D tanpa penurunan FPS.
 
-### - [ ] PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi
-- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Branch:** `feat/PLUS-02-stretch-family-vulnerable-proxy` | **Depends on:** `RADAR-08, CIRCLE-08`
-- **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 2)
-- **Tujuan Singkat:** Memungkinkan keluarga melaporkan keberadaan anggota rentan yang tidak memegang smartphone (mis. Kakek Lansia di Rumah) agar ikut terpetakan di Radar Evakuasi saat darurat.
-- **Rincian Pekerjaan:**
-  - Tambahkan opsi kategori kerentanan anggota tanpa HP di Lingkar Keluarga beserta kotak persetujuan eksplisit untuk meneruskan posisinya (titik tetap / pendampingan) ke Radar Evakuasi saat Mode Darurat dengan label pembeda *"Dilaporkan Keluarga (Tanpa Perangkat)"*.
-- **Kriteria Selesai (Acceptance Criteria):**
-  - Titik perwakilan hanya muncul di Radar Operator jika ada persetujuan keluarga & gunung sedang mode darurat/drill, serta dibedakan jelas dari titik perangkat GPS langsung.
+### - [x] ~~PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi~~ *(Dieliminasi)*
+- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Status:** Dieliminasi sesuai keputusan tim (tidak dipakai pada rilis hackathon; tetap menjadi ide pengembangan lanjutan di `docs/fitur_tambahan.md`).
 
 ### - [ ] PLUS-03: [Stretch-Radar] Pin Posko Pengungsian & Ekspor Koordinat Klaster Prioritas SAR
 - **Epic:** `epic:stretch` | **Owner:** `Dev-A` | **Priority:** `P3` | **Issue:** #114 | **Branch:** `feat/PLUS-03-stretch-shelter-pins-sar-export` | **Depends on:** `RADAR-08`

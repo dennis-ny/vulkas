@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ExternalLink,
   Filter,
+  Home,
   Loader2,
   Radio,
   RefreshCw,
@@ -31,6 +32,7 @@ import {
   type VolcanoSelectorOption,
   VULNERABILITY_COLOR_MAP,
 } from "@/lib/operator-radar";
+import { getNearbyVillagesForVolcano } from "@/lib/operator-villages";
 import { cn } from "@/lib/utils";
 import { OperatorPinDetailPanel } from "./OperatorPinDetailPanel";
 import { OperatorRadarMap } from "./OperatorRadarMap";
@@ -101,6 +103,10 @@ export function OperatorRadarView({
   const filteredPins = useMemo(
     () => filterOperatorPins(allPins, filters),
     [allPins, filters],
+  );
+  const nearbyVillages = useMemo(
+    () => getNearbyVillagesForVolcano(radarData?.volcano ?? null),
+    [radarData?.volcano],
   );
 
   const selectedOption =
@@ -488,6 +494,66 @@ export function OperatorRadarView({
           />
         </div>
       </div>
+
+      {/* 5. Ringkasan Desa-Desa Terdekat di Sekitar Lereng (PLUS-01) */}
+      {nearbyVillages.length > 0 && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex size-7 items-center justify-center rounded-full bg-ink text-accent">
+                  <Home className="size-3.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    Desa Terdekat di Sekitar G. {volcanoName}
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Jarak lurus dari kawah &amp; irisan terhadap radius/sektor
+                    rekomendasi resmi · Referensi OpenStreetMap (ODbL)
+                  </p>
+                </div>
+              </div>
+              <Badge variant="secondary">
+                {nearbyVillages.length} desa tercatat
+              </Badge>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {nearbyVillages.map((v) => (
+                <div
+                  key={`${v.name}-${v.district}`}
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-background px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <strong className="block truncate text-foreground">
+                      {v.name}
+                    </strong>
+                    <span className="block text-[11px] text-muted-foreground">
+                      Kec. {v.district} ·{" "}
+                      {v.distanceKm.toFixed(1).replace(".", ",")} km arah{" "}
+                      {v.direction}
+                    </span>
+                  </div>
+                  {v.insidePrimary ? (
+                    <Badge variant="danger" className="shrink-0 text-[10px]">
+                      Radius Utama
+                    </Badge>
+                  ) : v.inSector ? (
+                    <Badge variant="alert" className="shrink-0 text-[10px]">
+                      Sektor Bahaya
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="shrink-0 text-[10px]">
+                      Di Luar Radius
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

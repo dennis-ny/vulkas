@@ -13,6 +13,8 @@ import {
   formatMemberAgeId,
   formatSafetyStatusLine,
   GEOHAZARD_GLOSSARY,
+  isLastAdminWithOtherMembers,
+  isSelfDeviceChangeRequest,
   MAX_CIRCLE_FIXED_PINS,
   mapJoinError,
   shouldShowEmergencyReportPrompt,
@@ -64,6 +66,7 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
       resolve(webRoot, "components/circle/CircleDetailAndSimScreens.tsx"),
       resolve(webRoot, "components/circle/CircleCheckinAndStatusScreens.tsx"),
       resolve(webRoot, "components/circle/CircleFixedPinsAndShareScreens.tsx"),
+      resolve(webRoot, "components/circle/CircleManagerScreens.tsx"),
       resolve(webRoot, "components/circle/CircleTabApp.tsx"),
       resolve(webRoot, "pages/join.astro"),
     ];
@@ -260,5 +263,94 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
     expect(fixedPinsSrc).toContain("Kirim ke WhatsApp");
     expect(fixedPinsSrc).toContain("Salin Teks");
     expect(/zona\s+(aman|merah)/i.test(fixedPinsSrc)).toBe(false);
+  });
+
+  it("CIRCLE-08: mencegah pengelola menyetujui pindah HP diri sendiri & melindungi pengelola terakhir (R-LAST-ADMIN)", () => {
+    expect(
+      isSelfDeviceChangeRequest(
+        { type: "device_change", nickname: "Ayah" },
+        " ayah ",
+      ),
+    ).toBe(true);
+    expect(
+      isSelfDeviceChangeRequest(
+        { type: "new", nickname: "Ayah" },
+        "Ayah",
+      ),
+    ).toBe(false);
+    expect(
+      isSelfDeviceChangeRequest(
+        { type: "device_change", nickname: "Ibu" },
+        "Ayah",
+      ),
+    ).toBe(false);
+
+    // 1 pengelola + 1 anggota biasa -> diblokir keluar
+    expect(
+      isLastAdminWithOtherMembers({
+        me: { id: "m-1", nickname: "Ayah", role: "admin" },
+        members: [
+          {
+            id: "m-1",
+            nickname: "Ayah",
+            role: "admin",
+            is_me: true,
+            last_seen_at: "2026-12-12T00:00:00.000Z",
+            location: null,
+            safety_status: null,
+            risk_profile: null,
+          },
+          {
+            id: "m-2",
+            nickname: "Ibu",
+            role: "member",
+            is_me: false,
+            last_seen_at: "2026-12-12T00:00:00.000Z",
+            location: null,
+            safety_status: null,
+            risk_profile: null,
+          },
+        ],
+      }),
+    ).toBe(true);
+
+    // Sudah ada 2 pengelola -> boleh keluar
+    expect(
+      isLastAdminWithOtherMembers({
+        me: { id: "m-1", nickname: "Ayah", role: "admin" },
+        members: [
+          {
+            id: "m-1",
+            nickname: "Ayah",
+            role: "admin",
+            is_me: true,
+            last_seen_at: "2026-12-12T00:00:00.000Z",
+            location: null,
+            safety_status: null,
+            risk_profile: null,
+          },
+          {
+            id: "m-2",
+            nickname: "Ibu",
+            role: "admin",
+            is_me: false,
+            last_seen_at: "2026-12-12T00:00:00.000Z",
+            location: null,
+            safety_status: null,
+            risk_profile: null,
+          },
+        ],
+      }),
+    ).toBe(false);
+
+    const webRoot = resolve(import.meta.dir, "..");
+    const managerSrc = readFileSync(
+      resolve(webRoot, "components/circle/CircleManagerScreens.tsx"),
+      "utf8",
+    );
+    expect(managerSrc).toContain("Minta pengelola lain menyetujui.");
+    expect(managerSrc).toContain("Tunjuk pengelola lain dulu sebelum keluar.");
+    expect(managerSrc).toContain("Kode lama tidak bisa dipakai lagi.");
+    expect(managerSrc).toContain("Konfirmasi Akhir Pembubaran Lingkar");
   });
 });
