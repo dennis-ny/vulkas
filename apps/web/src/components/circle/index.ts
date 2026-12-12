@@ -2,7 +2,6 @@ export {
   CircleCheckinScreen,
   CircleEmergencyReportScreen,
   CircleSafetyStatusScreen,
-  CircleWithMemberScreen,
 } from "./CircleCheckinAndStatusScreens";
 export {
   CircleMemberDetailScreen,

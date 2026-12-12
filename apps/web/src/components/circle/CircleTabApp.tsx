@@ -24,7 +24,6 @@ import {
   CircleCheckinScreen,
   CircleEmergencyReportScreen,
   CircleSafetyStatusScreen,
-  CircleWithMemberScreen,
 } from "./CircleCheckinAndStatusScreens";
 import {
   CircleMemberDetailScreen,
@@ -78,7 +77,6 @@ type CircleViewState =
   | { view: "S-08"; memberId: string }
   | { view: "S-09" }
   | { view: "S-10"; initialMemberId?: string }
-  | { view: "S-11"; initialSelectedMemberId?: string }
   | { view: "S-12"; notice?: string | null }
   | { view: "S-13"; pinId?: string; returnTo?: "S-09" | "S-12" }
   | { view: "S-14"; returnTo?: "S-07" | "S-15" }
@@ -665,22 +663,6 @@ export function CircleTabApp({
     );
   }
 
-  if (state.view === "S-11" && circleState) {
-    return (
-      <CircleWithMemberScreen
-        members={circleState.members}
-        meId={circleState.me.id}
-        meNickname={circleState.me.nickname}
-        initialSelectedMemberId={state.initialSelectedMemberId}
-        onBack={() => setState({ view: "S-07" })}
-        onSuccess={async (notice) => {
-          await loadFullCircleState();
-          setState({ view: "S-07", joinedNotice: notice });
-        }}
-      />
-    );
-  }
-
   if (state.view === "S-19") {
     return (
       <CirclePointSimScreen
@@ -722,9 +704,6 @@ export function CircleTabApp({
           }
           onOpenSafetyStatus={(memberId) =>
             setState({ view: "S-10", initialMemberId: memberId })
-          }
-          onOpenWithMember={(memberId) =>
-            setState({ view: "S-11", initialSelectedMemberId: memberId })
           }
         />
       );
@@ -776,7 +755,6 @@ export function CircleTabApp({
         onOpenPointSim={() => setState({ view: "S-19", returnTo: "S-07" })}
         onOpenCheckin={() => setState({ view: "S-09" })}
         onOpenSafetyStatus={() => setState({ view: "S-10" })}
-        onOpenWithMember={() => setState({ view: "S-11" })}
         onOpenFixedPins={() => setState({ view: "S-12" })}
         onOpenShareSummary={() => setState({ view: "S-16" })}
         onOpenJoinRequests={() => setState({ view: "S-14", returnTo: "S-07" })}

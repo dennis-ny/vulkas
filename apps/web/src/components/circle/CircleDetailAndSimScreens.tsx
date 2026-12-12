@@ -9,7 +9,6 @@ import {
   MapPin,
   ShieldCheck,
   Star,
-  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
@@ -40,11 +39,6 @@ function formatLocationSourceLabel(
   if (!loc) return "Lokasi tidak dibagikan";
   if (loc.source === "pin") {
     return loc.pin_label ? `Check-in di ${loc.pin_label}` : "Check-in titik tetap";
-  }
-  if (loc.source === "with_member") {
-    return loc.with_member_name
-      ? `Bersama ${loc.with_member_name}`
-      : "Bersama anggota lain";
   }
   return "Lokasi GPS";
 }
@@ -185,7 +179,6 @@ export function CircleMemberDetailScreen({
   onBack,
   onOpenRecommendation,
   onOpenSafetyStatus,
-  onOpenWithMember,
 }: {
   member: CircleMemberStateDto;
   isMe?: boolean;
@@ -195,7 +188,6 @@ export function CircleMemberDetailScreen({
     rec: NonNullable<CircleRiskProfileDto["recommendation"]>,
   ) => void;
   onOpenSafetyStatus?: (memberId: string) => void;
-  onOpenWithMember?: (memberId: string) => void;
 }) {
   const [activeTermKey, setActiveTermKey] = useState<string | null>(null);
   const activeEntry =
@@ -248,35 +240,22 @@ export function CircleMemberDetailScreen({
         </Card>
       )}
 
-      {/* Aksi Cepat untuk Anggota (S-10 & S-11) */}
-      {(onOpenSafetyStatus || (!isMe && onOpenWithMember)) && (
+      {/* Aksi Cepat untuk Anggota (S-10) */}
+      {onOpenSafetyStatus && (
         <div className="flex flex-wrap gap-2">
-          {onOpenSafetyStatus && (
-            <Button
-              type="button"
-              variant="accent"
-              size="sm"
-              onClick={() => onOpenSafetyStatus(member.id)}
-            >
-              <ShieldCheck className="size-4" aria-hidden="true" />
-              <span>
-                {isMe
-                  ? "Laporkan Kondisi Saya"
-                  : `Laporkan Kondisi ${member.nickname}`}
-              </span>
-            </Button>
-          )}
-          {!isMe && onOpenWithMember && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenWithMember(member.id)}
-            >
-              <Users className="size-4" aria-hidden="true" />
-              <span>Tandai Bersama Saya</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() => onOpenSafetyStatus(member.id)}
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            <span>
+              {isMe
+                ? "Laporkan Kondisi Saya"
+                : `Laporkan Kondisi ${member.nickname}`}
+            </span>
+          </Button>
         </div>
       )}
 

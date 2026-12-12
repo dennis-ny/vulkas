@@ -705,7 +705,7 @@ export const GEOHAZARD_GLOSSARY: readonly GlossaryEntry[] = [
 ] as const;
 
 // ============================================================================
-// CIRCLE-06: Check-in (S-09, S-11), Lapor Kondisi (S-10), & Mode Darurat (S-18)
+// CIRCLE-06: Check-in (S-09), Lapor Kondisi (S-10), & Mode Darurat (S-18)
 // ============================================================================
 
 export type CircleCheckinPayload =
@@ -719,11 +719,6 @@ export type CircleCheckinPayload =
   | {
       type: "pin";
       pin_id: string;
-    }
-  | {
-      type: "with_member";
-      member_id: string;
-      with_member_id: string;
     };
 
 const SAFETY_STATUS_LABEL_MAP: Record<

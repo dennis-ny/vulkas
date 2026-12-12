@@ -10,7 +10,6 @@ import {
   MapPin,
   MapPinOff,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -21,7 +20,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Checkbox,
 } from "@/components/ui";
 import {
   type CircleMemberStateDto,
@@ -517,180 +515,6 @@ export function CircleSafetyStatusScreen({
               </button>
             );
           })}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-// ============================================================================
-// S-11: Tandai Anggota "Bersama Saya"
-// ============================================================================
-
-export function CircleWithMemberScreen({
-  members,
-  meId,
-  meNickname,
-  initialSelectedMemberId,
-  onBack,
-  onSuccess,
-}: {
-  members: CircleMemberStateDto[];
-  meId: string;
-  meNickname: string;
-  initialSelectedMemberId?: string;
-  onBack: () => void;
-  onSuccess: (notice: string) => void;
-}) {
-  const otherMembers = members.filter((m) => m.id !== meId);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    initialSelectedMemberId && initialSelectedMemberId !== meId
-      ? [initialSelectedMemberId]
-      : [],
-  );
-  const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  function toggleMember(id: string) {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }
-
-  async function handleSave() {
-    if (selectedIds.length === 0 || saving) return;
-    setSaving(true);
-    setErrorMsg(null);
-    try {
-      const failedNames: string[] = [];
-      for (const memberId of selectedIds) {
-        const res = await submitCircleCheckin({
-          type: "with_member",
-          member_id: memberId,
-          with_member_id: meId,
-        });
-        if (!res.ok) {
-          const name =
-            otherMembers.find((m) => m.id === memberId)?.nickname ?? "anggota";
-          failedNames.push(name);
-        }
-      }
-
-      if (failedNames.length > 0) {
-        setErrorMsg(
-          `Sebagian penandaan gagal dikirim (${failedNames.join(", ")}). Pastikan posisi Anda sudah tercatat lalu coba lagi.`,
-        );
-        return;
-      }
-
-      const names = selectedIds
-        .map((id) => otherMembers.find((m) => m.id === id)?.nickname)
-        .filter(Boolean)
-        .join(", ");
-      onSuccess(
-        `${names} ditandai bersama ${meNickname}, ${formatClockHHmm()}`,
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div data-screen="S-11" className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Kembali ke peta lingkar"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-5" />
-        </Button>
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
-            Tandai Bersama Saya
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Centang anggota keluarga yang sedang berada di dekat Anda agar
-            posisinya di peta mengikuti posisi Anda.
-          </p>
-        </div>
-      </div>
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="size-4 text-primary" aria-hidden="true" />
-            <span>Pilih Anggota yang Bersama Anda</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {otherMembers.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
-              Belum ada anggota keluarga lain di lingkar ini.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {otherMembers.map((member) => {
-                const checked = selectedIds.includes(member.id);
-                return (
-                  <label
-                    key={member.id}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 transition-colors",
-                      checked
-                        ? "border-primary bg-secondary/50"
-                        : "border-border bg-background hover:bg-muted/50",
-                    )}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={() => toggleMember(member.id)}
-                      />
-                      <span>
-                        <span className="block text-sm font-extrabold text-foreground">
-                          {member.nickname}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {member.location?.source === "with_member" &&
-                          member.location.with_member_name
-                            ? `Saat ini bersama ${member.location.with_member_name}`
-                            : "Posisi akan mengikuti perangkat Anda"}
-                        </span>
-                      </span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-
-          <Button
-            type="button"
-            className="w-full"
-            disabled={selectedIds.length === 0 || saving}
-            onClick={handleSave}
-          >
-            {saving ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="size-4" aria-hidden="true" />
-            )}
-            <span>
-              Simpan ({selectedIds.length} anggota dipilih)
-            </span>
-          </Button>
         </CardContent>
       </Card>
     </div>

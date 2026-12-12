@@ -11,7 +11,6 @@ import {
   Share2,
   ShieldCheck,
   Star,
-  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
@@ -55,7 +54,6 @@ export interface CircleMainMapScreenProps {
   onOpenPointSim: () => void;
   onOpenCheckin: () => void;
   onOpenSafetyStatus: () => void;
-  onOpenWithMember: () => void;
   onOpenFixedPins: () => void;
   onOpenShareSummary: () => void;
   onOpenJoinRequests: () => void;
@@ -81,7 +79,6 @@ export function CircleMainMapScreen({
   onOpenPointSim,
   onOpenCheckin,
   onOpenSafetyStatus,
-  onOpenWithMember,
   onOpenFixedPins,
   onOpenShareSummary,
   onOpenJoinRequests,
@@ -289,10 +286,10 @@ export function CircleMainMapScreen({
         onSelectMember={onSelectMember}
       />
 
-      {/* Aksi Cepat Keluarga: Check-in (S-09), Lapor Kondisi (S-10), Bersama Saya (S-11) */}
+      {/* Aksi Cepat Keluarga: Check-in (S-09) & Lapor Kondisi (S-10) */}
       <div
         aria-label="Aksi Cepat Lingkar"
-        className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
       >
         <Button type="button" onClick={onOpenCheckin}>
           <MapPin className="size-4" aria-hidden="true" />
@@ -301,10 +298,6 @@ export function CircleMainMapScreen({
         <Button type="button" variant="accent" onClick={onOpenSafetyStatus}>
           <ShieldCheck className="size-4" aria-hidden="true" />
           <span>Lapor Kondisi</span>
-        </Button>
-        <Button type="button" variant="outline" onClick={onOpenWithMember}>
-          <Users className="size-4" aria-hidden="true" />
-          <span>Bersama Saya</span>
         </Button>
       </div>
 
