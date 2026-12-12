@@ -1,9 +1,31 @@
 services:
+  # Opsional: aktifkan dengan `docker compose -f compose.prod.yaml --profile vpn up -d --build`
+  # bila ISP server memblokir akses langsung ke `vsi.esdm.go.id` (lihat docs/deployment.md).
+  vpn:
+    image: docker.io/qmcgaw/gluetun:latest
+    profiles: ["vpn"]
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${VPN_WIREGUARD_PRIVATE_KEY:-}
+      FREE_ONLY: "on"
+      SERVER_COUNTRIES: ${VPN_COUNTRIES:-Singapore}
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: apps/api/Containerfile
       target: prod
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     env_file:
       - path: .env
         required: false
@@ -12,6 +34,7 @@ services:
       PORT: "3000"
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      MAGMA_HTTP_PROXY: ${MAGMA_HTTP_PROXY:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -25,6 +48,9 @@ services:
       context: .
       dockerfile: apps/web/Containerfile
       target: prod
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     depends_on:
