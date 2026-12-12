@@ -704,14 +704,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pengunjung `/3d` publik tidak pernah menerima data titik warga, sedangkan operator yang login dapat melihat sebaran warga & desa terdekat di lereng 3D tanpa penurunan FPS.
 
-### - [ ] PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi
-- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Branch:** `feat/PLUS-02-stretch-family-vulnerable-proxy` | **Depends on:** `RADAR-08, CIRCLE-08`
-- **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 2)
-- **Tujuan Singkat:** Memungkinkan keluarga melaporkan keberadaan anggota rentan yang tidak memegang smartphone (mis. Kakek Lansia di Rumah) agar ikut terpetakan di Radar Evakuasi saat darurat.
-- **Rincian Pekerjaan:**
-  - Tambahkan opsi kategori kerentanan anggota tanpa HP di Lingkar Keluarga beserta kotak persetujuan eksplisit untuk meneruskan posisinya (titik tetap / pendampingan) ke Radar Evakuasi saat Mode Darurat dengan label pembeda *"Dilaporkan Keluarga (Tanpa Perangkat)"*.
-- **Kriteria Selesai (Acceptance Criteria):**
-  - Titik perwakilan hanya muncul di Radar Operator jika ada persetujuan keluarga & gunung sedang mode darurat/drill, serta dibedakan jelas dari titik perangkat GPS langsung.
+### - [x] ~~PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi~~ *(Dieliminasi)*
+- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Status:** Dieliminasi sesuai keputusan tim (tidak dipakai pada rilis hackathon; tetap menjadi ide pengembangan lanjutan di `docs/fitur_tambahan.md`).
 
 ### - [ ] PLUS-03: [Stretch-Radar] Pin Posko Pengungsian & Ekspor Koordinat Klaster Prioritas SAR
 - **Epic:** `epic:stretch` | **Owner:** `Dev-A` | **Priority:** `P3` | **Issue:** #114 | **Branch:** `feat/PLUS-03-stretch-shelter-pins-sar-export` | **Depends on:** `RADAR-08`
