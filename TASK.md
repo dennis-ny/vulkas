@@ -508,7 +508,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pengguna yang belum login saat membuka `/operator` otomatis diarahkan ke `/operator/masuk`, dan seluruh tampilan memakai palet Design System **VULKAS**.
 
-### - [ ] PIC-05: [PIC-UI Operator] Tampilan Detail 2-Kolom (Data Resmi Utuh vs Penugasan Per Poin) (`S-03`)
+### - [x] PIC-05: [PIC-UI Operator] Tampilan Detail 2-Kolom (Data Resmi Utuh vs Penugasan Per Poin) (`S-03`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #95 | **Branch:** `feat/PIC-05-operator-pic-detail-ui` | **Depends on:** `PIC-04`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-03`), `docs/rekomendasi/pic-dispatch-stitch-prompts.md`
 - **Tujuan Singkat:** Menyajikan teks rekomendasi resmi PVMBG secara utuh berdampingan dengan pembagian instansi penanggung jawab per poin untuk ditinjau dan disetujui operator.

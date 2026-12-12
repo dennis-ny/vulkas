@@ -654,3 +654,298 @@ export function requestOperatorProposals(
     "Gagal meminta usulan ulang.",
   );
 }
+
+// ---------------------------------------------------------------------------
+// S-03: Detail Rekomendasi & Penugasan (PIC-05)
+// ---------------------------------------------------------------------------
+
+export interface PicRecommendationDetailItem {
+  id: string;
+  category: RecommendationCategory;
+  source_ref: string;
+  title: string;
+  location: string;
+  province: string | null;
+  lat: number | null;
+  lng: number | null;
+  official_status: string;
+  official_status_since: string | null;
+  volcano_code: string | null;
+  magnitude: number | null;
+  depth_km: number | null;
+  tsunami_potential: boolean | null;
+  published_at: string;
+  published_tz: string | null;
+  reporter: string | null;
+  recommendation_text: string;
+  recommendation_points: string[];
+  source_url: string | null;
+  priority: WorkPriority;
+  content_hash: string;
+  is_current: boolean;
+  fetched_at: string;
+  pending_in_queue: boolean;
+}
+
+export interface PicPointOwnerResolved {
+  index: number;
+  text: string;
+  agency_id: string | null;
+  agency_name: string | null;
+}
+
+export interface PicExtraAction {
+  agency_id: string;
+  agency_name: string | null;
+  text: string;
+  added_by: string | null;
+}
+
+export interface PicAssignmentDetail {
+  recommendation_id: string;
+  status: AssignmentStatus;
+  origin: AssignmentOrigin;
+  model: string | null;
+  based_on_hash: string;
+  primary_agency_id: string;
+  primary_agency: {
+    id: string;
+    name: string;
+    role: string;
+    max_capacity: number;
+    active: boolean;
+  } | null;
+  support_agency_ids: string[];
+  support_agencies: Array<{
+    id: string;
+    name: string;
+    role: string;
+    active: boolean;
+  }>;
+  priority: WorkPriority;
+  sla_target: string;
+  point_owners: (string | null)[];
+  point_owners_resolved: PicPointOwnerResolved[];
+  extra_actions: PicExtraAction[];
+  reason: string | null;
+  note: string | null;
+  approved_snapshot: Record<string, unknown> | null;
+  version: number;
+  approved_by: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  updated_by: string | null;
+  updated_by_name: string | null;
+  updated_at: string;
+}
+
+export interface PicPrimaryWorkload {
+  agency_id: string;
+  name: string;
+  max_capacity: number;
+  active_count: number;
+  over_capacity: boolean;
+}
+
+export interface PicAuditHistoryItem {
+  id: string;
+  at: string;
+  operator_id: string | null;
+  operator_name: string;
+  action: string;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+}
+
+export interface PicRecommendationDetailResponse {
+  recommendation: PicRecommendationDetailItem;
+  assignment: PicAssignmentDetail | null;
+  primary_workload: PicPrimaryWorkload | null;
+  history: PicAuditHistoryItem[];
+  sources: SourcesMetadata & { pic_disclaimer: string };
+}
+
+export function fetchOperatorRecommendationDetail(
+  recommendationId: string,
+): Promise<PicApiResult<PicRecommendationDetailResponse>> {
+  return requestPicJson<PicRecommendationDetailResponse>(
+    `/api/operator/recommendations/${encodeURIComponent(recommendationId)}`,
+    undefined,
+    "Gagal memuat detail rekomendasi.",
+  );
+}
+
+export function approveOperatorAssignment(
+  recommendationId: string,
+  version: number,
+): Promise<
+  PicApiResult<{
+    assignment: PicAssignmentDetail;
+    sources: SourcesMetadata & { pic_disclaimer?: string };
+  }>
+> {
+  return requestPicJson(
+    `/api/operator/assignments/${encodeURIComponent(recommendationId)}/approve`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    },
+    "Gagal menyetujui penugasan.",
+  );
+}
+
+export function sanitizeExternalHttpUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatAssignmentOriginText(
+  origin: AssignmentOrigin,
+  model: string | null,
+  updatedAt: string | null,
+): string {
+  const jam = updatedAt ? formatTimeOnlyId(updatedAt, "WIB") : null;
+  let base: string;
+  if (origin === "llm") {
+    base = model ? `Usulan AI (${model})` : "Usulan AI";
+  } else if (origin === "rules") {
+    base = "Usulan aturan lokal";
+  } else {
+    base = "Diubah operator";
+  }
+  return jam ? `${base} · ${jam}` : base;
+}
+
+export function formatAuditActionLabel(item: PicAuditHistoryItem): string {
+  const jam = formatTimeOnlyId(item.at, "WIB");
+  const actor = item.operator_name || "Sistem";
+  switch (item.action) {
+    case "propose_ai":
+      return `Diusulkan AI ${jam}`;
+    case "propose_local":
+      return `Diusulkan aturan lokal ${jam}`;
+    case "approve":
+      return `Disetujui ${actor} ${jam}`;
+    case "approve_bulk":
+      return `Disetujui massal ${actor} ${jam}`;
+    case "edit":
+      return `Diubah ${actor} ${jam}`;
+    case "request_proposal":
+      return `Usulan ulang diminta ${actor} ${jam}`;
+    case "needs_review":
+      return `Perlu ditinjau ulang ${jam}`;
+    default:
+      return `${item.action} · ${actor} ${jam}`;
+  }
+}
+
+export interface SnapshotComparisonData {
+  approvedAtText: string | null;
+  oldStatus: string | null;
+  oldPoints: string[];
+  oldText: string | null;
+}
+
+export function extractSnapshotComparison(
+  assignment: PicAssignmentDetail | null,
+): SnapshotComparisonData | null {
+  if (!assignment || !assignment.approved_snapshot) return null;
+  const snap = assignment.approved_snapshot;
+  const rawPoints = Array.isArray(snap.recommendation_points)
+    ? snap.recommendation_points.filter(
+        (p): p is string => typeof p === "string" && p.trim().length > 0,
+      )
+    : [];
+  const oldText =
+    typeof snap.recommendation_text === "string" &&
+    snap.recommendation_text.trim().length > 0
+      ? snap.recommendation_text.trim()
+      : null;
+  const oldStatus =
+    typeof snap.official_status === "string" &&
+    snap.official_status.trim().length > 0
+      ? snap.official_status.trim()
+      : null;
+
+  if (rawPoints.length === 0 && !oldText && !oldStatus) {
+    return null;
+  }
+
+  return {
+    approvedAtText: assignment.approved_at
+      ? formatDateTimeWibId(assignment.approved_at)
+      : null,
+    oldStatus,
+    oldPoints: rawPoints,
+    oldText,
+  };
+}
+
+export function buildSingleItemShareText(
+  detail: PicRecommendationDetailResponse,
+): string {
+  const { recommendation: rec, assignment, sources } = detail;
+  const lines: string[] = [];
+  lines.push(`*${rec.title}* (${formatCategoryLabel(rec.category)})`);
+  const loc = rec.province ? `${rec.location}, ${rec.province}` : rec.location;
+  lines.push(`Wilayah: ${loc}`);
+  lines.push(`Status Resmi: ${rec.official_status}`);
+  lines.push(`Terbit: ${formatDateTimeWibId(rec.published_at)}`);
+  lines.push("");
+
+  if (!assignment) {
+    lines.push("Penugasan PIC: Belum ada usulan penugasan.");
+  } else {
+    const statusSuffix =
+      assignment.status === "approved"
+        ? `Disetujui${assignment.approved_by_name ? ` — ${assignment.approved_by_name}` : ""}`
+        : `${assignment.status === "needs_review" ? "Perlu ditinjau ulang" : "Perlu disetujui"} (usulan, belum disetujui)`;
+    lines.push(`Status Penugasan: ${statusSuffix}`);
+    lines.push(
+      `PIC Utama: ${assignment.primary_agency?.name ?? "Belum ditetapkan"}`,
+    );
+    if (assignment.support_agencies.length > 0) {
+      lines.push(
+        `Pendukung: ${assignment.support_agencies.map((a) => a.name).join(", ")}`,
+      );
+    }
+    lines.push(`SLA: ${assignment.sla_target}`);
+
+    if (assignment.point_owners_resolved.length > 0) {
+      lines.push("");
+      lines.push("Tindak Lanjut per Poin:");
+      for (const pt of assignment.point_owners_resolved) {
+        const owner = pt.agency_name ?? "Belum ada instansi";
+        lines.push(`${pt.index}. [${owner}] ${pt.text}`);
+      }
+    }
+
+    if (assignment.extra_actions.length > 0) {
+      lines.push("");
+      lines.push("Tindak Lanjut Tambahan:");
+      for (const ex of assignment.extra_actions) {
+        lines.push(`- [${ex.agency_name ?? "Instansi"}] ${ex.text}`);
+      }
+    }
+  }
+
+  lines.push("");
+  lines.push(
+    `Sumber: ${sources.provider} · diperbarui ${formatDateTimeWibId(sources.updated_at)}`,
+  );
+  lines.push(
+    "Catatan: Pembagian penanggung jawab ini adalah alat bantu koordinasi, bukan perintah resmi dari instansi yang disebut.",
+  );
+  return lines.join("\n");
+}
