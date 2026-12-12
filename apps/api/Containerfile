@@ -39,7 +39,7 @@ COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 COPY ["docs/MAGMA - OPEN API v2 (Public).postman_collection.json", "./docs/MAGMA - OPEN API v2 (Public).postman_collection.json"]
 
-RUN chown -R bun:bun /app
+RUN cd /app/apps/api && bunx prisma generate && chown -R bun:bun /app
 
 WORKDIR /app/apps/api
 USER bun
