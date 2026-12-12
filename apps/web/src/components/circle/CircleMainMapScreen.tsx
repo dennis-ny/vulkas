@@ -7,6 +7,7 @@ import {
   MapPin,
   MessageCircle,
   RefreshCw,
+  Settings,
   Share2,
   ShieldCheck,
   Star,
@@ -55,6 +56,8 @@ export interface CircleMainMapScreenProps {
   onOpenWithMember: () => void;
   onOpenFixedPins: () => void;
   onOpenShareSummary: () => void;
+  onOpenJoinRequests: () => void;
+  onOpenSettings: () => void;
 }
 
 /**
@@ -77,6 +80,8 @@ export function CircleMainMapScreen({
   onOpenWithMember,
   onOpenFixedPins,
   onOpenShareSummary,
+  onOpenJoinRequests,
+  onOpenSettings,
 }: CircleMainMapScreenProps) {
   const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
     null,
@@ -185,6 +190,15 @@ export function CircleMainMapScreen({
             type="button"
             variant="ghost"
             size="icon"
+            aria-label="Pengaturan lingkar"
+            onClick={onOpenSettings}
+          >
+            <Settings className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             aria-label="Segarkan data lingkar"
             disabled={refreshing}
             onClick={onRefresh}
@@ -218,16 +232,25 @@ export function CircleMainMapScreen({
                 <span>{b.text}</span>
               </span>
               {b.actionLabel &&
-                (b.actionId === "report_safety" || b.actionId === "checkin") && (
+                (b.actionId === "report_safety" ||
+                  b.actionId === "checkin" ||
+                  b.actionId === "pending_requests" ||
+                  b.actionId === "add_admin") && (
                   <Button
                     type="button"
                     size="sm"
                     variant={b.tone === "danger" ? "secondary" : "outline"}
-                    onClick={() =>
-                      b.actionId === "report_safety"
-                        ? onOpenSafetyStatus()
-                        : onOpenCheckin()
-                    }
+                    onClick={() => {
+                      if (b.actionId === "report_safety") {
+                        onOpenSafetyStatus();
+                      } else if (b.actionId === "checkin") {
+                        onOpenCheckin();
+                      } else if (b.actionId === "pending_requests") {
+                        onOpenJoinRequests();
+                      } else if (b.actionId === "add_admin") {
+                        onOpenSettings();
+                      }
+                    }}
                   >
                     {b.actionLabel}
                   </Button>

@@ -1,6 +1,7 @@
 import {
   formatCircleCode,
   normalizeCircleCode,
+  normalizeNickname,
   type SourcesMetadata,
 } from "@vulkas/shared";
 
@@ -1038,6 +1039,265 @@ export async function fetchCircleShareText(): Promise<
     return {
       ok: false,
       message: "Koneksi gagal saat mengambil ringkasan keluarga.",
+    };
+  }
+}
+
+// ============================================================================
+// CIRCLE-08: Panel Pengelola Lingkar — Persetujuan (S-14) & Pengaturan (S-15)
+// ============================================================================
+
+/**
+ * Pengelola tidak boleh menyetujui permintaan pindah HP atas namanya sendiri (S-14).
+ */
+export function isSelfDeviceChangeRequest(
+  req: Pick<CirclePendingAdminDto, "type" | "nickname">,
+  myNickname: string,
+): boolean {
+  return (
+    req.type === "device_change" &&
+    normalizeNickname(req.nickname) === normalizeNickname(myNickname)
+  );
+}
+
+/**
+ * Mengecek apakah pengguna saat ini adalah satu-satunya pengelola
+ * padahal masih ada anggota lain di lingkar (aturan R-LAST-ADMIN pada S-15).
+ */
+export function isLastAdminWithOtherMembers(
+  state: Pick<CircleStateResponse, "me" | "members">,
+): boolean {
+  if (state.me.role !== "admin") return false;
+  const adminCount = state.members.filter((m) => m.role === "admin").length;
+  return adminCount <= 1 && state.members.length >= 2;
+}
+
+export async function approveCircleJoinRequest(
+  requestId: string,
+): Promise<
+  | { ok: true; memberNickname: string }
+  | { ok: false; error?: string; message: string }
+> {
+  try {
+    const res = await fetch(
+      `/api/circles/join-requests/${encodeURIComponent(requestId)}/approve`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      },
+    );
+    const body = (await res.json().catch(() => null)) as {
+      approved?: boolean;
+      member?: { nickname?: string };
+      error?: string;
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.approved) {
+      return {
+        ok: false,
+        error: body?.error,
+        message: body?.message ?? "Gagal menyetujui permintaan.",
+      };
+    }
+    return {
+      ok: true,
+      memberNickname: body.member?.nickname ?? "Anggota",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat menyetujui permintaan.",
+    };
+  }
+}
+
+export async function rejectCircleJoinRequest(
+  requestId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(
+      `/api/circles/join-requests/${encodeURIComponent(requestId)}/reject`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      },
+    );
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal menolak permintaan.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat menolak permintaan.",
+    };
+  }
+}
+
+export async function promoteCircleMember(
+  memberId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(
+      `/api/circles/members/${encodeURIComponent(memberId)}/promote`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      },
+    );
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal menunjuk pengelola baru.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat menambah pengelola.",
+    };
+  }
+}
+
+export async function removeCircleMember(
+  memberId: string,
+): Promise<
+  | { ok: true; circleDissolved: boolean }
+  | { ok: false; error?: string; message: string }
+> {
+  try {
+    const res = await fetch(
+      `/api/circles/members/${encodeURIComponent(memberId)}/remove`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      },
+    );
+    const body = (await res.json().catch(() => null)) as {
+      removed?: boolean;
+      circle_dissolved?: boolean;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.removed) {
+      return {
+        ok: false,
+        error: body?.error,
+        message: body?.message ?? "Gagal mengeluarkan anggota.",
+      };
+    }
+    return {
+      ok: true,
+      circleDissolved: Boolean(body.circle_dissolved),
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengeluarkan anggota.",
+    };
+  }
+}
+
+export async function leaveCurrentCircle(): Promise<
+  | { ok: true; circleDissolved: boolean }
+  | { ok: false; error?: string; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/membership", {
+      method: "DELETE",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    const body = (await res.json().catch(() => null)) as {
+      left?: boolean;
+      circle_dissolved?: boolean;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.left) {
+      return {
+        ok: false,
+        error: body?.error,
+        message: body?.message ?? "Gagal keluar dari lingkar.",
+      };
+    }
+    return {
+      ok: true,
+      circleDissolved: Boolean(body.circle_dissolved),
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat keluar dari lingkar.",
+    };
+  }
+}
+
+export async function rotateCircleCode(): Promise<
+  | { ok: true; url: string; code_display: string }
+  | { ok: false; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/rotate-code", {
+      method: "POST",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    const body = (await res.json().catch(() => null)) as {
+      url?: string;
+      code_display?: string;
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.url || !body.code_display) {
+      return {
+        ok: false,
+        message: body?.message ?? "Gagal mengganti kode keluarga.",
+      };
+    }
+    return {
+      ok: true,
+      url: body.url,
+      code_display: body.code_display,
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengganti kode keluarga.",
+    };
+  }
+}
+
+export async function dissolveCurrentCircle(): Promise<
+  { ok: true } | { ok: false; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/current", {
+      method: "DELETE",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal membubarkan lingkar.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat membubarkan lingkar.",
     };
   }
 }

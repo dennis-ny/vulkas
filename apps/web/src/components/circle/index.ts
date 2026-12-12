@@ -24,6 +24,10 @@ export {
   type CircleMainMapScreenProps,
 } from "./CircleMainMapScreen";
 export {
+  CircleJoinRequestsScreen,
+  CircleSettingsScreen,
+} from "./CircleManagerScreens";
+export {
   CircleMapCanvas,
   type CircleMapCanvasProps,
 } from "./CircleMapCanvas";
