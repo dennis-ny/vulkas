@@ -18,9 +18,22 @@ export {
   type OperatorPicDetailViewProps,
 } from "./OperatorPicDetailView";
 export {
+  OperatorPicEditAssignmentForm,
+  type OperatorPicEditAssignmentFormProps,
+} from "./OperatorPicEditAssignmentForm";
+export {
+  OperatorPicExportModal,
+  type OperatorPicExportModalProps,
+} from "./OperatorPicExportModal";
+export {
   OperatorPicQueueView,
   type OperatorPicQueueViewProps,
 } from "./OperatorPicQueueView";
+export {
+  OperatorPicReproposeModal,
+  type OperatorPicReproposeModalProps,
+  type ReproposeTargetItem,
+} from "./OperatorPicReproposeModal";
 export {
   OperatorPicView,
   type OperatorPicViewProps,

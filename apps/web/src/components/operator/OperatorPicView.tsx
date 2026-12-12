@@ -10,9 +10,15 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { DEFAULT_PIC_FILTERS, type PicQueueFilters } from "@/lib/operator-pic";
 import { cn } from "@/lib/utils";
 import { OperatorPicDetailView } from "./OperatorPicDetailView";
+import { OperatorPicExportModal } from "./OperatorPicExportModal";
 import { OperatorPicQueueView } from "./OperatorPicQueueView";
+import {
+  OperatorPicReproposeModal,
+  type ReproposeTargetItem,
+} from "./OperatorPicReproposeModal";
 
 export type PicSubViewId =
   | "queue"
@@ -53,9 +59,23 @@ export function OperatorPicView({
 }: OperatorPicViewProps) {
   const [subView, setSubView] = useState<PicSubViewId>("queue");
   const [selectedRecId, setSelectedRecId] = useState<string | null>(null);
-  const [exportRequestedMessage, setExportRequestedMessage] = useState<
-    string | null
-  >(null);
+  const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [exportModalState, setExportModalState] = useState<{
+    open: boolean;
+    selectedIds: string[];
+    filters: PicQueueFilters;
+  }>({
+    open: false,
+    selectedIds: [],
+    filters: DEFAULT_PIC_FILTERS,
+  });
+  const [reproposeModalState, setReproposeModalState] = useState<{
+    open: boolean;
+    items: ReproposeTargetItem[];
+  }>({
+    open: false,
+    items: [],
+  });
 
   const visibleNavItems = PIC_SUB_NAV_ITEMS.filter(
     (item) => !item.adminOnly || isAdmin,
@@ -77,7 +97,6 @@ export function OperatorPicView({
               type="button"
               onClick={() => {
                 setSelectedRecId(null);
-                setExportRequestedMessage(null);
                 setSubView(item.id);
               }}
               aria-current={isActive ? "page" : undefined}
@@ -95,22 +114,6 @@ export function OperatorPicView({
         })}
       </nav>
 
-      {exportRequestedMessage && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-xs font-semibold text-foreground"
-        >
-          <span>{exportRequestedMessage}</span>
-          <button
-            type="button"
-            onClick={() => setExportRequestedMessage(null)}
-            className="cursor-pointer font-bold text-primary hover:underline"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
       {selectedRecId ? (
         <OperatorPicDetailView
           recommendationId={selectedRecId}
@@ -120,17 +123,28 @@ export function OperatorPicView({
         />
       ) : subView === "queue" ? (
         <OperatorPicQueueView
+          key={queueRefreshKey}
           onUnauthorized={onUnauthorized}
           onSourcesChange={onSourcesChange}
           onSelectRecommendation={(id) => setSelectedRecId(id)}
           onOpenWorkload={() => setSubView("workload")}
           onOpenSystemStatus={() => setSubView("system")}
-          onOpenExport={(ids) =>
-            setExportRequestedMessage(
-              ids.length > 0
-                ? `Modal Ekspor & Bagikan (S-09) akan mengekspor ${ids.length} item terpilih pada tahap PIC-06.`
-                : "Modal Ekspor & Bagikan (S-09) akan mengekspor sesuai filter aktif pada tahap PIC-06.",
-            )
+          onOpenExport={(ids, filters) =>
+            setExportModalState({
+              open: true,
+              selectedIds: ids,
+              filters,
+            })
+          }
+          onOpenRepropose={(selectedItems) =>
+            setReproposeModalState({
+              open: true,
+              items: selectedItems.map((item) => ({
+                id: item.id,
+                title: item.title,
+                status: item.assignment?.status ?? null,
+              })),
+            })
           }
         />
       ) : (
@@ -157,6 +171,30 @@ export function OperatorPicView({
           </CardContent>
         </Card>
       )}
+
+      <OperatorPicExportModal
+        open={exportModalState.open}
+        onOpenChange={(open) =>
+          setExportModalState((prev) => ({ ...prev, open }))
+        }
+        selectedIds={exportModalState.selectedIds}
+        filters={exportModalState.filters}
+        onUnauthorized={onUnauthorized}
+      />
+
+      <OperatorPicReproposeModal
+        open={reproposeModalState.open}
+        onOpenChange={(open) =>
+          setReproposeModalState((prev) => ({ ...prev, open }))
+        }
+        items={reproposeModalState.items}
+        onUnauthorized={onUnauthorized}
+        onSuccess={(queued) => {
+          if (queued > 0) {
+            setQueueRefreshKey((k) => k + 1);
+          }
+        }}
+      />
     </div>
   );
 }

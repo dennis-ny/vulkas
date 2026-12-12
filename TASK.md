@@ -518,7 +518,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Teks rekomendasi resmi selalu dirender sebagai teks aman (anti-XSS, bukan `innerHTML` mentah) dan tampil lengkap tanpa pemotongan kalimat.
 
-### - [ ] PIC-06: [PIC-UI Operator] Form Ubah Penugasan, Modal Usulan Ulang, & Modal Ekspor/WA (`S-04`, `S-05`, `S-09`)
+### - [x] PIC-06: [PIC-UI Operator] Form Ubah Penugasan, Modal Usulan Ulang, & Modal Ekspor/WA (`S-04`, `S-05`, `S-09`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #96 | **Branch:** `feat/PIC-06-operator-pic-edit-export-ui` | **Depends on:** `PIC-03, PIC-05`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-04`, `S-05`, `S-09`)
 - **Tujuan Singkat:** Memungkinkan operator mengoreksi pembagian PIC secara manual, meminta pembuatan usulan ulang, dan mengekspor ringkasan koordinasi ke WhatsApp/CSV/JSON.

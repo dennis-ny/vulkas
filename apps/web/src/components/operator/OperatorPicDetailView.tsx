@@ -23,12 +23,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   toast,
 } from "@/components/ui";
 import {
@@ -45,10 +39,11 @@ import {
   formatEarthquakeStatusText,
   type PicRecommendationDetailResponse,
   PRIORITY_TAG_META,
-  requestOperatorProposals,
   sanitizeExternalHttpUrl,
 } from "@/lib/operator-pic";
 import { cn } from "@/lib/utils";
+import { OperatorPicEditAssignmentForm } from "./OperatorPicEditAssignmentForm";
+import { OperatorPicReproposeModal } from "./OperatorPicReproposeModal";
 
 export interface OperatorPicDetailViewProps {
   recommendationId: string;
@@ -80,7 +75,7 @@ export function OperatorPicDetailView({
   const [showSnapshotCompare, setShowSnapshotCompare] = useState(false);
 
   const [approving, setApproving] = useState(false);
-  const [reproposing, setReproposing] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [reproposeDialogOpen, setReproposeDialogOpen] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -105,6 +100,7 @@ export function OperatorPicDetailView({
   }, [recommendationId, onUnauthorized, onSourcesChange]);
 
   useEffect(() => {
+    setIsEditing(false);
     void loadDetail();
   }, [loadDetail]);
 
@@ -135,35 +131,6 @@ export function OperatorPicDetailView({
 
     toast.success("Penugasan disetujui.");
     await loadDetail();
-  }
-
-  async function handleConfirmRepropose(includeApproved: boolean) {
-    if (!detail || reproposing) return;
-    setReproposing(true);
-    const res = await requestOperatorProposals(
-      [detail.recommendation.id],
-      includeApproved,
-    );
-    setReproposing(false);
-    setReproposeDialogOpen(false);
-
-    if (!res.ok) {
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      toast.error(res.message);
-      return;
-    }
-
-    if (res.data.queued > 0) {
-      toast.success(
-        "Usulan ulang diminta. Biasanya selesai dalam 1–2 menit.",
-      );
-      await loadDetail();
-    } else {
-      toast.info("Rekomendasi dilewati (tidak masuk antrean usulan ulang).");
-    }
   }
 
   async function handleCopySummary() {
@@ -399,8 +366,24 @@ export function OperatorPicDetailView({
           </CardContent>
         </Card>
 
-        {/* KOLOM KANAN — Penugasan PIC */}
-        <Card className="border-border" data-section="assignment-detail">
+        {/* KOLOM KANAN — Penugasan PIC atau Form Ubah Penugasan (S-05) */}
+        {isEditing && assignment ? (
+          <OperatorPicEditAssignmentForm
+            detail={detail}
+            onCancel={() => setIsEditing(false)}
+            onSaved={(msg) => {
+              setIsEditing(false);
+              toast.success(msg);
+              void loadDetail();
+            }}
+            onReloadDetail={() => {
+              setIsEditing(false);
+              void loadDetail();
+            }}
+            onUnauthorized={onUnauthorized}
+          />
+        ) : (
+          <Card className="border-border" data-section="assignment-detail">
           <CardHeader className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-lg font-extrabold text-foreground">
@@ -787,7 +770,7 @@ export function OperatorPicDetailView({
                   </Button>
                 )}
 
-                {canModify && (
+                {canModify && assignment && (
                   <Button
                     type="button"
                     variant="outline"
@@ -796,9 +779,7 @@ export function OperatorPicDetailView({
                       if (onEditAssignment) {
                         onEditAssignment(detail);
                       } else {
-                        toast.info(
-                          "Form Ubah Penugasan (S-05) tersedia pada tahap PIC-06.",
-                        );
+                        setIsEditing(true);
                       }
                     }}
                   >
@@ -812,23 +793,9 @@ export function OperatorPicDetailView({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={reproposing}
-                    onClick={() => {
-                      if (assignment?.status === "approved") {
-                        setReproposeDialogOpen(true);
-                      } else {
-                        void handleConfirmRepropose(false);
-                      }
-                    }}
+                    onClick={() => setReproposeDialogOpen(true)}
                   >
-                    {reproposing ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Sparkles className="size-3.5" aria-hidden="true" />
-                    )}
+                    <Sparkles className="size-3.5" aria-hidden="true" />
                     <span>Minta usulan ulang</span>
                   </Button>
                 )}
@@ -857,48 +824,26 @@ export function OperatorPicDetailView({
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
 
-      {/* Dialog konfirmasi usulan ulang bila status sudah disetujui */}
-      <Dialog
+      <OperatorPicReproposeModal
         open={reproposeDialogOpen}
         onOpenChange={setReproposeDialogOpen}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Minta Usulan Ulang</DialogTitle>
-            <DialogDescription>
-              Penugasan untuk rekomendasi ini sudah berstatus{" "}
-              <strong>Disetujui</strong>. Meminta usulan ulang akan mengganti
-              statusnya kembali menjadi <strong>Perlu disetujui</strong>.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setReproposeDialogOpen(false)}
-              disabled={reproposing}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={reproposing}
-              onClick={() => void handleConfirmRepropose(true)}
-            >
-              {reproposing && (
-                <Loader2
-                  className="size-3.5 animate-spin"
-                  aria-hidden="true"
-                />
-              )}
-              <span>Ya, Minta Usulan Ulang</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        items={[
+          {
+            id: rec.id,
+            title: rec.title,
+            status: assignment?.status ?? null,
+          },
+        ]}
+        onUnauthorized={onUnauthorized}
+        onSuccess={(queued) => {
+          if (queued > 0) {
+            void loadDetail();
+          }
+        }}
+      />
     </div>
   );
 }
