@@ -6,7 +6,9 @@ import {
   MapPin,
   RefreshCw,
   Share2,
+  ShieldCheck,
   Star,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
@@ -46,6 +48,9 @@ export interface CircleMainMapScreenProps {
     rec: NonNullable<CircleMemberStateDto["risk_profile"]>["recommendation"],
   ) => void;
   onOpenPointSim: () => void;
+  onOpenCheckin: () => void;
+  onOpenSafetyStatus: () => void;
+  onOpenWithMember: () => void;
 }
 
 /**
@@ -63,6 +68,9 @@ export function CircleMainMapScreen({
   onOpenInvite,
   onOpenRecommendation,
   onOpenPointSim,
+  onOpenCheckin,
+  onOpenSafetyStatus,
+  onOpenWithMember,
 }: CircleMainMapScreenProps) {
   const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
     null,
@@ -185,6 +193,21 @@ export function CircleMainMapScreen({
                 <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                 <span>{b.text}</span>
               </span>
+              {b.actionLabel &&
+                (b.actionId === "report_safety" || b.actionId === "checkin") && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={b.tone === "danger" ? "secondary" : "outline"}
+                    onClick={() =>
+                      b.actionId === "report_safety"
+                        ? onOpenSafetyStatus()
+                        : onOpenCheckin()
+                    }
+                  >
+                    {b.actionLabel}
+                  </Button>
+                )}
             </div>
           ))}
           {banners.length > 1 && (
@@ -208,6 +231,25 @@ export function CircleMainMapScreen({
         fixedPins={state.fixed_pins}
         onSelectMember={onSelectMember}
       />
+
+      {/* Aksi Cepat Keluarga: Check-in (S-09), Lapor Kondisi (S-10), Bersama Saya (S-11) */}
+      <div
+        aria-label="Aksi Cepat Lingkar"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+      >
+        <Button type="button" onClick={onOpenCheckin}>
+          <MapPin className="size-4" aria-hidden="true" />
+          <span>Check-in</span>
+        </Button>
+        <Button type="button" variant="accent" onClick={onOpenSafetyStatus}>
+          <ShieldCheck className="size-4" aria-hidden="true" />
+          <span>Lapor Kondisi</span>
+        </Button>
+        <Button type="button" variant="outline" onClick={onOpenWithMember}>
+          <Users className="size-4" aria-hidden="true" />
+          <span>Bersama Saya</span>
+        </Button>
+      </div>
 
       {/* Ringkasan Gunung Terkait & Tautan Rekomendasi Resmi (S-17) */}
       {(primaryVolcanoFromMember || volcanoDetail) && (

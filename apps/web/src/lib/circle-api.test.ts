@@ -4,12 +4,15 @@ import { resolve } from "node:path";
 import {
   buildCircleBanners,
   buildWaitingWhatsappUrl,
+  type CircleStateResponse,
   composeNickname,
   extractInviteCodeFromUrl,
+  formatClockHHmm,
   formatMemberAgeId,
   formatSafetyStatusLine,
   GEOHAZARD_GLOSSARY,
   mapJoinError,
+  shouldShowEmergencyReportPrompt,
 } from "./circle-api";
 
 describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah akun/login/password", () => {
@@ -56,6 +59,7 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
       resolve(webRoot, "components/circle/CircleMapCanvas.tsx"),
       resolve(webRoot, "components/circle/CircleMainMapScreen.tsx"),
       resolve(webRoot, "components/circle/CircleDetailAndSimScreens.tsx"),
+      resolve(webRoot, "components/circle/CircleCheckinAndStatusScreens.tsx"),
       resolve(webRoot, "components/circle/CircleTabApp.tsx"),
       resolve(webRoot, "pages/join.astro"),
     ];
@@ -133,5 +137,92 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
         .replace(/\/\/.*/g, "");
       expect(/\baman\b/i.test(stripped)).toBe(false);
     }
+  });
+
+  it("CIRCLE-06: memicu S-18 otomatis saat Mode Darurat aktif & belum melapor, serta format jam check-in", () => {
+    const baseState = (overrides?: {
+      active?: boolean;
+      until?: string | null;
+      reportedAt?: string | null;
+    }): CircleStateResponse => ({
+      me: { id: "m-1", nickname: "Ibu", role: "member" },
+      circle: {
+        id: "c-1",
+        name: "Keluarga Lumajang",
+        member_count: 2,
+        admin_count: 1,
+        needs_second_admin_hint: false,
+      },
+      emergency: {
+        active: overrides?.active ?? true,
+        volcano_code: "SMR",
+        volcano_name: "Semeru",
+        reason: "Status naik ke Level IV (Awas)",
+        until:
+          overrides?.until !== undefined
+            ? overrides.until
+            : "2026-12-19T12:00:00.000Z",
+      },
+      members: [
+        {
+          id: "m-1",
+          nickname: "Ibu",
+          role: "member",
+          location: null,
+          risk_profile: null,
+          safety_status: overrides?.reportedAt
+            ? {
+                status: "safe",
+                label: "Aman",
+                reported_by_id: "m-1",
+                reported_by_nickname: "Ibu",
+                created_at: overrides.reportedAt,
+              }
+            : null,
+        },
+      ],
+      fixed_pins: [],
+      sources: {
+        provider: "MAGMA Indonesia, PVMBG",
+        mode: "SNAPSHOT LOKAL",
+        updated_at: "2026-12-12T12:00:00.000Z",
+        stale: false,
+        stale_sources: [],
+        disclaimer: "Aplikasi ini bukan merupakan kanal peringatan resmi PVMBG",
+      },
+    });
+
+    // Mode darurat nonaktif -> tidak muncul
+    expect(
+      shouldShowEmergencyReportPrompt(baseState({ active: false, until: null })),
+    ).toBe(false);
+
+    // Mode darurat aktif & belum melapor -> muncul otomatis
+    expect(shouldShowEmergencyReportPrompt(baseState())).toBe(true);
+
+    // Sudah menekan "Nanti" untuk siklus darurat yang sama -> tidak muncul lagi
+    expect(
+      shouldShowEmergencyReportPrompt(
+        baseState(),
+        "2026-12-19T12:00:00.000Z",
+      ),
+    ).toBe(false);
+
+    // Sudah melapor setelah mode darurat dimulai (until - 7 hari = 2026-12-12T12:00Z) -> tidak muncul
+    expect(
+      shouldShowEmergencyReportPrompt(
+        baseState({ reportedAt: "2026-12-12T12:05:00.000Z" }),
+      ),
+    ).toBe(false);
+
+    // Laporan lama sebelum mode darurat dimulai -> tetap muncul agar lapor ulang
+    expect(
+      shouldShowEmergencyReportPrompt(
+        baseState({ reportedAt: "2026-12-10T08:00:00.000Z" }),
+      ),
+    ).toBe(true);
+
+    // Format jam check-in HH.mm
+    expect(formatClockHHmm(new Date(2026, 11, 12, 9, 5))).toBe("09.05");
   });
 });

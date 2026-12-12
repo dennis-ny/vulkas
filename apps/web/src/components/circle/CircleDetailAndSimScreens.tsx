@@ -7,7 +7,9 @@ import {
   FileText,
   Loader2,
   MapPin,
+  ShieldCheck,
   Star,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
@@ -179,15 +181,21 @@ function RiskDetailBlock({
 
 export function CircleMemberDetailScreen({
   member,
+  isMe = false,
   onBack,
   onOpenRecommendation,
+  onOpenSafetyStatus,
+  onOpenWithMember,
 }: {
   member: CircleMemberStateDto;
+  isMe?: boolean;
   onBack: () => void;
   onOpenRecommendation: (
     volcanoName: string,
     rec: NonNullable<CircleRiskProfileDto["recommendation"]>,
   ) => void;
+  onOpenSafetyStatus?: (memberId: string) => void;
+  onOpenWithMember?: (memberId: string) => void;
 }) {
   const [activeTermKey, setActiveTermKey] = useState<string | null>(null);
   const activeEntry =
@@ -238,6 +246,38 @@ export function CircleMemberDetailScreen({
             </p>
           </CardContent>
         </Card>
+      )}
+
+      {/* Aksi Cepat untuk Anggota (S-10 & S-11) */}
+      {(onOpenSafetyStatus || (!isMe && onOpenWithMember)) && (
+        <div className="flex flex-wrap gap-2">
+          {onOpenSafetyStatus && (
+            <Button
+              type="button"
+              variant="accent"
+              size="sm"
+              onClick={() => onOpenSafetyStatus(member.id)}
+            >
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              <span>
+                {isMe
+                  ? "Laporkan Kondisi Saya"
+                  : `Laporkan Kondisi ${member.nickname}`}
+              </span>
+            </Button>
+          )}
+          {!isMe && onOpenWithMember && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenWithMember(member.id)}
+            >
+              <Users className="size-4" aria-hidden="true" />
+              <span>Tandai Bersama Saya</span>
+            </Button>
+          )}
+        </div>
       )}
 
       {/* Profil Risiko Titik */}

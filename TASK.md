@@ -421,7 +421,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Kata *"Aman"* di layar peta maupun daftar anggota hanya pernah muncul sebagai status laporan manusia beserta nama pelapor dan jamnya.
 
-### - [ ] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
+### - [x] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #87 | **Branch:** `feat/CIRCLE-06-circle-checkin-status-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-09`, `S-10`, `S-11`, `S-18`)
 - **Tujuan Singkat:** Memudahkan warga (termasuk yang menolak izin GPS atau mendampingi lansia) memperbarui posisi dan kondisi keselamatan keluarganya hanya dengan ketukan tombol.

@@ -696,3 +696,185 @@ export const GEOHAZARD_GLOSSARY: readonly GlossaryEntry[] = [
   },
 ] as const;
 
+// ============================================================================
+// CIRCLE-06: Check-in (S-09, S-11), Lapor Kondisi (S-10), & Mode Darurat (S-18)
+// ============================================================================
+
+export type CircleCheckinPayload =
+  | {
+      type: "gps";
+      lat: number;
+      lng: number;
+      accuracy_m?: number;
+      recorded_at: string;
+    }
+  | {
+      type: "pin";
+      pin_id: string;
+    }
+  | {
+      type: "with_member";
+      member_id: string;
+      with_member_id: string;
+    };
+
+export async function submitCircleCheckin(
+  payload: CircleCheckinPayload,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch("/api/circles/checkin", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal mengirim check-in. Silakan coba lagi.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengirim check-in.",
+    };
+  }
+}
+
+export async function submitCircleSafetyStatus(input: {
+  member_id: string;
+  status: "safe" | "evacuating" | "need_help";
+}): Promise<
+  | {
+      ok: true;
+      data: {
+        member_id: string;
+        status: "safe" | "evacuating" | "need_help";
+        label: string;
+        reported_by: string;
+        created_at: string;
+      };
+    }
+  | { ok: false; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/safety-status", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    const body = (await res.json().catch(() => null)) as
+      | {
+          member_id?: string;
+          status?: "safe" | "evacuating" | "need_help";
+          label?: string;
+          reported_by?: string;
+          created_at?: string;
+          message?: string;
+        }
+      | null;
+    if (!res.ok || !body?.member_id || !body.status || !body.label || !body.created_at) {
+      return {
+        ok: false,
+        message:
+          body?.message ?? "Gagal mengirim laporan kondisi. Silakan coba lagi.",
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        member_id: body.member_id,
+        status: body.status,
+        label: body.label,
+        reported_by: body.reported_by ?? "",
+        created_at: body.created_at,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengirim laporan kondisi.",
+    };
+  }
+}
+
+export async function sendCircleLocation(input: {
+  lat: number;
+  lng: number;
+  accuracy_m?: number;
+  recorded_at?: string;
+}): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch("/api/circles/location", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        lat: input.lat,
+        lng: input.lng,
+        accuracy_m: input.accuracy_m,
+        recorded_at: input.recorded_at ?? new Date().toISOString(),
+      }),
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal mengirim lokasi perangkat.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengirim lokasi perangkat.",
+    };
+  }
+}
+
+export function formatClockHHmm(isoOrDate: string | Date = new Date()): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return "--.--";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}.${mm}`;
+}
+
+/**
+ * Menentukan apakah layar S-18 (Laporan Kondisi Darurat Lingkar) harus muncul otomatis:
+ * aktif saat lingkar dalam Mode Darurat dan anggota saat ini belum melapor sejak mode dimulai.
+ */
+export function shouldShowEmergencyReportPrompt(
+  state: CircleStateResponse,
+  dismissedForUntil?: string | null,
+): boolean {
+  if (!state.emergency.active || !state.emergency.until) return false;
+  if (dismissedForUntil && dismissedForUntil === state.emergency.until) {
+    return false;
+  }
+  const me = state.members.find((m) => m.id === state.me.id);
+  if (!me) return false;
+  if (!me.safety_status) return true;
+
+  // Mode Darurat berlangsung 7 hari sejak dipicu -> perkiraan waktu mulai = until - 7 hari
+  const untilMs = Date.parse(state.emergency.until);
+  const reportedMs = Date.parse(me.safety_status.created_at);
+  if (Number.isNaN(untilMs) || Number.isNaN(reportedMs)) return false;
+
+  const estimatedStartMs = untilMs - 7 * 24 * 60 * 60_000;
+  return reportedMs < estimatedStartMs;
+}
+
