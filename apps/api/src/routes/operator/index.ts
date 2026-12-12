@@ -22,4 +22,36 @@ export {
   type OperatorSessionRecord,
   type PublicOperatorUser,
 } from "./store";
+export {
+  createOperatorDrillsRoutes,
+  type DrillChangedEvent,
+  type DrillEmergencyAlertEvent,
+  type DrillEmergencyClearedEvent,
+  type OperatorDrillsRoutesOptions,
+} from "./drills";
+export {
+  createOperatorRadarRoutes,
+  type OperatorRadarRoutesOptions,
+} from "./radar";
+export {
+  createMemoryOperatorRadarStore,
+  createPrismaOperatorRadarStore,
+  DRILL_BANNER_TEXT,
+  isRadarPrivacyLocked,
+  RADAR_LOOKBACK_MS,
+  resolveActiveIncidentRef,
+  type DrillDurationMinutes,
+  type EvacuationDrillRecord,
+  type MemoryAuditEntry,
+  type MemoryOperatorRadarStore,
+  type MemoryRadarVolcanoInput,
+  type OperatorRadarStore,
+  type RadarCitizenDeviceRecord,
+  type RadarCitizenEmergencyRecord,
+  type RadarOverviewRow,
+  type RadarRecommendationSummary,
+  type RadarVolcanoRecord,
+  type StartDrillResult,
+  type StopDrillResult,
+} from "./radar-store";
 export { createOperatorUsersRoutes } from "./users";

@@ -299,7 +299,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test untuk skenario warga diam, bergerak menjauh 450 m, otomatis keluar radius 5 km, dan sinyal kedaluwarsa > 15 menit lulus seluruhnya.
 
-### - [ ] RADAR-03: [Radar-API] Endpoint Radar Operator, Kunci Privasi Level I–II, & Kontrol Simulasi Drill
+### - [x] RADAR-03: [Radar-API] Endpoint Radar Operator, Kunci Privasi Level I–II, & Kontrol Simulasi Drill
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #76 | **Branch:** `feat/RADAR-03-operator-radar-drills-api` | **Depends on:** `CORE-08, RADAR-02`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 2 & 5.2)
 - **Tujuan Singkat:** Menyediakan data peta sebaran titik warga bagi operator Pusdalops dengan penegakan kunci privasi di sisi server serta fitur Admin untuk memicu Simulasi Latihan Level IV.
