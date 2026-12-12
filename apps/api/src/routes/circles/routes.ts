@@ -39,6 +39,9 @@ const TOUCH_THROTTLE_MS = 60_000;
 export const CREATE_RATE_LIMIT = { limit: 5, windowMs: 60 * 60_000 };
 export const JOIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60_000 };
 export const CODE_FAILURE_LIMIT = { limit: 30, windowMs: 60 * 60_000 };
+export const ADMIN_ACTION_RATE_LIMIT = { limit: 30, windowMs: 60_000 };
+
+const idParamSchema = z.string().trim().min(1).max(128);
 
 const createBodySchema = z
   .object({
@@ -74,6 +77,7 @@ export interface CircleRoutesOptions {
   createRateLimit?: { limit: number; windowMs: number };
   joinRateLimit?: { limit: number; windowMs: number };
   codeFailureLimit?: { limit: number; windowMs: number };
+  adminRateLimit?: { limit: number; windowMs: number };
 }
 
 function validationHook(
@@ -450,40 +454,69 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
     return c.json({ state: "anonymous" });
   });
 
-  // ── GET /api/circles/invite (khusus pengelola) ───────────────────────
-  router.get("/invite", async (c) => {
+  // ── Helper otorisasi anggota & pengelola ─────────────────────────────
+  async function requireActiveMember(c: import("hono").Context) {
     const raw = readSessionCookie(c, "circle", isProd);
     const session = raw
       ? await store.findSessionByTokenHash(hashSessionToken(raw))
       : null;
     if (!session || session.revoked || !session.memberId) {
-      return c.json(
-        {
-          error: "UNAUTHORIZED",
-          message: "Anda belum tergabung dalam lingkar mana pun.",
-        },
-        401,
-      );
+      return {
+        ok: false as const,
+        response: c.json(
+          {
+            error: "UNAUTHORIZED",
+            message: "Anda belum tergabung dalam lingkar mana pun.",
+          },
+          401,
+        ),
+      };
     }
 
     const member = await store.getMember(session.memberId);
     if (!member) {
-      return c.json(
-        { error: "UNAUTHORIZED", message: "Sesi lingkar tidak valid." },
-        401,
-      );
-    }
-    if (member.role !== "admin") {
-      return c.json(
-        {
-          error: "FORBIDDEN",
-          message: "Hanya pengelola lingkar yang dapat melihat kode undangan.",
-        },
-        403,
-      );
+      return {
+        ok: false as const,
+        response: c.json(
+          { error: "UNAUTHORIZED", message: "Sesi lingkar tidak valid." },
+          401,
+        ),
+      };
     }
 
-    const circle = await store.getCircle(member.circleId);
+    return { ok: true as const, session, member };
+  }
+
+  async function requireCircleAdmin(c: import("hono").Context) {
+    const auth = await requireActiveMember(c);
+    if (!auth.ok) return auth;
+    if (auth.member.role !== "admin") {
+      return {
+        ok: false as const,
+        response: c.json(
+          {
+            error: "FORBIDDEN",
+            message: "Hanya pengelola lingkar yang dapat melakukan aksi ini.",
+          },
+          403,
+        ),
+      };
+    }
+    return auth;
+  }
+
+  const adminRateLimiter = createRateLimiter({
+    ...(options.adminRateLimit ?? ADMIN_ACTION_RATE_LIMIT),
+    trustProxy: options.trustProxy,
+    now,
+  });
+
+  // ── GET /api/circles/invite (khusus pengelola) ───────────────────────
+  router.get("/invite", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const circle = await store.getCircle(auth.member.circleId);
     if (!circle) {
       return c.json(
         { error: "NOT_FOUND", message: "Lingkar tidak ditemukan." },
@@ -500,6 +533,261 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
       code_display: display,
       wa_url: `https://wa.me/?text=${encodeURIComponent(text)}`,
     });
+  });
+
+  // ── POST /api/circles/join-requests/:id/approve (pengelola) ──────────
+  router.post("/join-requests/:id/approve", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const parsedId = idParamSchema.safeParse(c.req.param("id"));
+    if (!parsedId.success) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Permintaan bergabung tidak ditemukan." },
+        404,
+      );
+    }
+
+    const result = await store.approveJoinRequest({
+      requestId: parsedId.data,
+      adminCircleId: auth.member.circleId,
+      adminMemberId: auth.member.id,
+      now: new Date(now()),
+    });
+
+    if (!result.ok) {
+      switch (result.code) {
+        case "CANNOT_APPROVE_SELF":
+          return c.json(
+            {
+              error: "CANNOT_APPROVE_SELF",
+              message:
+                "Anda tidak dapat menyetujui pindah HP milik sendiri. Minta pengelola lain menyetujuinya.",
+            },
+            409,
+          );
+        case "CIRCLE_FULL":
+          return c.json(
+            {
+              error: "CIRCLE_FULL",
+              message: `Lingkar sudah penuh (maksimal ${MAX_CIRCLE_MEMBERS} anggota).`,
+            },
+            409,
+          );
+        case "NAME_TAKEN":
+          return c.json(
+            {
+              error: "NAME_TAKEN",
+              message: "Nama panggilan tersebut sudah dipakai anggota lain.",
+            },
+            409,
+          );
+        default:
+          return c.json(
+            {
+              error: "NOT_FOUND",
+              message: "Permintaan bergabung tidak ditemukan atau sudah kedaluwarsa.",
+            },
+            404,
+          );
+      }
+    }
+
+    return c.json({
+      approved: true,
+      member: {
+        id: result.member.id,
+        nickname: result.member.nickname,
+        role: result.member.role,
+      },
+    });
+  });
+
+  // ── POST /api/circles/join-requests/:id/reject (pengelola) ───────────
+  router.post("/join-requests/:id/reject", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const parsedId = idParamSchema.safeParse(c.req.param("id"));
+    if (!parsedId.success) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Permintaan bergabung tidak ditemukan." },
+        404,
+      );
+    }
+
+    const rejected = await store.rejectJoinRequest({
+      requestId: parsedId.data,
+      adminCircleId: auth.member.circleId,
+      adminMemberId: auth.member.id,
+      now: new Date(now()),
+    });
+
+    if (!rejected) {
+      return c.json(
+        {
+          error: "NOT_FOUND",
+          message: "Permintaan bergabung tidak ditemukan.",
+        },
+        404,
+      );
+    }
+
+    return c.json({ rejected: true });
+  });
+
+  // ── POST /api/circles/members/:id/promote (pengelola) ────────────────
+  router.post("/members/:id/promote", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const parsedId = idParamSchema.safeParse(c.req.param("id"));
+    if (!parsedId.success) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+        404,
+      );
+    }
+
+    const promoted = await store.promoteMember({
+      memberId: parsedId.data,
+      adminCircleId: auth.member.circleId,
+    });
+    if (!promoted) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+        404,
+      );
+    }
+
+    return c.json({
+      member: {
+        id: promoted.id,
+        nickname: promoted.nickname,
+        role: promoted.role,
+      },
+    });
+  });
+
+  // ── POST /api/circles/members/:id/remove (pengelola) ─────────────────
+  router.post("/members/:id/remove", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const parsedId = idParamSchema.safeParse(c.req.param("id"));
+    if (!parsedId.success) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+        404,
+      );
+    }
+
+    const res = await store.removeMember({
+      memberId: parsedId.data,
+      circleId: auth.member.circleId,
+    });
+    if (!res.ok) {
+      if (res.code === "LAST_ADMIN") {
+        return c.json(
+          { error: "LAST_ADMIN", message: "Tunjuk pengelola lain dulu." },
+          409,
+        );
+      }
+      return c.json(
+        { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+        404,
+      );
+    }
+
+    if (parsedId.data === auth.member.id) {
+      clearSessionCookie(c, "circle", isProd);
+    }
+
+    return c.json({
+      removed: true,
+      circle_dissolved: res.circleDissolved,
+    });
+  });
+
+  // ── DELETE /api/circles/membership (keluar lingkar, semua anggota) ───
+  router.delete("/membership", async (c) => {
+    const auth = await requireActiveMember(c);
+    if (!auth.ok) return auth.response;
+
+    const res = await store.removeMember({
+      memberId: auth.member.id,
+      circleId: auth.member.circleId,
+    });
+    if (!res.ok) {
+      if (res.code === "LAST_ADMIN") {
+        return c.json(
+          { error: "LAST_ADMIN", message: "Tunjuk pengelola lain dulu." },
+          409,
+        );
+      }
+      return c.json(
+        { error: "NOT_FOUND", message: "Keanggotaan tidak ditemukan." },
+        404,
+      );
+    }
+
+    clearSessionCookie(c, "circle", isProd);
+    return c.json({
+      left: true,
+      circle_dissolved: res.circleDissolved,
+    });
+  });
+
+  // ── POST /api/circles/rotate-code (pengelola) ────────────────────────
+  router.post("/rotate-code", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    let rotated: Awaited<ReturnType<CircleStore["rotateCircleCode"]>> = null;
+    for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
+      try {
+        rotated = await store.rotateCircleCode({
+          circleId: auth.member.circleId,
+          newCode: generateCircleCode(),
+        });
+        break;
+      } catch (err) {
+        if (err instanceof CircleCodeCollisionError) continue;
+        throw err;
+      }
+    }
+
+    if (!rotated) {
+      return c.json(
+        {
+          error: "CODE_GENERATION_FAILED",
+          message: "Gagal mengganti kode keluarga. Silakan coba lagi.",
+        },
+        503,
+      );
+    }
+
+    return c.json({
+      url: `${appOrigin}/j/${rotated.code}`,
+      code_display: formatCircleCode(rotated.code),
+    });
+  });
+
+  // ── DELETE /api/circles/current (bubarkan lingkar, pengelola) ────────
+  router.delete("/current", adminRateLimiter, async (c) => {
+    const auth = await requireCircleAdmin(c);
+    if (!auth.ok) return auth.response;
+
+    const dissolved = await store.dissolveCircle(auth.member.circleId);
+    if (!dissolved) {
+      return c.json(
+        { error: "NOT_FOUND", message: "Lingkar tidak ditemukan." },
+        404,
+      );
+    }
+
+    clearSessionCookie(c, "circle", isProd);
+    return c.json({ dissolved: true });
   });
 
   return router;

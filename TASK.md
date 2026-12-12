@@ -379,7 +379,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Calon anggota tidak pernah menerima daftar nama anggota di respons API mana pun, dan seluruh kode error validasi bergabung lulus uji integrasi.
 
-### - [ ] CIRCLE-02: [Lingkar-API] Persetujuan Pengelola, Pencabutan Sesi HP Lama, & Administrasi Lingkar
+### - [x] CIRCLE-02: [Lingkar-API] Persetujuan Pengelola, Pencabutan Sesi HP Lama, & Administrasi Lingkar
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #83 | **Branch:** `feat/CIRCLE-02-circle-approval-admin-api` | **Depends on:** `CIRCLE-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.5 & 7.11)
 - **Tujuan Singkat:** Menangani transaksi persetujuan bergabung/ganti HP secara aman serta pengelolaan anggota, pengelola tambahan, dan kode keluarga.
