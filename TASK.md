@@ -236,7 +236,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Unit test semua variasi kalimat status baku lulus dan terverifikasi bebas kata vonis terlarang.
   - `GET /api/public/risk` mengembalikan profil risiko lengkap beserta blok atribusi `sources`.
 
-### - [ ] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
+### - [x] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #71 | **Branch:** `feat/CORE-06-sse-broadcast-hub` | **Depends on:** `SETUP-02`
 - **Referensi Dokumen:** `docs/unified_api_contract.md` (Bagian 2.F), `docs/tech_stack_dan_container.md` (Bagian 3.4)
 - **Tujuan Singkat:** Menyediakan saluran push satu arah yang ringan untuk memicu alarm darurat Level IV di HP warga dan memperbarui titik peta di layar operator secara instan.

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
+import { createEventRoutes, getSseBroadcastHub } from "./events";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
 import { createCitizenRoutes } from "./routes/citizen";
 import { createPublicRiskRoutes } from "./routes/public";
@@ -32,12 +33,36 @@ app.get("/api/health", (c) => {
 });
 
 
+const sseHub = getSseBroadcastHub();
+
 app.route("/api/public", createPublicRiskRoutes());
-app.route("/api/citizen", createCitizenRoutes());
+app.route(
+  "/api/citizen",
+  createCitizenRoutes({
+    onPinUpdated: (ev) => {
+      sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode);
+      sseHub.broadcastToOperators("pin_updated", ev);
+    },
+  }),
+);
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
-app.route("/api/operator/drills", createOperatorDrillsRoutes());
+app.route(
+  "/api/operator/drills",
+  createOperatorDrillsRoutes({
+    onEmergencyAlert: (ev) => {
+      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+    },
+    onEmergencyCleared: (ev) => {
+      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_cleared", ev);
+    },
+    onDrillChanged: (ev) => {
+      sseHub.broadcastToOperators("drill_changed", ev);
+    },
+  }),
+);
+app.route("/api/events", createEventRoutes({ hub: sseHub }));
 app.route("/api/volcano3d", createVolcano3dRoutes());
 
 export type AppType = typeof app;
