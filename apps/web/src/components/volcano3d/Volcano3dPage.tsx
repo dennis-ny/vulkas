@@ -121,7 +121,7 @@ export function Volcano3dPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [basemap, setBasemap] = useState<BasemapId>("s2");
+  const [basemap, setBasemap] = useState<BasemapId>("osm");
   const [exaggeration, setExaggeration] = useState<number>(1.5);
   const [lowGpuMode, setLowGpuMode] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -616,7 +616,7 @@ export function Volcano3dPage() {
         {/* Area Kanvas Peta 3D */}
         <section
           aria-label="Peta Topografi 3D"
-          className="relative h-full min-h-[55dvh] w-full overflow-hidden bg-[#f6f6fa] lg:min-h-0"
+          className="relative h-full min-h-[55dvh] w-full overflow-hidden bg-[#0f0b2c] lg:min-h-0"
         >
           <div
             ref={mapContainerRef}

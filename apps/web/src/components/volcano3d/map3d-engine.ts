@@ -24,26 +24,25 @@ import type {
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
-export type BasemapId = "s2" | "topo" | "osm";
+export type BasemapId = "osm" | "topo" | "s2" | "esri";
 
 export interface BasemapConfig {
   id: BasemapId;
   label: string;
   tiles: string[];
   maxzoom: number;
+  tileSize?: number;
   attribution: string;
 }
 
 export const BASEMAPS: readonly BasemapConfig[] = [
   {
-    id: "s2",
-    label: "Citra Sentinel-2 (EOX)",
-    tiles: [
-      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
-    ],
-    maxzoom: 15,
+    id: "osm",
+    label: "OpenStreetMap",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    maxzoom: 19,
     attribution:
-      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
   },
   {
     id: "topo",
@@ -58,12 +57,26 @@ export const BASEMAPS: readonly BasemapConfig[] = [
       'Peta: © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, SRTM',
   },
   {
-    id: "osm",
-    label: "OpenStreetMap",
-    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-    maxzoom: 19,
+    id: "s2",
+    label: "Citra Sentinel-2 (EOX)",
+    tiles: [
+      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+    ],
+    maxzoom: 13,
+    tileSize: 512,
     attribution:
-      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
+      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
+  },
+  {
+    id: "esri",
+    label: "Citra Satelit (Esri)",
+    tiles: [
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    ],
+    maxzoom: 12,
+    tileSize: 512,
+    attribution:
+      'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
   },
 ] as const;
 
@@ -302,7 +315,7 @@ export function createMap3dEngine(
   const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
   let currentVolcano: Volcano3dItem | null = null;
   let currentExaggeration = 1.5;
-  let currentBasemap: BasemapId = "s2";
+  let currentBasemap: BasemapId = "osm";
   let currentCrop: [number, number, number, number] | null = null;
   const loadedBasemaps = new Set<BasemapId>();
   let ashState: AshPlumeData | null = null;
@@ -328,7 +341,7 @@ export function createMap3dEngine(
       {
         id: "background",
         type: "background",
-        paint: { "background-color": "#f6f6fa" },
+        paint: { "background-color": "#0f0b2c" },
       },
       {
         id: "crop-mask-fill",
@@ -336,7 +349,7 @@ export function createMap3dEngine(
         source: "crop-mask",
         filter: ["==", "$type", "Polygon"],
         paint: {
-          "fill-color": "#f6f6fa",
+          "fill-color": "#0f0b2c",
           "fill-opacity": 1,
         },
       },
@@ -346,9 +359,9 @@ export function createMap3dEngine(
         source: "crop-mask",
         filter: ["==", "$type", "LineString"],
         paint: {
-          "line-color": "#303cec",
+          "line-color": "#4f59f2",
           "line-width": 2,
-          "line-opacity": 0.65,
+          "line-opacity": 0.85,
         },
       },
       {
@@ -449,10 +462,10 @@ export function createMap3dEngine(
       },
     ],
     sky: {
-      "sky-color": "#d8e6f7",
-      "horizon-color": "#f6f6fa",
+      "sky-color": "#1a1545",
+      "horizon-color": "#0f0b2c",
       "sky-horizon-blend": 0.55,
-      "fog-color": "#f6f6fa",
+      "fog-color": "#0f0b2c",
       "fog-ground-blend": 0.9,
     },
   };
@@ -728,7 +741,7 @@ export function createMap3dEngine(
     map.addSource(bm.id, {
       type: "raster",
       tiles: bm.tiles,
-      tileSize: 256,
+      tileSize: bm.tileSize ?? 256,
       maxzoom: bm.maxzoom,
       attribution: bm.attribution,
       bounds: currentCrop,
@@ -1147,10 +1160,10 @@ export function createMap3dEngine(
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
-    // Kotak visual presisi (±26–30 km), sedangkan tile DEM+basemap diberi margin +6 km agar pinggiran 100% terisi penuh
+    // Kotak visual presisi (±26–30 km), sedangkan tile DEM+basemap diberi margin +2.5 km agar pinggiran 100% terisi tanpa narik ring tile berlebih
     const visualHalfKm = clamp(Math.max(26, (maxExtentKm ?? 0) + 8), 26, 30);
     const visualBox = boundsAround(center, visualHalfKm);
-    const tileBox = boundsAround(center, visualHalfKm + 6);
+    const tileBox = boundsAround(center, visualHalfKm + 2.5);
     const visualFlat: [number, number, number, number] = [
       visualBox[0][0],
       visualBox[0][1],
