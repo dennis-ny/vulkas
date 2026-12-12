@@ -1,13 +1,4 @@
 import {
-  ClipboardList,
-  Compass,
-  ExternalLink,
-  Mountain,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import {
   AttributionFooter,
   type DataSourceMode,
   DrillWarningRibbon,
@@ -22,6 +13,16 @@ import {
   CardTitle,
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import {
+  ClipboardList,
+  Compass,
+  ExternalLink,
+  type LucideIcon,
+  Mountain,
+  Shield,
+  Users,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
 export type CitizenTabId = "risiko" | "keluarga" | "peta-3d" | "rekomendasi";
 
@@ -77,6 +78,8 @@ export interface CitizenPortalShellProps {
   drillActive?: boolean;
   /** Nama gunung pada simulasi Drill aktif. */
   drillVolcanoName?: string;
+  /** Daftar tab yang memakai layout peta layar penuh (full-bleed) dengan top bar & atribusi sendiri. */
+  fullBleedTabs?: readonly CitizenTabId[];
 }
 
 function DefaultTabPanel({ tab }: { tab: CitizenTabId }) {
@@ -167,9 +170,11 @@ export function CitizenPortalShell({
   updatedAt,
   drillActive = false,
   drillVolcanoName,
+  fullBleedTabs = ["keluarga"],
 }: CitizenPortalShellProps) {
   const [internalTab, setInternalTab] = useState<CitizenTabId>(initialTab);
   const currentTab = activeTab ?? internalTab;
+  const isFullBleed = fullBleedTabs.includes(currentTab);
 
   useEffect(() => {
     if (activeTab !== undefined) return;
@@ -190,24 +195,65 @@ export function CitizenPortalShell({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <DrillWarningRibbon
-        active={drillActive}
-        volcanoName={drillVolcanoName}
-      />
+    <div
+      className={cn(
+        "flex min-h-dvh flex-col bg-background text-foreground",
+        isFullBleed && "h-dvh overflow-hidden",
+      )}
+    >
+      <DrillWarningRibbon active={drillActive} volcanoName={drillVolcanoName} />
+      {/* Header ringkas Portal Warga (disembunyikan pada tab peta layar penuh) */}
+      {!isFullBleed && (
+        <header className="sticky top-0 z-30 border-b border-border bg-card/95">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
+            <a
+              href="/"
+              className="flex items-center gap-2.5 text-foreground no-underline"
+            >
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-accent">
+                <Mountain className="size-4" aria-hidden="true" />
+              </span>
+              <div className="leading-tight">
+                <span className="block text-sm font-extrabold tracking-tight">
+                  VULKAS
+                </span>
+                <span className="block text-[11px] font-medium text-muted-foreground">
+                  Portal Warga
+                </span>
+              </div>
+            </a>
+
+            <a
+              href="/operator"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+            >
+              <Shield className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Dashboard Pusdalops</span>
+            </a>
+          </div>
+        </header>
+      )}
 
       {/* Konten utama tab aktif */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <main
+        className={cn(
+          isFullBleed
+            ? "relative min-h-0 w-full flex-1 overflow-y-auto"
+            : "mx-auto w-full max-w-5xl flex-1 px-4 py-6",
+        )}
+      >
         {panels?.[currentTab] ?? <DefaultTabPanel tab={currentTab} />}
       </main>
 
       {/* Footer atribusi resmi — diberi padding bawah ekstra agar tidak tertutup Floating Pill Nav */}
-      <AttributionFooter
-        updatedAt={updatedAt}
-        dataMode={dataMode}
-        showPicDisclaimer={currentTab === "rekomendasi"}
-        className="pb-24"
-      />
+      {!isFullBleed && (
+        <AttributionFooter
+          updatedAt={updatedAt}
+          dataMode={dataMode}
+          showPicDisclaimer={currentTab === "rekomendasi"}
+          className="pb-24"
+        />
+      )}
 
       {/* Floating Pill Bottom Navigation Bar (4 tab: Risiko Saya, Lingkar Keluarga, Peta 3D, Rekomendasi) */}
       <nav

@@ -47,13 +47,13 @@ export function CircleHomeScreen({
   onOpenRiskCheck?: () => void;
 }) {
   return (
-    <div data-screen="S-01" className="mx-auto max-w-lg space-y-4">
-      <Card variant="hero">
-        <CardHeader>
+    <div data-screen="S-01" className="mx-auto max-w-lg space-y-3.5">
+      <Card variant="navy">
+        <CardHeader className="p-4 sm:p-5">
           <Badge variant="accent" className="w-fit">
             Privat Antar-Keluarga
           </Badge>
-          <CardTitle className="mt-2 text-2xl sm:text-[26px]">
+          <CardTitle className="mt-2 text-2xl text-white sm:text-[26px]">
             Lingkar Aman Keluarga
           </CardTitle>
           <CardDescription className="text-white/85">
@@ -65,7 +65,7 @@ export function CircleHomeScreen({
       </Card>
 
       <Card>
-        <CardContent className="space-y-3 p-5">
+        <CardContent className="space-y-3 p-4 sm:p-5">
           <Button type="button" className="w-full" onClick={onStartCreate}>
             <Users className="size-4" aria-hidden="true" />
             <span>Buat Lingkar Keluarga</span>
@@ -86,10 +86,10 @@ export function CircleHomeScreen({
               type="button"
               variant="ghost"
               size="sm"
-              className="w-full text-muted-foreground hover:text-foreground"
+              className="h-auto min-h-10 w-full whitespace-normal py-2 text-center text-muted-foreground hover:text-foreground"
               onClick={onOpenRiskCheck}
             >
-              <Compass className="size-4" aria-hidden="true" />
+              <Compass className="size-4 shrink-0" aria-hidden="true" />
               <span>Cek Risiko Suatu Tempat (Tanpa Bergabung)</span>
             </Button>
           )}

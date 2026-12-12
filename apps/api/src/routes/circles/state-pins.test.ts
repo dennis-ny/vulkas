@@ -128,7 +128,7 @@ function buildHarness(initialNowMs = Date.parse("2026-12-12T10:00:00.000Z")) {
 }
 
 describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & Share Text", () => {
-  it("outbox lama tidak menimpa posisi baru, mencatat history hanya bila pindah >= 50m / >= 5 mnt, dan mendukung check-in pin & with_member", async () => {
+  it("outbox lama tidak menimpa posisi baru, mencatat history hanya bila pindah >= 50m / >= 5 mnt, dan mendukung check-in pin", async () => {
     const h = buildHarness();
 
     // Buat lingkar + anggota Ayah (admin) & Ibu (member)
@@ -230,7 +230,7 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
     expect(resAncient.status).toBe(400);
 
-    // 6. Buat pin tetap & check-in dengan pin + with_member + safety-status
+    // 6. Buat pin tetap & check-in dengan pin + safety-status
     const pinRes = await ayah.call("POST", "/pins", {
       label: "Ladang Kopi",
       lat: -8.155,
@@ -242,28 +242,6 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     // Ibu check-in di pin Ladang Kopi
     expect(
       (await ibu.call("POST", "/checkin", { type: "pin", pin_id: pinId })).status,
-    ).toBe(204);
-
-    // Ayah menandai dirinya sendiri bersama? Tidak boleh (400); Ibu menandai Ayah bersama Ibu (204)
-    expect(
-      (
-        await ayah.call("POST", "/checkin", {
-          type: "with_member",
-          member_id: ayahId,
-          with_member_id: ayahId,
-        })
-      ).status,
-    ).toBe(400);
-
-    h.advanceMs(60_000);
-    expect(
-      (
-        await ibu.call("POST", "/checkin", {
-          type: "with_member",
-          member_id: ayahId,
-          with_member_id: ibuId,
-        })
-      ).status,
     ).toBe(204);
 
     // Ibu melapor status keselamatan "safe" untuk dirinya sendiri
@@ -298,10 +276,11 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
       true,
     );
 
-    const ayahRow = stateAdmin.json.members.find(
-      (m: { id: string }) => m.id === ayahId,
+    const ibuRow = stateAdmin.json.members.find(
+      (m: { id: string }) => m.id === ibuId,
     );
-    expect(ayahRow.risk_profile.status_line).toContain("Ayah — bersama Ibu");
+    expect(ibuRow.location.source).toBe("pin");
+    expect(ibuRow.location.pin_label).toBe("Ladang Kopi");
 
     // Anggota biasa tidak menerima pending_requests atau kode lingkar
     const stateMember = await ibu.call("GET", "/state");

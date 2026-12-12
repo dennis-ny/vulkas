@@ -1,8 +1,3 @@
-import { MapPin } from "lucide-react";
-import type * as maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef, useState } from "react";
 import {
   type CircleMemberStateDto,
   type CirclePinStateDto,
@@ -13,6 +8,18 @@ import {
   buildSectorZonesGeoJson,
   type VolcanoMapDetail,
 } from "@/lib/radar-map-geo";
+import { cn } from "@/lib/utils";
+import { Crosshair, Info, MapPin, RefreshCw } from "lucide-react";
+import type * as maplibregl from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "maplibre-gl/dist/maplibre-gl.css";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export interface CircleMapCanvasProps {
   volcano?: VolcanoMapDetail | null;
@@ -23,6 +30,20 @@ export interface CircleMapCanvasProps {
   onSelectMember?: (member: CircleMemberStateDto) => void;
   onMapClick?: (lat: number, lng: number) => void;
   heightClass?: string;
+  /** Mode peta layar penuh tanpa border/radius kotak. */
+  fullBleed?: boolean;
+  /** ID anggota yang sedang difokuskan (mis. saat S-08 terbuka). */
+  focusMemberId?: string | null;
+  /** Padding bawah peta dalam piksel agar pin tidak tertutup bottom sheet. */
+  bottomPaddingPx?: number;
+  /** Offset CSS `bottom` untuk kontrol peta, legenda, dan atribusi agar menempel di atas tepi sheet (mobile). */
+  overlayBottomStyle?: string;
+  /** Callback tombol segarkan (⟳) di kontrol peta. */
+  onRefresh?: () => void;
+  /** Status sedang menyegarkan data. */
+  refreshing?: boolean;
+  /** Waktu pembaruan MAGMA ringkas untuk chip atribusi di atas tepi sheet. */
+  magmaUpdatedLabel?: string | null;
 }
 
 const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru
@@ -70,28 +91,33 @@ function makeMemberEl(
   member: CircleMemberStateDto,
   onClick?: () => void,
 ): HTMLElement {
+  const isStale24h = Boolean(member.location?.stale_24h);
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = `flex flex-col items-center cursor-pointer select-none focus:outline-none ${
-    member.location?.stale_24h ? "opacity-60" : ""
+    isStale24h ? "opacity-65" : ""
   }`;
   if (onClick) btn.addEventListener("click", onClick);
 
   const label = document.createElement("span");
-  label.className =
-    "mb-1 whitespace-nowrap rounded-full bg-[#0F0B2C] px-2.5 py-0.5 text-[10px] font-bold text-white shadow";
+  label.className = isStale24h
+    ? "mb-1 whitespace-nowrap rounded-full border border-dashed border-muted-foreground bg-card px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground shadow"
+    : "mb-1 whitespace-nowrap rounded-full bg-ink px-2.5 py-0.5 text-[10px] font-bold text-white shadow";
   const ageText = formatMemberAgeId(member.location?.age_ms ?? null);
-  label.textContent = `${member.nickname} · ${ageText}`;
+  const initial = member.nickname.trim().charAt(0).toUpperCase() || "?";
+  const adminStar = member.role === "admin" ? " ★" : "";
+  label.textContent = `${initial} · ${member.nickname}${adminStar} · ${ageText}`;
 
   const dot = document.createElement("span");
-  const bg =
-    member.safety_status?.status === "need_help"
-      ? "bg-[#F65A4B]"
+  const bg = isStale24h
+    ? "bg-muted-foreground border-dashed"
+    : member.safety_status?.status === "need_help"
+      ? "bg-destructive"
       : member.safety_status?.status === "evacuating"
-        ? "bg-[#FED41E]"
+        ? "bg-accent"
         : member.safety_status?.status === "safe"
-          ? "bg-[#3C8558]"
-          : "bg-[#303CEC]";
+          ? "bg-safe"
+          : "bg-primary";
   dot.className = `size-4 rounded-full border-2 border-white shadow-md ${bg}`;
 
   btn.appendChild(label);
@@ -107,8 +133,7 @@ function makePinEl(pin: CirclePinStateDto): HTMLElement {
     "mb-0.5 whitespace-nowrap rounded-full border border-[#0F0B2C]/20 bg-[#FED41E] px-2 py-0.5 text-[10px] font-extrabold text-[#0F0B2C] shadow";
   tag.textContent = pin.label;
   const dot = document.createElement("span");
-  dot.className =
-    "size-3 rotate-45 border-2 border-white bg-[#0F0B2C] shadow";
+  dot.className = "size-3 rotate-45 border-2 border-white bg-[#0F0B2C] shadow";
   wrap.appendChild(tag);
   wrap.appendChild(dot);
   return wrap;
@@ -141,6 +166,13 @@ export function CircleMapCanvas({
   onSelectMember,
   onMapClick,
   heightClass = "h-[340px] sm:h-[400px]",
+  fullBleed = false,
+  focusMemberId = null,
+  bottomPaddingPx = 50,
+  overlayBottomStyle,
+  onRefresh,
+  refreshing = false,
+  magmaUpdatedLabel = null,
 }: CircleMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -150,6 +182,57 @@ export function CircleMapCanvas({
   onMapClickRef.current = onMapClick;
 
   const [mapError, setMapError] = useState(false);
+
+  const handleFitAll = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const ml = await import("maplibre-gl");
+    const bounds = new ml.LngLatBounds();
+    let count = 0;
+
+    if (volcano) {
+      bounds.extend([volcano.lng, volcano.lat]);
+      count += 1;
+    }
+    for (const pin of fixedPins) {
+      bounds.extend([pin.lng, pin.lat]);
+      count += 1;
+    }
+    for (const m of members) {
+      if (
+        typeof m.location?.lat === "number" &&
+        typeof m.location?.lng === "number"
+      ) {
+        bounds.extend([m.location.lng, m.location.lat]);
+        count += 1;
+      }
+    }
+
+    if (count >= 2) {
+      map.fitBounds(bounds, {
+        padding: {
+          top: 96,
+          bottom: Math.max(50, bottomPaddingPx),
+          left: 40,
+          right: 40,
+        },
+        maxZoom: 13,
+        duration: 450,
+      });
+    } else if (count === 1 && volcano) {
+      map.flyTo({
+        center: [volcano.lng, volcano.lat],
+        zoom: 11,
+        padding: {
+          top: 80,
+          bottom: Math.max(50, bottomPaddingPx),
+          left: 24,
+          right: 24,
+        },
+        duration: 400,
+      });
+    }
+  }, [volcano, fixedPins, members, bottomPaddingPx]);
 
   useEffect(() => {
     let cancelled = false;
@@ -331,9 +414,33 @@ export function CircleMapCanvas({
           pointsCount += 1;
         }
 
-        if (!interactivePick && pointsCount >= 2) {
+        const focused = focusMemberId
+          ? members.find((m) => m.id === focusMemberId)
+          : null;
+        if (
+          focused &&
+          typeof focused.location?.lat === "number" &&
+          typeof focused.location?.lng === "number"
+        ) {
+          map.flyTo({
+            center: [focused.location.lng, focused.location.lat],
+            zoom: 13.5,
+            padding: {
+              top: 84,
+              bottom: Math.max(50, bottomPaddingPx),
+              left: 32,
+              right: 32,
+            },
+            duration: 450,
+          });
+        } else if (!interactivePick && pointsCount >= 2) {
           map.fitBounds(bounds, {
-            padding: { top: 60, bottom: 50, left: 40, right: 40 },
+            padding: {
+              top: fullBleed ? 96 : 60,
+              bottom: Math.max(50, bottomPaddingPx),
+              left: 40,
+              right: 40,
+            },
             maxZoom: 13,
             duration: 400,
           });
@@ -341,6 +448,12 @@ export function CircleMapCanvas({
           map.flyTo({
             center: [volcano.lng, volcano.lat],
             zoom: 11,
+            padding: {
+              top: fullBleed ? 84 : 40,
+              bottom: Math.max(50, bottomPaddingPx),
+              left: 24,
+              right: 24,
+            },
             duration: 300,
           });
         }
@@ -357,11 +470,26 @@ export function CircleMapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [volcano, members, fixedPins, pickedPoint, interactivePick, onSelectMember]);
+  }, [
+    volcano,
+    members,
+    fixedPins,
+    pickedPoint,
+    interactivePick,
+    onSelectMember,
+    focusMemberId,
+    bottomPaddingPx,
+    fullBleed,
+  ]);
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-[24px] border border-border bg-[#E8ECF4] shadow-sm ${heightClass}`}
+      className={cn(
+        "relative w-full overflow-hidden bg-muted",
+        fullBleed
+          ? "h-full"
+          : `rounded-[24px] border border-border shadow-sm ${heightClass}`,
+      )}
     >
       {!mapError ? (
         <div
@@ -378,30 +506,100 @@ export function CircleMapCanvas({
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-full bg-[#F65A4B]" aria-hidden="true" />
-            Radius larangan
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-full bg-[#303CEC]" aria-hidden="true" />
-            Anggota
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rotate-45 bg-[#FED41E] ring-1 ring-[#0F0B2C]" aria-hidden="true" />
-            Titik tetap
-          </span>
-        </div>
+      {/* Kontrol peta (kanan) + Legenda & Atribusi (kiri-bawah) — menempel di atas tepi sheet */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-3 z-10 flex flex-col gap-2 transition-[bottom] duration-200 ease-out",
+          overlayBottomStyle
+            ? "bottom-[var(--map-overlay-bottom)]"
+            : "bottom-2",
+          fullBleed && "md:bottom-24 md:left-[424px] md:right-4",
+        )}
+        style={
+          overlayBottomStyle
+            ? ({ "--map-overlay-bottom": overlayBottomStyle } as CSSProperties)
+            : undefined
+        }
+      >
+        {/* Kontrol peta kanan: Segarkan (⟳) & Tampilkan semua keluarga (◎) */}
+        {fullBleed && (
+          <div className="flex items-center justify-end gap-2">
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={refreshing}
+                aria-label="Segarkan data lingkar"
+                title="Segarkan data lingkar"
+                className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={cn("size-5", refreshing && "animate-spin")}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleFitAll()}
+              aria-label="Tampilkan semua keluarga"
+              title="Tampilkan semua keluarga"
+              className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Crosshair className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noreferrer"
-          className="pointer-events-auto rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-sm hover:text-foreground"
-        >
-          © OpenStreetMap contributors
-        </a>
+        {/* Legenda ringkas + OSM + Chip Atribusi MAGMA (desktop: kanan, legenda di bawah sumber MAGMA) */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 md:flex-col-reverse md:items-end">
+          <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-floating">
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="size-2 rounded-full bg-destructive"
+                aria-hidden="true"
+              />
+              Radius larangan
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="size-2 rounded-full bg-primary"
+                aria-hidden="true"
+              />
+              Anggota
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span
+                className="size-2 rotate-45 bg-accent ring-1 ring-ink"
+                aria-hidden="true"
+              />
+              Titik tetap
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {fullBleed && (
+              <span className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-floating">
+                <Info
+                  className="size-3 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>
+                  Sumber: MAGMA Indonesia, PVMBG
+                  {magmaUpdatedLabel ? ` · ${magmaUpdatedLabel}` : ""}
+                </span>
+              </span>
+            )}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+              className="pointer-events-auto rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-floating hover:text-foreground"
+            >
+              © OSM
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -45,6 +45,7 @@ import {
   removeCircleMember,
   rotateCircleCode,
 } from "@/lib/circle-api";
+import { cn } from "@/lib/utils";
 
 // ============================================================================
 // S-14: Permintaan Bergabung & Pindah HP (Khusus Pengelola ★)
@@ -114,6 +115,7 @@ export function CircleJoinRequestsScreen({
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali"
           onClick={onBack}
         >
@@ -121,14 +123,14 @@ export function CircleJoinRequestsScreen({
         </Button>
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+            <h2 className="text-xl font-extrabold tracking-tight text-white">
               Permintaan Bergabung
             </h2>
             {requests.length > 0 && (
               <Badge variant="accent">{requests.length}</Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             Pastikan kode 2 digit di HP mereka sama sebelum menyetujui.
           </p>
         </div>
@@ -137,7 +139,7 @@ export function CircleJoinRequestsScreen({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
@@ -412,16 +414,17 @@ export function CircleSettingsScreen({
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali ke peta lingkar"
           onClick={onBack}
         >
           <ArrowLeft className="size-5" />
         </Button>
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">
             Pengaturan Lingkar
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             {state.circle.name}
             {isAdmin && state.circle.code
               ? ` · Kode keluarga: ${state.circle.code}`
@@ -595,10 +598,16 @@ export function CircleSettingsScreen({
 
       {/* Keluar Lingkar & Bubarkan Lingkar */}
       <Card className="border-destructive/25">
-        <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+        <CardContent
+          className={cn(
+            "grid gap-2.5 p-4",
+            isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+          )}
+        >
           <Button
             type="button"
             variant="outline"
+            className="w-full"
             onClick={() => {
               if (lastAdminBlocked) {
                 setLeaveBlockedMsg(
@@ -617,6 +626,7 @@ export function CircleSettingsScreen({
             <Button
               type="button"
               variant="destructive"
+              className="w-full"
               onClick={() => setDissolveStep(1)}
             >
               <Trash2 className="size-4" aria-hidden="true" />
