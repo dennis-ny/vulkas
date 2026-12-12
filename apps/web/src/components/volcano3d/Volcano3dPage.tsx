@@ -1,0 +1,587 @@
+import {
+  Compass,
+  Database,
+  Loader2,
+  Mountain,
+  PanelRightClose,
+  PanelRightOpen,
+  Radio,
+  RotateCcw,
+  RotateCw,
+  Search,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AttributionFooter,
+  VolcanoLevelBadge,
+  type DataSourceMode,
+  type VolcanoLevel,
+} from "@/components/shared";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import {
+  fetchVolcano3dDetail,
+  fetchVolcano3dList,
+  type Volcano3dDetail,
+  type Volcano3dItem,
+  type Volcano3dMeta,
+} from "@/lib/volcano3d-api";
+import { cn } from "@/lib/utils";
+import {
+  BASEMAPS,
+  createMap3dEngine,
+  type BasemapId,
+  type Map3dEngine,
+} from "./map3d-engine";
+
+const LEVEL_GROUPS: readonly { level: VolcanoLevel; label: string }[] = [
+  { level: 4, label: "Level IV — Awas" },
+  { level: 3, label: "Level III — Siaga" },
+  { level: 2, label: "Level II — Waspada" },
+  { level: 1, label: "Level I — Normal" },
+];
+
+function readQueryParams(): { code: string | null; embed: boolean } {
+  if (typeof window === "undefined") return { code: null, embed: false };
+  const params = new URLSearchParams(window.location.search);
+  const rawCode = params.get("code")?.trim().toUpperCase() || null;
+  const embed = params.get("embed") === "1";
+  return { code: rawCode, embed };
+}
+
+export function Volcano3dPage() {
+  const { code: initialCode, embed } = useMemo(readQueryParams, []);
+
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<Map3dEngine | null>(null);
+
+  const [volcanoes, setVolcanoes] = useState<Volcano3dItem[]>([]);
+  const [selectedCode, setSelectedCode] = useState<string>(initialCode ?? "SMR");
+  const [search, setSearch] = useState("");
+  const [detail, setDetail] = useState<Volcano3dDetail | null>(null);
+  const [meta, setMeta] = useState<Volcano3dMeta | null>(null);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [basemap, setBasemap] = useState<BasemapId>("s2");
+  const [exaggeration, setExaggeration] = useState<number>(1.5);
+  const [spinning, setSpinning] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(!embed);
+
+  // Inisialisasi MapLibre 3D Engine sekali
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container) return;
+
+    const engine = createMap3dEngine(container, {
+      onSpinChange: (active) => setSpinning(active),
+    });
+    engineRef.current = engine;
+
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  // Muat daftar 69 gunung api aktif
+  useEffect(() => {
+    const ac = new AbortController();
+    setLoadingList(true);
+    fetchVolcano3dList(ac.signal)
+      .then((res) => {
+        setVolcanoes(res.data);
+        setMeta(res.meta);
+        setErrorMsg(null);
+        const preferred =
+          res.data.find((v) => v.code === (initialCode ?? "SMR")) ??
+          res.data[0];
+        if (preferred) {
+          setSelectedCode(preferred.code);
+        }
+      })
+      .catch((err) => {
+        if (ac.signal.aborted) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : "Gagal memuat daftar gunung api",
+        );
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoadingList(false);
+      });
+    return () => ac.abort();
+  }, [initialCode]);
+
+  const selectedVolcano = useMemo(
+    () => volcanoes.find((v) => v.code === selectedCode) ?? null,
+    [volcanoes, selectedCode],
+  );
+
+  // Muat detail gunung & lompatkan kamera ke kotak crop gunung terpilih
+  useEffect(() => {
+    if (!selectedVolcano) return;
+    const ac = new AbortController();
+    setLoadingDetail(true);
+
+    // Segera lompat ke gunung terpilih agar responsif
+    const engine = engineRef.current;
+    if (engine) {
+      void engine.ready.then(() => {
+        if (!ac.signal.aborted) {
+          engine.showVolcano(selectedVolcano, null);
+        }
+      });
+    }
+
+    // Sinkronkan ?code= pada URL
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("code", selectedVolcano.code);
+      window.history.replaceState({}, "", url);
+    }
+
+    fetchVolcano3dDetail(selectedVolcano.code, ac.signal)
+      .then((res) => {
+        setDetail(res.data);
+        setMeta(res.meta);
+        setErrorMsg(null);
+        if (engine) {
+          void engine.ready.then(() => {
+            if (!ac.signal.aborted) {
+              engine.showVolcano(
+                res.data.volcano,
+                res.data.rekomendasi.max_extent_km,
+              );
+            }
+          });
+        }
+      })
+      .catch((err) => {
+        if (ac.signal.aborted) return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat detail gunung api",
+        );
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoadingDetail(false);
+      });
+
+    return () => ac.abort();
+  }, [selectedVolcano]);
+
+  // Resize peta setelah panel samping dibuka/ditutup
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      engineRef.current?.resize();
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [panelOpen]);
+
+  const filteredVolcanoes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return volcanoes;
+    return volcanoes.filter(
+      (v) =>
+        v.name.toLowerCase().includes(q) ||
+        v.code.toLowerCase().includes(q) ||
+        v.province.toLowerCase().includes(q) ||
+        v.regency.toLowerCase().includes(q),
+    );
+  }, [volcanoes, search]);
+
+  const groupedVolcanoes = useMemo(() => {
+    return LEVEL_GROUPS.map((g) => ({
+      ...g,
+      items: filteredVolcanoes.filter((v) => v.level === g.level),
+    })).filter((g) => g.items.length > 0);
+  }, [filteredVolcanoes]);
+
+  const handleBasemapChange = (id: BasemapId) => {
+    setBasemap(id);
+    engineRef.current?.setBasemap(id);
+  };
+
+  const handleExaggerationChange = (value: number) => {
+    setExaggeration(value);
+    engineRef.current?.setExaggeration(value);
+  };
+
+  const handleToggleSpin = () => {
+    engineRef.current?.toggleSpin();
+  };
+
+  const handleResetCamera = () => {
+    engineRef.current?.resetCamera(detail?.rekomendasi.max_extent_km);
+  };
+
+  const dataMode: DataSourceMode =
+    meta?.mode === "LIVE API" ? "live" : "snapshot";
+  const activeLevel = (selectedVolcano?.level ?? 1) as VolcanoLevel;
+  const isBusy = loadingList || loadingDetail;
+
+  return (
+    <div className="theme-3d-navy grid h-dvh grid-rows-[auto_1fr_auto] overflow-hidden bg-[#0f0b2c] text-white">
+      {/* Header Dark Midnight Navy */}
+      <header className="z-20 border-b border-[#2a2456] bg-[#0f0b2c]">
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+          {/* Brand */}
+          <div className="flex items-center gap-2.5">
+            <a
+              href="/"
+              className="flex items-center gap-2 text-white no-underline"
+            >
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#fed41e] text-[#0f0b2c]">
+                <Mountain className="size-4" aria-hidden="true" />
+              </span>
+              <div className="leading-tight">
+                <span className="block text-sm font-extrabold tracking-tight">
+                  Gunung Api 3D
+                </span>
+                {!embed && (
+                  <span className="hidden text-[11px] font-medium text-[#b6b3cc] sm:block">
+                    Visualisasi Topografi MAGMA · VULKAS
+                  </span>
+                )}
+              </div>
+            </a>
+          </div>
+
+          {/* Pemilih & Pencarian 69 Gunung (Level IV -> I) */}
+          <div className="flex flex-1 flex-wrap items-center justify-center gap-2 sm:max-w-xl">
+            <div className="relative min-w-[140px] flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#b6b3cc]"
+                aria-hidden="true"
+              />
+              <label htmlFor="volcano-search" className="sr-only">
+                Cari gunung api
+              </label>
+              <input
+                id="volcano-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama, kode, atau provinsi…"
+                autoComplete="off"
+                className="h-9 w-full rounded-full border border-[#2a2456] bg-[#18133d] pl-8 pr-3 text-xs font-medium text-white placeholder:text-[#b6b3cc]/70 focus:border-[#303cec] focus:outline-none"
+              />
+            </div>
+
+            <div className="min-w-[190px] flex-1">
+              <label htmlFor="volcano-select" className="sr-only">
+                Pilih gunung api
+              </label>
+              <select
+                id="volcano-select"
+                value={selectedCode}
+                onChange={(e) => setSelectedCode(e.target.value)}
+                className="h-9 w-full rounded-full border border-[#2a2456] bg-[#18133d] px-3 text-xs font-bold text-white focus:border-[#303cec] focus:outline-none"
+              >
+                {groupedVolcanoes.length === 0 ? (
+                  <option value={selectedCode}>
+                    {loadingList
+                      ? "Memuat 69 gunung api…"
+                      : "Tidak ada gunung cocok"}
+                  </option>
+                ) : (
+                  groupedVolcanoes.map((group) => (
+                    <optgroup key={group.level} label={group.label}>
+                      {group.items.map((v) => (
+                        <option key={v.code} value={v.code}>
+                          {v.name} ({v.code}) — {v.province}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))
+                )}
+              </select>
+            </div>
+          </div>
+
+          {/* Status, Mode Badge, & Toggle Panel */}
+          <div className="flex items-center gap-2">
+            {selectedVolcano && (
+              <VolcanoLevelBadge
+                level={activeLevel}
+                label={selectedVolcano.level_label}
+                compact
+                className="hidden md:inline-flex"
+              />
+            )}
+
+            {isBusy && (
+              <Loader2
+                className="size-4 animate-spin text-[#fed41e]"
+                aria-label="Memuat data"
+              />
+            )}
+
+            <Badge
+              variant={dataMode === "live" ? "safe-soft" : "warning-soft"}
+              className="px-2.5 py-1 text-[10px]"
+            >
+              {dataMode === "live" ? (
+                <Radio className="size-3" aria-hidden="true" />
+              ) : (
+                <Database className="size-3" aria-hidden="true" />
+              )}
+              <span>{dataMode === "live" ? "LIVE API" : "SNAPSHOT LOKAL"}</span>
+            </Badge>
+
+            <button
+              type="button"
+              aria-controls="side-panel"
+              aria-expanded={panelOpen}
+              onClick={() => setPanelOpen((prev) => !prev)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[#2a2456] bg-[#18133d] px-3 text-xs font-bold text-white transition-colors hover:bg-[#2a2456]"
+            >
+              {panelOpen ? (
+                <PanelRightClose className="size-3.5" aria-hidden="true" />
+              ) : (
+                <PanelRightOpen className="size-3.5" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">Panel</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Split: Kanvas WebGL 3D + Panel Samping Lipat */}
+      <main
+        className={cn(
+          "relative grid min-h-0 flex-1 overflow-hidden",
+          panelOpen
+            ? "grid-cols-1 lg:grid-cols-[1fr_380px]"
+            : "grid-cols-1",
+        )}
+      >
+        {/* Area Kanvas Peta 3D */}
+        <section
+          aria-label="Peta Topografi 3D"
+          className="relative h-full min-h-[55dvh] w-full overflow-hidden bg-[#0f0b2c] lg:min-h-0"
+        >
+          <div
+            ref={mapContainerRef}
+            id="map"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+          />
+
+          {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
+          <div
+            role="group"
+            aria-label="Kontrol peta 3D"
+            className={cn(
+              "absolute left-3 top-3 z-10 flex max-h-[calc(100%-24px)] flex-col gap-3 overflow-y-auto rounded-[20px] border border-[#2a2456] bg-[#0f0b2c]/95 p-3.5 text-xs shadow-[0_8px_24px_rgba(15,11,44,0.45)]",
+              embed ? "w-[205px]" : "w-[236px]",
+            )}
+          >
+            {/* Basemap Switcher */}
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#b6b3cc]">
+                Basemap Terbuka
+              </span>
+              <select
+                id="basemap"
+                value={basemap}
+                onChange={(e) => handleBasemapChange(e.target.value as BasemapId)}
+                className="h-8 w-full rounded-full border border-[#2a2456] bg-[#18133d] px-2.5 text-xs font-semibold text-white focus:border-[#303cec] focus:outline-none"
+              >
+                {BASEMAPS.map((bm) => (
+                  <option key={bm.id} value={bm.id}>
+                    {bm.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Slider Skala Tinggi 3D (1.0x–2.5x) */}
+            <label className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#b6b3cc]">
+                  Skala Tinggi 3D
+                </span>
+                <output
+                  id="exaggeration-value"
+                  className="rounded-full bg-[#18133d] px-2 py-0.5 text-[11px] font-extrabold text-[#fed41e]"
+                >
+                  {exaggeration.toFixed(1)}x
+                </output>
+              </div>
+              <input
+                id="exaggeration"
+                type="range"
+                min={1}
+                max={2.5}
+                step={0.1}
+                value={exaggeration}
+                onChange={(e) =>
+                  handleExaggerationChange(Number(e.target.value))
+                }
+                className="w-full cursor-pointer accent-[#fed41e]"
+              />
+            </label>
+
+            {/* Tombol Putar 360° & Reset Kamera */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                id="btn-spin"
+                type="button"
+                size="sm"
+                variant={spinning ? "accent" : "primary"}
+                aria-pressed={spinning}
+                onClick={handleToggleSpin}
+                className="h-8 px-2.5 text-[11px]"
+              >
+                <RotateCw
+                  className={cn("size-3.5", spinning && "animate-spin")}
+                  aria-hidden="true"
+                />
+                <span>Putar 360°</span>
+              </Button>
+
+              <Button
+                id="btn-reset"
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={handleResetCamera}
+                className="h-8 px-2.5 text-[11px]"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                <span>Reset</span>
+              </Button>
+            </div>
+
+            <p className="border-t border-[#2a2456] pt-2 text-[11px] leading-relaxed text-[#b6b3cc]">
+              <span className="whitespace-nowrap">Seret: putar &amp; miringkan</span>
+              {" · "}
+              <span className="whitespace-nowrap">Klik kanan: geser</span>
+              {" · "}
+              <span className="whitespace-nowrap">Scroll: zoom</span>
+            </p>
+          </div>
+        </section>
+
+        {/* Panel Samping Informasi Gunung (bisa dilipat) */}
+        {panelOpen && (
+          <aside
+            id="side-panel"
+            tabIndex={-1}
+            className="flex min-h-0 flex-col gap-3 overflow-y-auto border-t border-[#2a2456] bg-[#18133d] p-4 lg:border-l lg:border-t-0"
+          >
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-[#f65a4b]/50 bg-[#f65a4b]/15 px-3.5 py-2.5 text-xs font-semibold text-white"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            {selectedVolcano ? (
+              <>
+                <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <VolcanoLevelBadge
+                        level={activeLevel}
+                        label={selectedVolcano.level_label}
+                      />
+                      <span className="rounded-full bg-[#18133d] px-2.5 py-1 text-[11px] font-bold text-[#b6b3cc]">
+                        {selectedVolcano.code}
+                      </span>
+                    </div>
+                    <CardTitle className="mt-2 text-xl text-white">
+                      G. {selectedVolcano.name}
+                    </CardTitle>
+                    <p className="text-xs text-[#b6b3cc]">
+                      {selectedVolcano.regency}
+                      {selectedVolcano.province
+                        ? `, ${selectedVolcano.province}`
+                        : ""}
+                    </p>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-2 pt-0 text-xs">
+                    <div className="rounded-2xl bg-[#18133d] p-2.5">
+                      <span className="block text-[10px] uppercase text-[#b6b3cc]">
+                        Elevasi Puncak
+                      </span>
+                      <strong className="text-sm font-extrabold text-white">
+                        {selectedVolcano.elevation.toLocaleString("id-ID")} mdpl
+                      </strong>
+                    </div>
+                    <div className="rounded-2xl bg-[#18133d] p-2.5">
+                      <span className="block text-[10px] uppercase text-[#b6b3cc]">
+                        Berlaku Sejak
+                      </span>
+                      <strong className="text-sm font-extrabold text-white">
+                        {selectedVolcano.since_date ?? "—"}
+                      </strong>
+                    </div>
+                    <div className="col-span-2 flex items-center gap-2 rounded-2xl bg-[#18133d] px-3 py-2 text-[11px] text-[#b6b3cc]">
+                      <Compass className="size-3.5 text-[#fed41e]" aria-hidden="true" />
+                      <span>
+                        Koordinat puncak: {selectedVolcano.lat.toFixed(4)},{" "}
+                        {selectedVolcano.lng.toFixed(4)} ({selectedVolcano.tz})
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Rekomendasi Original MAGMA */}
+                <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm text-white">
+                      Rekomendasi Resmi PVMBG
+                    </CardTitle>
+                    {detail?.rekomendasi.report_date && (
+                      <p className="text-[11px] text-[#b6b3cc]">
+                        Laporan tanggal {detail.rekomendasi.report_date}
+                      </p>
+                    )}
+                  </CardHeader>
+                  <CardContent className="space-y-3 pt-0 text-xs">
+                    {detail?.rekomendasi.hazards &&
+                      detail.rekomendasi.hazards.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {detail.rekomendasi.hazards.map((tag) => (
+                            <Badge
+                              key={tag}
+                              variant="alert-soft"
+                              className="bg-[#f2994a]/20 text-[#fed41e]"
+                            >
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                    <p className="whitespace-pre-line leading-relaxed text-[#e7ecf2]">
+                      {loadingDetail
+                        ? "Memuat teks rekomendasi resmi…"
+                        : detail?.rekomendasi.text ||
+                          "Belum ada teks rekomendasi tercatat pada laporan terbaru."}
+                    </p>
+                  </CardContent>
+                </Card>
+              </>
+            ) : (
+              <p className="text-xs text-[#b6b3cc]">
+                Memuat data 69 gunung api aktif…
+              </p>
+            )}
+          </aside>
+        )}
+      </main>
+
+      {/* Footer Atribusi Resmi (Dark Midnight Navy) */}
+      <AttributionFooter
+        updatedAt={meta?.fetched_at}
+        dataMode={dataMode}
+        variant="dark"
+      />
+    </div>
+  );
+}

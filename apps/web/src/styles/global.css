@@ -95,6 +95,17 @@
   -webkit-backdrop-filter: none !important;
 }
 
+.maplibregl-canvas-container.dragging {
+  cursor: grabbing !important;
+}
+
+.maplibregl-ctrl-top-right {
+  max-width: calc(100% - 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
 @theme inline {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
