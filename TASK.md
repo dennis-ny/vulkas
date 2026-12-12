@@ -539,7 +539,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Operator biasa (non-admin) tidak melihat tombol ubah/tambah pada Instansi maupun menu Kelola Operator, dan halaman Status Sistem tidak pernah mengekspos kunci rahasia.
 
-### - [ ] PIC-08: [PIC-UI Warga] Tab Info Rekomendasi Publik & Penanggung Jawab Terverifikasi (`P-01` & `P-02`)
+### - [x] PIC-08: [PIC-UI Warga] Tab Info Rekomendasi Publik & Penanggung Jawab Terverifikasi (`P-01` & `P-02`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #98 | **Branch:** `feat/PIC-08-citizen-public-pic-ui` | **Depends on:** `SETUP-08, PIC-03`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`P-01`, `P-02`), `docs/rekomendasi/pic-dispatch-stitch-prompts.md`
 - **Tujuan Singkat:** Menampilkan rekomendasi kebencanaan resmi lintas domain beserta instansi penanggung jawab yang sudah disetujui operator kepada masyarakat umum di Portal Warga.
