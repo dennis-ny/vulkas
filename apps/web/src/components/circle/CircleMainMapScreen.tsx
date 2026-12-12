@@ -3,7 +3,9 @@ import {
   ChevronRight,
   Compass,
   FileText,
+  Home,
   MapPin,
+  MessageCircle,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -51,6 +53,8 @@ export interface CircleMainMapScreenProps {
   onOpenCheckin: () => void;
   onOpenSafetyStatus: () => void;
   onOpenWithMember: () => void;
+  onOpenFixedPins: () => void;
+  onOpenShareSummary: () => void;
 }
 
 /**
@@ -71,6 +75,8 @@ export function CircleMainMapScreen({
   onOpenCheckin,
   onOpenSafetyStatus,
   onOpenWithMember,
+  onOpenFixedPins,
+  onOpenShareSummary,
 }: CircleMainMapScreenProps) {
   const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
     null,
@@ -137,6 +143,24 @@ export function CircleMainMapScreen({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenFixedPins}
+          >
+            <Home className="size-3.5" aria-hidden="true" />
+            <span>Tempat ({state.fixed_pins.length})</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenShareSummary}
+          >
+            <MessageCircle className="size-3.5" aria-hidden="true" />
+            <span>Ringkasan WA</span>
+          </Button>
           <Button
             type="button"
             variant="outline"

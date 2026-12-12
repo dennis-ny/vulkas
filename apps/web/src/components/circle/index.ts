@@ -10,6 +10,11 @@ export {
   CircleRecommendationScreen,
 } from "./CircleDetailAndSimScreens";
 export {
+  CircleFixedPinFormScreen,
+  CircleFixedPinsScreen,
+  CircleShareSummaryScreen,
+} from "./CircleFixedPinsAndShareScreens";
+export {
   CircleJoinScreen,
   CircleRevokedScreen,
   CircleWaitingScreen,

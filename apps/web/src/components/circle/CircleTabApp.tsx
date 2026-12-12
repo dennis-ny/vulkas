@@ -26,6 +26,11 @@ import {
   CircleRecommendationScreen,
 } from "./CircleDetailAndSimScreens";
 import {
+  CircleFixedPinFormScreen,
+  CircleFixedPinsScreen,
+  CircleShareSummaryScreen,
+} from "./CircleFixedPinsAndShareScreens";
+import {
   CircleJoinScreen,
   CircleRevokedScreen,
   CircleWaitingScreen,
@@ -64,6 +69,9 @@ type CircleViewState =
   | { view: "S-09" }
   | { view: "S-10"; initialMemberId?: string }
   | { view: "S-11"; initialSelectedMemberId?: string }
+  | { view: "S-12"; notice?: string | null }
+  | { view: "S-13"; pinId?: string; returnTo?: "S-09" | "S-12" }
+  | { view: "S-16" }
   | {
       view: "S-17";
       volcanoName: string;
@@ -421,12 +429,70 @@ export function CircleTabApp({
         fixedPins={circleState.fixed_pins}
         locationDenied={locationDenied}
         onLocationDeniedChange={setLocationDenied}
+        onAddFixedPin={() => setState({ view: "S-13", returnTo: "S-09" })}
         onBack={() => setState({ view: "S-07" })}
         onSuccess={async (notice) => {
           await loadFullCircleState();
           setState({ view: "S-07", joinedNotice: notice });
         }}
       />
+    );
+  }
+
+  if (state.view === "S-12" && circleState) {
+    return (
+      <div className="space-y-3">
+        {state.notice && (
+          <div
+            role="status"
+            className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
+          >
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            <span>{state.notice}</span>
+          </div>
+        )}
+        <CircleFixedPinsScreen
+          fixedPins={circleState.fixed_pins}
+          onBack={() => setState({ view: "S-07" })}
+          onAddPin={() => setState({ view: "S-13", returnTo: "S-12" })}
+          onEditPin={(pin) =>
+            setState({ view: "S-13", pinId: pin.id, returnTo: "S-12" })
+          }
+        />
+      </div>
+    );
+  }
+
+  if (state.view === "S-13" && circleState) {
+    const editingPin = state.pinId
+      ? circleState.fixed_pins.find((p) => p.id === state.pinId) ?? null
+      : null;
+    const returnView = state.returnTo ?? "S-12";
+    return (
+      <CircleFixedPinFormScreen
+        pin={editingPin}
+        onBack={() =>
+          setState(returnView === "S-09" ? { view: "S-09" } : { view: "S-12" })
+        }
+        onSaved={async (notice) => {
+          await loadFullCircleState();
+          setState(
+            returnView === "S-09"
+              ? { view: "S-09" }
+              : { view: "S-12", notice },
+          );
+        }}
+        onDeleted={async (notice) => {
+          await loadFullCircleState();
+          setState({ view: "S-12", notice });
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-16") {
+    return (
+      <CircleShareSummaryScreen onBack={() => setState({ view: "S-07" })} />
     );
   }
 
@@ -555,6 +621,8 @@ export function CircleTabApp({
         onOpenCheckin={() => setState({ view: "S-09" })}
         onOpenSafetyStatus={() => setState({ view: "S-10" })}
         onOpenWithMember={() => setState({ view: "S-11" })}
+        onOpenFixedPins={() => setState({ view: "S-12" })}
+        onOpenShareSummary={() => setState({ view: "S-16" })}
       />
     </div>
   );
