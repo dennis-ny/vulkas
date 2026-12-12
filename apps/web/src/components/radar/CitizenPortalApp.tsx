@@ -1,7 +1,10 @@
 import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleTabApp } from "@/components/circle";
-import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
+import {
+  CitizenPortalShell,
+  type CitizenTabId,
+} from "@/components/portal/CitizenPortalShell";
 import { PublicRecommendationsTab } from "@/components/public";
 import type { DataSourceMode } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
@@ -46,7 +49,30 @@ export function CitizenPortalApp({
   initialDataMode = "snapshot",
 }: CitizenPortalAppProps) {
   const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<CitizenTabId>("risiko");
   const [showOnboarding, setShowOnboarding] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (
+      param === "risiko" ||
+      param === "keluarga" ||
+      param === "peta-3d" ||
+      param === "rekomendasi"
+    ) {
+      setActiveTab(param);
+    }
+  }, []);
+
+  const handleTabChange = useCallback((tab: CitizenTabId) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url);
+    }
+  }, []);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [manualAlarmOpen, setManualAlarmOpen] = useState(false);
 
@@ -504,6 +530,7 @@ export function CitizenPortalApp({
       locationNotice={locationNotice}
       onOpenProfile={() => setProfileSheetOpen(true)}
       onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
+      onOpenFamilyTab={() => handleTabChange("keluarga")}
       onLocationUpdated={handleLocationUpdated}
       onLocationErrorNotice={setLocationNotice}
     />
@@ -514,6 +541,8 @@ export function CitizenPortalApp({
       <Toaster />
 
       <CitizenPortalShell
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
         dataMode={dataMode}
         updatedAt={updatedAt}
         drillActive={drillActive}

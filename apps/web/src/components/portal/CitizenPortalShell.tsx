@@ -3,7 +3,6 @@ import {
   Compass,
   ExternalLink,
   Mountain,
-  Shield,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -196,36 +195,6 @@ export function CitizenPortalShell({
         active={drillActive}
         volcanoName={drillVolcanoName}
       />
-
-      {/* Header ringkas Portal Warga */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
-          <a
-            href="/"
-            className="flex items-center gap-2.5 text-foreground no-underline"
-          >
-            <span className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-accent">
-              <Mountain className="size-4" aria-hidden="true" />
-            </span>
-            <div className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight">
-                VULKAS
-              </span>
-              <span className="block text-[11px] font-medium text-muted-foreground">
-                Portal Warga
-              </span>
-            </div>
-          </a>
-
-          <a
-            href="/operator"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
-          >
-            <Shield className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Dashboard Pusdalops</span>
-          </a>
-        </div>
-      </header>
 
       {/* Konten utama tab aktif */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">

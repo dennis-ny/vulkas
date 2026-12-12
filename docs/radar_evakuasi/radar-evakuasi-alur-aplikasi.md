@@ -78,16 +78,19 @@ flowchart TD
 - **Kondisi:** kalau warga menolak dialog GPS browser, aplikasi tidak memblokir dan lanjut ke W-02 dengan banner pengingat izin lokasi.
 
 ### W-02 Peta Risiko Saya (Tab Utama Portal Warga)
-- **Isi di atas peta layar penuh (*Map-First*):**
-  1. **Banner darurat / latihan** di bagian atas (bila gunung kawasan warga sedang Level III/IV atau Drill aktif).
-  2. **Peta interaktif:** titik posisi saya, penanda puncak gunung terdekat, lingkaran radius larangan utama, dan poligon sektor bahaya dari rekomendasi resmi.
-  3. **Kartu Ringkasan Risiko Saya (floating bottom card):**
-     - Nama gunung kawasan & badge status resmi (mis. *"G. Semeru · Level III (Siaga) sejak 15 Jul 2026"*)
-     - Fakta jarak & arah: *"6,2 km arah tenggara dari puncak · Di luar radius larangan utama 5 km"*
-     - Peringatan sektor (bila masuk busur sektor rekomendasi) + ringkasan kawasan (`KRB`, `Kerentanan Longsor`)
-     - Chip kecil profil aktif: *"Kategori: Lansia · GPS aktif baru saja"* (ketuk untuk ke W-05)
-  4. **Floating Pill Bottom Navigation:** *Risiko Saya* (aktif) · *Lingkar Keluarga* · *Peta 3D* · *Rekomendasi*
-  5. **Footer atribusi wajib.**
+- **Isi di atas peta layar penuh (*Full-Screen Map-First*, tanpa header atas `CitizenPortalShell`):**
+  1. **Floating Top Bar di atas peta:**
+     - **Kiri:** Tombol ikon **`Settings`** bundar (`#FFFFFF`, menuju panel profil `W-05`) + badge status GPS (*"GPS Aktif • ..."* / *"Lokasi Belum Aktif"*).
+     - **Kanan:** Tombol ikon **`User`** bundar (`#303CEC` Primary Brand) menuju Dashboard Operator Pusdalops (`/operator`).
+  2. **Notifikasi izin/error GPS (non-blocking):** muncul di atas peta dengan tombol tutup `X` di pojok kanan atas dan otomatis tertutup setelah **5 detik**.
+  3. **Peta interaktif layar penuh (`100dvh`):** titik posisi saya, penanda puncak gunung terdekat, lingkaran radius larangan utama, poligon sektor bahaya dari rekomendasi resmi, serta **pin posisi anggota Lingkar Keluarga** (bila tergabung).
+  4. **Legenda ringkas, atribusi OpenStreetMap, & tombol segarkan GPS:** selalu menempel dinamis tepat di atas tepi atas bottom sheet saat sheet ditarik naik atau turun.
+  5. **Draggable Blue Bottom Sheet (`#303CEC`, `rounded-t-[28px]`):** dapat ditarik naik-turun atau diketuk pada handle dengan 3 titik snap (`34% / 56% / 82% dvh`); scroll isi di dalam sheet hanya aktif saat sheet terbuka penuh (`≥ 75% dvh`):
+     - **Hero Card Midnight Navy (`#0F0B2C`):** nama gunung kawasan & badge status resmi (mis. *"G. Semeru · Level III (Siaga) · sejak 15 Jul 2026"*), tanggal rekomendasi VAR, fakta jarak & arah faktual (*"6,2 km arah tenggara dari puncak · Di luar radius larangan utama 5 km"*), peringatan sektor, serta mini pill `KRB`, `Kerentanan Longsor`, dan profil aktif.
+     - **Dua Tombol Aksi Utama (`52px` pill):** **`Perbarui GPS`** (`#FED41E`) dan **`Kelola Keluarga` / `Lingkar Keluarga`** (`#0F0B2C`, berpindah ke tab Lingkar Keluarga).
+     - **Daftar Anggota Keluarga:** memuat kartu anggota keluarga dari `GET /api/circles/state` (dengan fallback snapshot offline IndexedDB) lengkap dengan inisial, umur lokasi, laporan keselamatan manusia, dan fakta posisi terukur — atau kartu ajakan bergabung/membuat Lingkar Keluarga bila belum bergabung.
+  6. **Floating Pill Bottom Navigation:** *Risiko Saya* (aktif) · *Lingkar Keluarga* · *Peta 3D* · *Rekomendasi*
+  7. **Footer atribusi wajib.**
 - **Kondisi:**
   - Selama layar ini terbuka, lokasi diperbarui ke server setiap berpindah ≥ 200 m atau setiap 5 menit (pada kondisi normal), dan setiap 30–60 detik saat Mode Darurat Level IV / Drill aktif.
 

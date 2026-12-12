@@ -4,12 +4,14 @@ import {
   LocateFixed,
   MapPin,
   MapPinOff,
-  SlidersHorizontal,
+  Settings,
+  User,
 } from "lucide-react";
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui";
+import type { CircleMemberStateDto } from "@/lib/circle-api";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
 import {
   buildPrimaryRadiusGeoJson,
@@ -21,9 +23,13 @@ import {
 export interface CitizenMyRiskMapProps {
   volcano: VolcanoMapDetail | null;
   userCoords: { lat: number; lng: number } | null;
+  familyMembers?: CircleMemberStateDto[];
   locationUpdatedAt: string | null;
   vulnerability: VulnerabilityCategory;
   refreshingGps?: boolean;
+  fullScreen?: boolean;
+  bottomOffsetPct?: number;
+  disableBottomTransition?: boolean;
   onOpenProfile: () => void;
   onRefreshGps: () => void;
 }
@@ -97,12 +103,59 @@ function createUserMarkerElement(): HTMLElement {
  * - Poligon sektor bahaya rekomendasi (#F2994A)
  * - Atribusi resmi © OpenStreetMap contributors
  */
+function createFamilyMemberMarkerElement(
+  member: CircleMemberStateDto,
+): HTMLElement {
+  const isStale = Boolean(member.location?.stale_24h);
+  const status = member.safety_status?.status;
+  const dotColor =
+    status === "need_help"
+      ? "#F65A4B"
+      : status === "evacuating"
+        ? "#FED41E"
+        : status === "safe"
+          ? "#3C8558"
+          : "#0F0B2C";
+
+  const wrap = document.createElement("div");
+  wrap.className = `flex flex-col items-center pointer-events-none select-none${
+    isStale ? " opacity-60" : ""
+  }`;
+
+  const pill = document.createElement("div");
+  pill.className =
+    "mb-1 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0F0B2C]/20 bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F0B2C] shadow-md";
+
+  const dot = document.createElement("span");
+  dot.className = "inline-block size-2 rounded-full";
+  dot.style.backgroundColor = dotColor;
+
+  const label = document.createElement("span");
+  label.textContent = member.nickname;
+
+  pill.appendChild(dot);
+  pill.appendChild(label);
+
+  const pin = document.createElement("div");
+  pin.className =
+    "size-3.5 rounded-full border-2 border-white shadow-md";
+  pin.style.backgroundColor = dotColor;
+
+  wrap.appendChild(pill);
+  wrap.appendChild(pin);
+  return wrap;
+}
+
 export function CitizenMyRiskMap({
   volcano,
   userCoords,
+  familyMembers = [],
   locationUpdatedAt,
   vulnerability,
   refreshingGps = false,
+  fullScreen = false,
+  bottomOffsetPct = 36,
+  disableBottomTransition = false,
   onOpenProfile,
   onRefreshGps,
 }: CitizenMyRiskMapProps) {
@@ -111,6 +164,7 @@ export function CitizenMyRiskMap({
   const mapLoadedRef = useRef(false);
   const summitMarkerRef = useRef<maplibregl.Marker | null>(null);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const familyMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   const [mapError, setMapError] = useState(false);
   const [gpsAgeTick, setGpsAgeTick] = useState(() => Date.now());
@@ -212,6 +266,8 @@ export function CitizenMyRiskMap({
       summitMarkerRef.current = null;
       userMarkerRef.current?.remove();
       userMarkerRef.current = null;
+      for (const m of familyMarkersRef.current) m.remove();
+      familyMarkersRef.current = [];
       mapRef.current?.remove();
       mapRef.current = null;
       mapLoadedRef.current = false;
@@ -285,13 +341,39 @@ export function CitizenMyRiskMap({
             .addTo(map);
         }
 
-        // 4. Sesuaikan viewport agar mencakup puncak & pengguna
-        if (volcano && userCoords) {
-          const bounds = new ml.LngLatBounds(
-            [volcano.lng, volcano.lat],
-            [volcano.lng, volcano.lat],
-          );
-          bounds.extend([userCoords.lng, userCoords.lat]);
+        // 3b. Marker anggota keluarga (selain perangkat sendiri)
+        for (const m of familyMarkersRef.current) m.remove();
+        familyMarkersRef.current = [];
+        const locatedFamily = familyMembers.filter(
+          (m) =>
+            !m.is_me &&
+            m.location &&
+            m.location.lat !== null &&
+            m.location.lng !== null,
+        );
+        for (const member of locatedFamily) {
+          const marker = new ml.Marker({
+            element: createFamilyMemberMarkerElement(member),
+            anchor: "bottom",
+          })
+            .setLngLat([member.location!.lng!, member.location!.lat!])
+            .addTo(map);
+          familyMarkersRef.current.push(marker);
+        }
+
+        // 4. Sesuaikan viewport agar mencakup puncak, pengguna, & anggota keluarga
+        const points: Array<[number, number]> = [];
+        if (volcano) points.push([volcano.lng, volcano.lat]);
+        if (userCoords) points.push([userCoords.lng, userCoords.lat]);
+        for (const member of locatedFamily) {
+          points.push([member.location!.lng!, member.location!.lat!]);
+        }
+
+        if (points.length >= 2) {
+          const bounds = new ml.LngLatBounds(points[0]!, points[0]!);
+          for (let i = 1; i < points.length; i++) {
+            bounds.extend(points[i]!);
+          }
           map.fitBounds(bounds, {
             padding: { top: 88, bottom: 72, left: 48, right: 48 },
             maxZoom: 13,
@@ -323,7 +405,7 @@ export function CitizenMyRiskMap({
     return () => {
       cancelled = true;
     };
-  }, [volcano, userCoords]);
+  }, [volcano, userCoords, familyMembers]);
 
   const vulnOption = getVulnerabilityOption(vulnerability);
   const hasGps = Boolean(userCoords || locationUpdatedAt);
@@ -332,7 +414,11 @@ export function CitizenMyRiskMap({
   return (
     <div
       data-slot="citizen-my-risk-map"
-      className="relative h-[380px] w-full overflow-hidden rounded-[24px] border border-border bg-[#E8ECF4] shadow-sm sm:h-[440px]"
+      className={
+        fullScreen
+          ? "fixed inset-0 z-10 h-dvh w-full overflow-hidden bg-[#E8ECF4]"
+          : "relative h-[380px] w-full overflow-hidden rounded-[24px] border border-border bg-[#E8ECF4] shadow-sm sm:h-[440px]"
+      }
     >
       {/* Kanvas MapLibre GL */}
       {!mapError ? (
@@ -354,60 +440,102 @@ export function CitizenMyRiskMap({
         </div>
       )}
 
-      {/* Floating Top Bar: Kategori Kerentanan (kiri) & Status/Umur GPS (kanan) */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-card/95 px-3.5 py-2 text-xs font-bold text-foreground shadow-md transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span
-            aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: vulnOption.dotColor }}
-          />
-          <span>Kategori: {vulnOption.label}</span>
-          <SlidersHorizontal
-            className="size-3.5 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </button>
+      {/* Floating Top Bar: Kategori & Status GPS (kiri) + Ikon User Dashboard Operator (kanan) */}
+      <div
+        className={
+          fullScreen
+            ? "pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto flex max-w-5xl items-center justify-between gap-2"
+            : "pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2"
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label={`Pengaturan profil (${vulnOption.label})`}
+            title={`Kategori: ${vulnOption.label}`}
+            className="pointer-events-auto inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-[0_8px_24px_rgba(15,11,44,0.12)] transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Settings className="size-5" aria-hidden="true" />
+          </button>
 
-        <Badge
-          variant={hasGps ? "safe-soft" : "warning-soft"}
-          className="pointer-events-auto border border-white/60 px-3 py-1.5 shadow-md"
+          <Badge
+            variant={hasGps ? "safe-soft" : "warning-soft"}
+            className="pointer-events-auto border border-white/60 px-3 py-1.5 shadow-md"
+          >
+            {hasGps ? (
+              <>
+                <MapPin className="size-3" aria-hidden="true" />
+                <span>GPS Aktif • {gpsAgeText}</span>
+              </>
+            ) : (
+              <>
+                <MapPinOff className="size-3" aria-hidden="true" />
+                <span>Lokasi Belum Aktif</span>
+              </>
+            )}
+          </Badge>
+        </div>
+
+        <a
+          href="/operator"
+          aria-label="Buka Dashboard Operator Pusdalops"
+          title="Dashboard Operator Pusdalops"
+          className="pointer-events-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_24px_rgba(15,11,44,0.12)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {hasGps ? (
-            <>
-              <MapPin className="size-3" aria-hidden="true" />
-              <span>GPS Aktif • {gpsAgeText}</span>
-            </>
-          ) : (
-            <>
-              <MapPinOff className="size-3" aria-hidden="true" />
-              <span>Lokasi Belum Aktif</span>
-            </>
-          )}
-        </Badge>
+          <User className="size-5" aria-hidden="true" />
+        </a>
       </div>
 
-      {/* Tombol segarkan / pusatkan GPS (kanan bawah peta) */}
-      <button
-        type="button"
-        onClick={onRefreshGps}
-        disabled={refreshingGps}
-        aria-label="Perbarui posisi GPS sekarang"
-        className="absolute bottom-9 right-3 z-10 inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      {/* Tombol segarkan / pusatkan GPS (selalu sejajar rapi di atas menubar/sheet) */}
+      <div
+        style={
+          fullScreen
+            ? { bottom: `calc(${bottomOffsetPct}dvh + 48px)` }
+            : undefined
+        }
+        className={
+          fullScreen
+            ? `pointer-events-none absolute inset-x-3 z-15 mx-auto flex max-w-5xl justify-end${
+                disableBottomTransition
+                  ? ""
+                  : " transition-[bottom] duration-200 ease-out"
+              }`
+            : "pointer-events-none absolute inset-x-3 bottom-9 z-10 flex justify-end"
+        }
       >
-        {refreshingGps ? (
-          <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
-        ) : (
-          <LocateFixed className="size-5 text-primary" aria-hidden="true" />
-        )}
-      </button>
+        <button
+          type="button"
+          onClick={onRefreshGps}
+          disabled={refreshingGps}
+          aria-label="Perbarui posisi GPS sekarang"
+          className="pointer-events-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        >
+          {refreshingGps ? (
+            <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+          ) : (
+            <LocateFixed className="size-5 text-primary" aria-hidden="true" />
+          )}
+        </button>
+      </div>
 
-      {/* Legenda ringkas + Atribusi wajib OpenStreetMap */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-wrap items-center justify-between gap-2">
+      {/* Legenda ringkas + Atribusi wajib OpenStreetMap (selalu menempel di atas menubar/sheet) */}
+      <div
+        style={
+          fullScreen
+            ? { bottom: `calc(${bottomOffsetPct}dvh + 10px)` }
+            : undefined
+        }
+        className={
+          fullScreen
+            ? `pointer-events-none absolute inset-x-3 z-15 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2${
+                disableBottomTransition
+                  ? ""
+                  : " transition-[bottom] duration-200 ease-out"
+              }`
+            : "pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-wrap items-center justify-between gap-2"
+        }
+      >
         <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">
           <span className="inline-flex items-center gap-1">
             <span className="size-2 rounded-full bg-[#F65A4B]" aria-hidden="true" />
