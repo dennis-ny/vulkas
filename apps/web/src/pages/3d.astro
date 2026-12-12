@@ -1,0 +1,13 @@
+---
+import "maplibre-gl/dist/maplibre-gl.css";
+import { Volcano3dPage } from "@/components/volcano3d/Volcano3dPage";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Gunung Api 3D — Visualisasi Topografi MAGMA · VULKAS"
+  description="Peta topografi 3D nyata untuk 69 gunung api aktif Indonesia berbasis MAGMA Indonesia, PVMBG."
+  bodyClass="theme-3d-navy bg-background text-foreground antialiased"
+>
+  <Volcano3dPage client:only="react" />
+</BaseLayout>

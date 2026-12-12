@@ -573,7 +573,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Input path/query yang tidak valid (`smr` huruf kecil, `../`, `bbox` rusak, workspace asing) ditolak dengan HTTP `400`, dan seluruh respons menyertakan metadata sumber yang sesuai.
 
-### - [ ] SIM-03: [3D-UI] Kanvas MapLibre 3D Terrain, Crop Per Gunung, Basemap Switcher, & Kontrol Kamera
+### - [x] SIM-03: [3D-UI] Kanvas MapLibre 3D Terrain, Crop Per Gunung, Basemap Switcher, & Kontrol Kamera
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #101 | **Branch:** `feat/SIM-03-volcano3d-terrain-camera-ui` | **Depends on:** `SETUP-08, SIM-01`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.1, 15.2, & 15.5), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md`
 - **Tujuan Singkat:** Membangun kanvas topografi 3D nyata yang mulus dan hemat GPU untuk 69 gunung api dengan tema Dark Midnight Navy **VULKAS**.
