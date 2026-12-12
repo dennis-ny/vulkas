@@ -1,4 +1,12 @@
 export {
+  CitizenMyRiskMap,
+  type CitizenMyRiskMapProps,
+} from "./CitizenMyRiskMap";
+export {
+  CitizenMyRiskView,
+  type CitizenMyRiskViewProps,
+} from "./CitizenMyRiskView";
+export {
   CitizenOnboardingScreen,
   type CitizenOnboardingScreenProps,
   type OnboardingCompletePayload,

@@ -330,7 +330,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga dapat masuk ke aplikasi dalam < 10 detik tanpa kolom email/password, dan aplikasi tetap berjalan tanpa memblokir layar walaupun izin GPS ditolak.
 
-### - [ ] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
+### - [x] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #79 | **Branch:** `feat/RADAR-06-citizen-my-risk-map-ui` | **Depends on:** `RADAR-05`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-02`), `docs/design_system_magma_geohazard_google_stitch.md`
 - **Tujuan Singkat:** Menampilkan posisi GPS warga terhadap gunung api terdekat, lingkaran radius larangan, dan sektor bahaya di atas peta OpenStreetMap bergaya bersih.
