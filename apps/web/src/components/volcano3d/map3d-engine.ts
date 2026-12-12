@@ -1157,6 +1157,12 @@ export function createMap3dEngine(
     maxExtentKm?: number | null,
     zones: Volcano3dZone[] = [],
   ) {
+    if (import.meta.env.DEV) {
+      const t0 = performance.now();
+      map.once("idle", () =>
+        console.log("[3d] medan siap:", Math.round(performance.now() - t0), "ms"),
+      );
+    }
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
