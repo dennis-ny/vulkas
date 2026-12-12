@@ -584,7 +584,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pindah antar-gunung langsung melompat ke kotak *crop* gunung tujuan dengan kontur 3D yang mulus tanpa error konsol WebGL dan tanpa membebani CPU/GPU saat diam.
 
-### - [ ] SIM-04: [3D-UI] Visualisasi Poligon Radius Larangan, Sektor Bahaya, Label GPU, & Overlay WMS
+### - [x] SIM-04: [3D-UI] Visualisasi Poligon Radius Larangan, Sektor Bahaya, Label GPU, & Overlay WMS
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #102 | **Branch:** `feat/SIM-04-volcano3d-hazard-zones-wms-ui` | **Depends on:** `SIM-02, SIM-03`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.5)
 - **Tujuan Singkat:** Menggambar lingkaran radius larangan dan busur sektor bahaya hasil ekstraksi rekomendasi tepat menempel di atas kontur lereng 3D tanpa menurunkan FPS.

@@ -1,13 +1,21 @@
+import {
+  circleRing,
+  destination,
+  DIR_SHORT,
+  sectorRing,
+  type CompassDirection,
+} from "@vulkas/shared";
 import * as maplibregl from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type {
+  ErrorEvent as MapLibreErrorEvent,
   GeoJSONSource,
   LngLatBoundsLike,
   Map as MapLibreMap,
   MapMouseEvent,
   StyleSpecification,
 } from "maplibre-gl";
-import type { Volcano3dItem } from "@/lib/volcano3d-api";
+import type { Volcano3dItem, Volcano3dZone } from "@/lib/volcano3d-api";
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
@@ -105,13 +113,51 @@ function viewFor(maxExtentKm: number | null | undefined) {
   return { zoom, pitch: 60, bearing: 0 };
 }
 
-function addCraterLabelIcon(map: MapLibreMap, text: string): string {
-  const id = `label:crater:${text}`;
+type LabelKind = "crater" | "circle" | "sector";
+
+function fmtKm(km: number): string {
+  return Number.isInteger(km)
+    ? `${km} km`
+    : `${km.toFixed(1).replace(".", ",")} km`;
+}
+
+function addLabelIcon(
+  map: MapLibreMap,
+  text: string,
+  kind: LabelKind,
+): string {
+  const id = `label:${kind}:${text}`;
   if (map.hasImage(id)) return id;
 
+  const styles: Record<
+    LabelKind,
+    { bg: string; fg: string; border?: string; size: number; tri: number }
+  > = {
+    crater: {
+      bg: "rgba(15, 11, 44, 0.92)",
+      fg: "#ffffff",
+      border: "#FED41E",
+      size: 12,
+      tri: 14,
+    },
+    circle: {
+      bg: "rgba(246, 90, 75, 0.95)",
+      fg: "#ffffff",
+      size: 11,
+      tri: 0,
+    },
+    sector: {
+      bg: "rgba(242, 153, 74, 0.96)",
+      fg: "#0f0b2c",
+      size: 11,
+      tri: 0,
+    },
+  };
+
+  const st = styles[kind];
   const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
-  const font =
-    '700 12px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  const font = `700 ${st.size}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
+
   const measureCanvas = document.createElement("canvas");
   const mCtx = measureCanvas.getContext("2d");
   const textW = mCtx
@@ -121,11 +167,10 @@ function addCraterLabelIcon(map: MapLibreMap, text: string): string {
       })()
     : text.length * 7;
 
-  const boxW = textW + 16;
-  const boxH = 22;
-  const tri = 14;
+  const boxW = textW + 14;
+  const boxH = st.size + 9;
   const width = boxW + 6;
-  const height = boxH + tri + 6;
+  const height = boxH + st.tri + 6;
 
   const canvas = document.createElement("canvas");
   canvas.width = width * ratio;
@@ -136,27 +181,31 @@ function addCraterLabelIcon(map: MapLibreMap, text: string): string {
   ctx.scale(ratio, ratio);
   ctx.shadowColor = "rgba(0,0,0,0.55)";
   ctx.shadowBlur = 3;
-  ctx.fillStyle = "rgba(15, 11, 44, 0.92)";
+  ctx.fillStyle = st.bg;
   ctx.beginPath();
   ctx.roundRect(3, 3, boxW, boxH, 6);
   ctx.fill();
 
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = "#FED41E";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  if (st.border) {
+    ctx.strokeStyle = st.border;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
 
-  const base = height - 3;
-  ctx.fillStyle = "#FED41E";
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 7, base);
-  ctx.lineTo(width / 2 + 7, base);
-  ctx.lineTo(width / 2, base - 12);
-  ctx.closePath();
-  ctx.fill();
+  if (st.tri > 0) {
+    const base = height - 3;
+    ctx.fillStyle = st.border ?? "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 7, base);
+    ctx.lineTo(width / 2 + 7, base);
+    ctx.lineTo(width / 2, base - 12);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   ctx.font = font;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = st.fg;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, width / 2, 3 + boxH / 2 + 0.5);
@@ -176,7 +225,13 @@ export interface Map3dEngine {
   getMap(): MapLibreMap;
   setBasemap(id: BasemapId): void;
   setExaggeration(value: number): void;
-  showVolcano(volcano: Volcano3dItem, maxExtentKm?: number | null): void;
+  showVolcano(
+    volcano: Volcano3dItem,
+    maxExtentKm?: number | null,
+    zones?: Volcano3dZone[],
+  ): void;
+  setZones(zones: Volcano3dZone[]): void;
+  setWms(layerName: string | null, onError?: () => void): void;
   resetCamera(maxExtentKm?: number | null): void;
   toggleSpin(): boolean;
   stopSpin(): void;
@@ -192,6 +247,10 @@ export function createMap3dEngine(
   let currentExaggeration = 1.5;
   let currentBasemap: BasemapId = "s2";
   let currentCrop: [number, number, number, number] | null = null;
+  let currentWmsLayer: string | null = null;
+  let currentWmsOnError: (() => void) | undefined;
+  let activeWmsErrorListener: ((e: MapLibreErrorEvent & { sourceId?: string }) => void) | null =
+    null;
   let spinning = false;
   let destroyed = false;
 
@@ -598,6 +657,150 @@ export function createMap3dEngine(
     }
 
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+
+    if (currentWmsLayer) {
+      setWms(currentWmsLayer, currentWmsOnError);
+    }
+  }
+
+  function setZones(zones: Volcano3dZone[]) {
+    if (!currentVolcano) return;
+    const center: [number, number] = [currentVolcano.lng, currentVolcano.lat];
+    const zoneFeatures: Array<{
+      type: "Feature";
+      geometry: { type: "Polygon"; coordinates: number[][][] };
+      properties: { kind: "circle" | "sector"; radius_km: number };
+    }> = [];
+    const labelFeatures: Array<{
+      type: "Feature";
+      geometry: { type: "Point"; coordinates: [number, number] };
+      properties: { icon: string; anchor: "bottom" | "center" };
+    }> = [
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: center },
+        properties: {
+          icon: addLabelIcon(map, currentVolcano.name, "crater"),
+          anchor: "bottom",
+        },
+      },
+    ];
+
+    for (const z of zones) {
+      if (!Number.isFinite(z.radius_km) || z.radius_km <= 0) continue;
+
+      if (z.type === "circle") {
+        const ring = circleRing(center, z.radius_km, 96).map(([lng, lat]) => [
+          lng,
+          lat,
+        ]);
+        zoneFeatures.push({
+          type: "Feature",
+          geometry: { type: "Polygon", coordinates: [ring] },
+          properties: { kind: "circle", radius_km: z.radius_km },
+        });
+        if (labelFeatures.length <= 8) {
+          const [lng, lat] = destination(center, z.radius_km, 0);
+          labelFeatures.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [lng, lat] },
+            properties: {
+              icon: addLabelIcon(map, `Radius ${fmtKm(z.radius_km)}`, "circle"),
+              anchor: "center",
+            },
+          });
+        }
+      } else if (z.type === "sector" && z.arcs && z.arcs.length > 0) {
+        for (const arc of z.arcs) {
+          const ring = sectorRing(
+            center,
+            z.radius_km,
+            arc.from,
+            arc.to,
+            3,
+          ).map(([lng, lat]) => [lng, lat]);
+          zoneFeatures.push({
+            type: "Feature",
+            geometry: { type: "Polygon", coordinates: [ring] },
+            properties: { kind: "sector", radius_km: z.radius_km },
+          });
+        }
+
+        if (labelFeatures.length <= 8) {
+          const firstArc = z.arcs[0]!;
+          const midBearing = (firstArc.from + firstArc.to) / 2;
+          const [lng, lat] = destination(center, z.radius_km, midBearing);
+          const shortDirs = (z.directions ?? [])
+            .map((d) => DIR_SHORT[d as CompassDirection] ?? d.toUpperCase())
+            .filter(Boolean)
+            .join("/");
+          const labelText = shortDirs
+            ? `${shortDirs} ${fmtKm(z.radius_km)}`
+            : `Sektor ${fmtKm(z.radius_km)}`;
+          labelFeatures.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [lng, lat] },
+            properties: {
+              icon: addLabelIcon(map, labelText, "sector"),
+              anchor: "center",
+            },
+          });
+        }
+      }
+    }
+
+    const zonesSrc = map.getSource("zones") as GeoJSONSource | undefined;
+    zonesSrc?.setData({
+      type: "FeatureCollection",
+      features: zoneFeatures,
+    });
+
+    const labelsSrc = map.getSource("labels") as GeoJSONSource | undefined;
+    labelsSrc?.setData({
+      type: "FeatureCollection",
+      features: labelFeatures,
+    });
+  }
+
+  function setWms(layerName: string | null, onError?: () => void) {
+    if (activeWmsErrorListener) {
+      map.off("error", activeWmsErrorListener);
+      activeWmsErrorListener = null;
+    }
+    if (map.getLayer("wms")) map.removeLayer("wms");
+    if (map.getSource("wms")) map.removeSource("wms");
+
+    const trimmed = layerName?.trim() || null;
+    currentWmsLayer = trimmed;
+    currentWmsOnError = onError;
+    if (!trimmed) return;
+
+    map.addSource("wms", {
+      type: "raster",
+      tiles: [
+        `/api/volcano3d/wms?layers=${encodeURIComponent(trimmed)}&bbox={bbox-epsg-3857}`,
+      ],
+      tileSize: 256,
+      attribution: "Layer WMS: MAGMA Indonesia, PVMBG",
+      bounds: currentCrop ?? undefined,
+    });
+
+    map.addLayer(
+      {
+        id: "wms",
+        type: "raster",
+        source: "wms",
+        paint: { "raster-opacity": 0.65 },
+      },
+      "zones-fill",
+    );
+
+    activeWmsErrorListener = (e) => {
+      if (e.sourceId === "wms") {
+        onError?.();
+      }
+    };
+    map.on("error", activeWmsErrorListener);
   }
 
   function setBasemap(id: BasemapId) {
@@ -621,7 +824,11 @@ export function createMap3dEngine(
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
   }
 
-  function showVolcano(volcano: Volcano3dItem, maxExtentKm?: number | null) {
+  function showVolcano(
+    volcano: Volcano3dItem,
+    maxExtentKm?: number | null,
+    zones: Volcano3dZone[] = [],
+  ) {
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
@@ -638,19 +845,7 @@ export function createMap3dEngine(
     map.jumpTo({ center, ...viewFor(maxExtentKm) });
     map.setMaxBounds(box as LngLatBoundsLike);
     cropTiles(flatBounds);
-
-    const iconId = addCraterLabelIcon(map, volcano.name);
-    const labelsSrc = map.getSource("labels") as GeoJSONSource | undefined;
-    labelsSrc?.setData({
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          geometry: { type: "Point", coordinates: center },
-          properties: { icon: iconId, anchor: "bottom" },
-        },
-      ],
-    });
+    setZones(zones);
   }
 
   function resetCamera(maxExtentKm?: number | null) {
@@ -692,6 +887,8 @@ export function createMap3dEngine(
     setBasemap,
     setExaggeration,
     showVolcano,
+    setZones,
+    setWms,
     resetCamera,
     toggleSpin,
     stopSpin,
