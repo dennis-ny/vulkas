@@ -1,13 +1,20 @@
-import { Lock, MapPinOff } from "lucide-react";
+import { Home, Lock, MapPinOff } from "lucide-react";
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type OperatorRadarPinDto,
   type OperatorVolcanoRadarResponse,
   VULNERABILITY_COLOR_MAP,
 } from "@/lib/operator-radar";
+import {
+  classifyCitizenCompliance,
+  COMPLIANCE_LABELS,
+  getNearbyVillagesForVolcano,
+  summarizeCitizenCompliance,
+  type NearbyVillageInfo,
+} from "@/lib/operator-villages";
 import {
   buildPrimaryRadiusGeoJson,
   buildSectorZonesGeoJson,
@@ -68,6 +75,80 @@ function createSummitMarkerElement(
   return wrap;
 }
 
+function addVillageLabelIcon(
+  map: maplibregl.Map,
+  v: NearbyVillageInfo,
+): string {
+  const distText = `${v.distanceKm.toFixed(1).replace(".", ",")} km`;
+  const text = `${v.name} · ${distText}`;
+  const exposure = v.insidePrimary
+    ? "primary"
+    : v.inSector
+      ? "sector"
+      : "outside";
+  const id = `village:${exposure}:${text}`;
+  if (map.hasImage(id)) return id;
+
+  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const font =
+    '700 11px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  const measureCanvas = document.createElement("canvas");
+  const mCtx = measureCanvas.getContext("2d");
+  const textW = mCtx
+    ? (() => {
+        mCtx.font = font;
+        return Math.ceil(mCtx.measureText(text).width);
+      })()
+    : text.length * 6;
+
+  const boxW = textW + 16;
+  const boxH = 20;
+  const width = boxW + 6;
+  const height = boxH + 10;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return id;
+
+  const borderColor =
+    exposure === "primary"
+      ? "#F65A4B"
+      : exposure === "sector"
+        ? "#F2994A"
+        : "#0F0B2C";
+
+  ctx.scale(ratio, ratio);
+  ctx.shadowColor = "rgba(15,11,44,0.22)";
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.beginPath();
+  ctx.roundRect(3, 2, boxW, boxH, 999);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Titik kecil di bawah pil sebagai jangkar desa
+  ctx.beginPath();
+  ctx.arc(width / 2, height - 3, 3, 0, Math.PI * 2);
+  ctx.fillStyle = borderColor;
+  ctx.fill();
+
+  ctx.font = font;
+  ctx.fillStyle = "#0F0B2C";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, width / 2, 2 + boxH / 2 + 0.5);
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  map.addImage(id, imgData, { pixelRatio: ratio });
+  return id;
+}
+
 function createCitizenPinElement(
   pin: OperatorRadarPinDto,
   selected: boolean,
@@ -75,15 +156,24 @@ function createCitizenPinElement(
 ): HTMLElement {
   const color = VULNERABILITY_COLOR_MAP[pin.vulnerability].color;
   const bucket = pin.emergency.effective_bucket;
+  const compliance = classifyCitizenCompliance(pin);
   const isPulsing = bucket === "need_help_active";
+  const isStayingInZone = compliance === "staying_in_zone";
   const isMoving = bucket === "moving_or_evacuating";
   const isSafe = bucket === "safe_or_exited";
   const isStaleOrUnresponsive =
     pin.freshness === "stale" || bucket === "unresponsive";
 
+  const complianceNote =
+    compliance === "staying_in_zone"
+      ? ` · ${COMPLIANCE_LABELS.staying_in_zone}`
+      : compliance === "evacuating_out"
+        ? ` · ${COMPLIANCE_LABELS.evacuating_out}`
+        : "";
+
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.title = `Warga #${pin.public_tag} (${VULNERABILITY_COLOR_MAP[pin.vulnerability].label})`;
+  btn.title = `Warga #${pin.public_tag} (${VULNERABILITY_COLOR_MAP[pin.vulnerability].label})${complianceNote}`;
   btn.ariaLabel = btn.title;
   btn.className = `relative flex size-8 cursor-pointer items-center justify-center focus:outline-none ${
     isStaleOrUnresponsive ? "opacity-45" : "opacity-100"
@@ -119,7 +209,7 @@ function createCitizenPinElement(
   dot.style.backgroundColor = color;
   btn.appendChild(dot);
 
-  // Indikator panah gerak menjauh / mengungsi
+  // Indikator kepatuhan operasional: diam di zona larangan (!) vs bergerak keluar/aman (↗ / ✓)
   if (isMoving) {
     const arrow = document.createElement("span");
     arrow.className =
@@ -132,6 +222,12 @@ function createCitizenPinElement(
       "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full border border-white bg-[#3C8558] text-[9px] font-extrabold text-white shadow";
     check.textContent = "✓";
     btn.appendChild(check);
+  } else if (isStayingInZone) {
+    const stay = document.createElement("span");
+    stay.className =
+      "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full border border-white bg-[#F65A4B] text-[9px] font-extrabold text-white shadow";
+    stay.textContent = "!";
+    btn.appendChild(stay);
   }
 
   return btn;
@@ -158,9 +254,19 @@ export function OperatorRadarMap({
   const lastVolcanoCodeRef = useRef<string | null>(null);
 
   const [mapError, setMapError] = useState(false);
+  const [showVillages, setShowVillages] = useState(true);
 
   const volcano = radarData?.volcano ?? null;
   const privacyLocked = radarData?.privacy_locked ?? false;
+
+  const nearbyVillages = useMemo(
+    () => getNearbyVillagesForVolcano(volcano),
+    [volcano],
+  );
+  const complianceSummary = useMemo(
+    () => summarizeCitizenCompliance(pins),
+    [pins],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -234,6 +340,23 @@ export function OperatorRadarMap({
               "line-width": 2.5,
             },
           });
+
+          // Layer symbol GPU desa terdekat (tanpa DOM Marker HTML)
+          map.addSource("operator-villages", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "operator-villages-labels",
+            type: "symbol",
+            source: "operator-villages",
+            layout: {
+              "icon-image": ["get", "icon"],
+              "icon-anchor": "bottom",
+              "icon-allow-overlap": false,
+              "icon-padding": 4,
+            },
+          });
         });
 
         map.on("error", () => {
@@ -296,6 +419,28 @@ export function OperatorRadarMap({
           );
         }
 
+        // Layer symbol GPU desa terdekat
+        const villageSource = map.getSource("operator-villages") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        if (villageSource) {
+          villageSource.setData({
+            type: "FeatureCollection",
+            features: showVillages
+              ? nearbyVillages.map((v) => ({
+                  type: "Feature" as const,
+                  geometry: {
+                    type: "Point" as const,
+                    coordinates: [v.lng, v.lat],
+                  },
+                  properties: {
+                    icon: addVillageLabelIcon(map, v),
+                  },
+                }))
+              : [],
+          });
+        }
+
         // Marker puncak gunung
         summitMarkerRef.current?.remove();
         summitMarkerRef.current = new ml.Marker({
@@ -349,7 +494,15 @@ export function OperatorRadarMap({
     return () => {
       cancelled = true;
     };
-  }, [volcano, privacyLocked, pins, selectedPinTag, onSelectPin]);
+  }, [
+    volcano,
+    privacyLocked,
+    pins,
+    selectedPinTag,
+    onSelectPin,
+    showVillages,
+    nearbyVillages,
+  ]);
 
   // Geser halus kamera bila user memilih pin dari daftar samping
   useEffect(() => {
@@ -381,6 +534,47 @@ export function OperatorRadarMap({
         </div>
       ) : (
         <div ref={containerRef} className="h-full w-full" />
+      )}
+
+      {/* Ringkasan Kepatuhan Evakuasi (Kiri Atas, hanya saat privasi terbuka) */}
+      {radarData && !privacyLocked && (
+        <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F65A4B]/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-[#F65A4B] text-[9px] font-extrabold text-white">
+              !
+            </span>
+            <span>
+              {COMPLIANCE_LABELS.staying_in_zone}:{" "}
+              <strong>{complianceSummary.stayingInZone}</strong>
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3C8558]/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-[#3C8558] text-[9px] font-extrabold text-white">
+              ↗
+            </span>
+            <span>
+              {COMPLIANCE_LABELS.evacuating_out}:{" "}
+              <strong>{complianceSummary.evacuatingOut}</strong>
+            </span>
+          </span>
+        </div>
+      )}
+
+      {/* Toggle Overlay Desa Terdekat (Kanan Atas) */}
+      {nearbyVillages.length > 0 && (
+        <button
+          type="button"
+          aria-pressed={showVillages}
+          onClick={() => setShowVillages((prev) => !prev)}
+          className={`absolute right-3 top-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm transition-colors ${
+            showVillages
+              ? "border-[#0F0B2C] bg-[#0F0B2C] text-white"
+              : "border-border bg-card/95 text-foreground hover:bg-muted"
+          }`}
+        >
+          <Home className="size-3.5 text-[#FED41E]" aria-hidden="true" />
+          <span>Desa Terdekat ({nearbyVillages.length})</span>
+        </button>
       )}
 
       {/* Kartu Mode Privasi Lokasi Aktif (R-02: Level I / II tanpa VEN 24 jam & tanpa Drill) */}

@@ -695,7 +695,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 ## Fase 4 — Fitur Tambahan / Stretch Goals (`P3` — Opsional)
 *HANYA dikerjakan apabila seluruh task `SETUP-01` s/d `FINAL-05` sudah selesai (`[x]`) dan stabil di branch `dev`.*
 
-### - [ ] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
+### - [x] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
 - **Epic:** `epic:stretch` | **Owner:** `Dev-D` | **Priority:** `P3` | **Issue:** #112 | **Branch:** `feat/PLUS-01-stretch-3d-citizens-villages` | **Depends on:** `SIM-08`
 - **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 1)
 - **Tujuan Singkat:** Menampilkan posisi warga yang masih bertahan di zona larangan vs warga yang sudah bergerak mengungsi beserta titik desa terdekat langsung di atas kontur lereng 3D khusus bagi sesi Operator.
