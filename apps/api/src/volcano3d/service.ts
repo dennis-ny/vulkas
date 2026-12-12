@@ -8,6 +8,7 @@ import {
   getMagmaClient,
   MagmaError,
   type MagmaClient,
+  type MagmaPublicImage,
   type MagmaTokenStatus,
 } from "../magma";
 import {
@@ -18,12 +19,17 @@ import {
 import { TtlCache, type CacheResult } from "./cache";
 import {
   buildVolcanoList,
+  extractWorkspaceNames,
+  normalizeHelicorderItem,
   normalizeVar,
   normalizeVen,
+  normalizeVisualCamera,
   normalizeVona,
   totalOf,
+  type NormalizedHelicorderStation,
   type NormalizedHistoryEvent,
   type NormalizedVarEvent,
+  type NormalizedVisualCamera,
   type NormalizedVonaEvent,
   type Volcano3dItem,
 } from "./normalize";
@@ -97,11 +103,63 @@ export interface Volcano3dHistoryResponse {
   meta: Volcano3dMeta;
 }
 
+export interface Volcano3dVisualResponse {
+  data: {
+    total: number;
+    cameras: NormalizedVisualCamera[];
+  };
+  meta: Volcano3dMeta;
+}
+
+export interface Volcano3dHelicorderResponse {
+  data: {
+    total: number;
+    stations: NormalizedHelicorderStation[];
+  };
+  meta: Volcano3dMeta;
+}
+
+export interface Volcano3dHelicorderDetailResponse {
+  data: NormalizedHelicorderStation;
+  meta: Volcano3dMeta;
+}
+
+export interface Volcano3dLocationResponse {
+  data: Record<string, unknown>;
+  meta: Volcano3dMeta;
+}
+
+export interface Volcano3dWeatherHourly {
+  time: string;
+  precipitation: number | null;
+  precipitation_probability: number | null;
+  wind_speed_700hPa: number | null;
+  wind_direction_700hPa: number | null;
+  geopotential_height_700hPa: number | null;
+}
+
+export interface Volcano3dWeatherResponse {
+  data: {
+    timezone: string;
+    elevation: number | null;
+    current: Record<string, unknown>;
+    hourly: Volcano3dWeatherHourly[];
+  };
+  meta: Volcano3dMeta;
+}
+
+export type WeatherFetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
 export interface Volcano3dServiceOptions {
   magma?: MagmaClient;
   snapshot?: SnapshotReader;
   llm?: LlmClient;
   cache?: TtlCache;
+  tileCache?: TtlCache;
+  weatherFetch?: WeatherFetch;
   now?: () => number;
   logger?: { warn(msg: string): void };
 }
@@ -230,6 +288,8 @@ export function createVolcano3dService(options: Volcano3dServiceOptions = {}) {
   const llm = options.llm ?? getLlmClient();
   const now = options.now ?? (() => Date.now());
   const cache = options.cache ?? new TtlCache(800, now);
+  const tileCache = options.tileCache ?? new TtlCache(400, now);
+  const weatherFetch = options.weatherFetch ?? fetch;
   const logger = options.logger ?? console;
 
   const logTimes = new Map<string, number>();
@@ -592,12 +652,316 @@ export function createVolcano3dService(options: Volcano3dServiceOptions = {}) {
     };
   }
 
+  async function getVisual(code: string): Promise<Volcano3dVisualResponse> {
+    await requireVolcano(code);
+
+    const res = await fromMagma(
+      `visual:${code}`,
+      VOLCANO3D_TTL.visual,
+      async () => {
+        const body = await magma.apiV2<{
+          data?: { total?: unknown; data?: unknown[] };
+        }>("/api/v2/volcano/visual", {
+          volcano_code: code,
+          page: 0,
+          size: 20,
+        });
+        expectShape(Boolean(body?.data && Array.isArray(body.data.data)));
+        return body.data as { total?: unknown; data: unknown[] };
+      },
+      () => {
+        const rows = snapshot.visualFor(code);
+        return { total: rows.length, data: rows };
+      },
+    );
+
+    const cameras = res.data.data.map(normalizeVisualCamera);
+    const totalNum = Number(res.data.total);
+    return {
+      data: {
+        total: Number.isFinite(totalNum) ? totalNum : cameras.length,
+        cameras,
+      },
+      meta: res.meta,
+    };
+  }
+
+  async function getHelicorder(
+    code: string,
+  ): Promise<Volcano3dHelicorderResponse> {
+    await requireVolcano(code);
+
+    const res = await fromMagma(
+      `helicorder:${code}`,
+      VOLCANO3D_TTL.visual,
+      async () => {
+        const body = await magma.apiV2<{
+          data?: { total?: unknown; data?: unknown[] };
+        }>("/api/v2/volcano/helicorder", {
+          volcano_code: code,
+          page: 0,
+          size: 20,
+        });
+        expectShape(Boolean(body?.data && Array.isArray(body.data.data)));
+        return body.data as { total?: unknown; data: unknown[] };
+      },
+      () => {
+        const rows = snapshot.helicorderFor(code);
+        return { total: rows.length, data: rows };
+      },
+    );
+
+    const stations = res.data.data.map(normalizeHelicorderItem);
+    const totalNum = Number(res.data.total);
+    return {
+      data: {
+        total: Number.isFinite(totalNum) ? totalNum : stations.length,
+        stations,
+      },
+      meta: res.meta,
+    };
+  }
+
+  async function getHelicorderDetail(
+    scnl: string,
+  ): Promise<Volcano3dHelicorderDetailResponse> {
+    const res = await fromMagma(
+      `helicorder-detail:${scnl}`,
+      VOLCANO3D_TTL.visual,
+      async () => {
+        const body = await magma.apiV2<{ data?: { scnl?: unknown } }>(
+          `/api/v2/volcano/helicorder/${encodeURIComponent(scnl)}/detail`,
+        );
+        expectShape(Boolean(body?.data && body.data.scnl));
+        return body.data as SnapshotRecord;
+      },
+      () => snapshot.helicorderDetail(scnl),
+    );
+
+    if (!res.data) {
+      throw new HttpError(
+        404,
+        `Stasiun ${scnl} tidak ada di snapshot lokal`,
+      );
+    }
+
+    return {
+      data: normalizeHelicorderItem(res.data),
+      meta: res.meta,
+    };
+  }
+
+  async function getLocation(
+    lat: number,
+    lng: number,
+  ): Promise<Volcano3dLocationResponse> {
+    const lat5 = lat.toFixed(5);
+    const lng5 = lng.toFixed(5);
+    const cfg = magma.getConfigStatus();
+
+    try {
+      const res = await cache.get(
+        `my-location:${lat5}:${lng5}`,
+        VOLCANO3D_TTL.geo,
+        async () => {
+          const body = await magma.publicJson<{ data?: unknown }>(
+            "/api/public/geohazard/my-location",
+            { lat: lat5, lng: lng5 },
+          );
+          expectShape(
+            Boolean(
+              body?.data &&
+                typeof body.data === "object" &&
+                !Array.isArray(body.data),
+            ),
+          );
+          return body.data as Record<string, unknown>;
+        },
+      );
+      return {
+        data: res.value,
+        meta: liveMeta(res, cfg.credentialsProblem),
+      };
+    } catch (err) {
+      if (err instanceof MagmaError && err.code === "BAD_REQUEST") {
+        throw new HttpError(
+          400,
+          "Koordinat ditolak oleh layanan my-location",
+        );
+      }
+      logFallback(`my-location:${lat5}:${lng5}`, err);
+      const snap = snapshot.myLocation(lat, lng);
+      if (snap) {
+        return {
+          data: snap,
+          meta: snapshotMeta(reasonForError(err, cfg.credentialsProblem)),
+        };
+      }
+      throw new HttpError(
+        503,
+        "Layanan Geohazard Location Awareness MAGMA tidak dapat dihubungi; info zona untuk titik ini tidak tersedia",
+      );
+    }
+  }
+
+  async function getWeather(code: string): Promise<Volcano3dWeatherResponse> {
+    const { volcano } = await requireVolcano(code);
+
+    const res = await cache.get(
+      `weather:${code}`,
+      VOLCANO3D_TTL.weather,
+      async () => {
+        const url = new URL("https://api.open-meteo.com/v1/forecast");
+        url.searchParams.set("latitude", String(volcano.lat));
+        url.searchParams.set("longitude", String(volcano.lng));
+        if (volcano.elevation > 0) {
+          url.searchParams.set("elevation", String(volcano.elevation));
+        }
+        url.searchParams.set(
+          "current",
+          "temperature_2m,relative_humidity_2m,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+        );
+        url.searchParams.set(
+          "hourly",
+          "precipitation,precipitation_probability,wind_speed_700hPa,wind_direction_700hPa,geopotential_height_700hPa",
+        );
+        url.searchParams.set("forecast_hours", "12");
+        url.searchParams.set("timezone", "auto");
+        url.searchParams.set("wind_speed_unit", "kmh");
+
+        let resp: Response;
+        try {
+          resp = await weatherFetch(url.toString(), {
+            signal: AbortSignal.timeout(10_000),
+          });
+        } catch {
+          throw new HttpError(502, "Open-Meteo tidak dapat dihubungi");
+        }
+
+        if (!resp.ok) {
+          throw new HttpError(
+            502,
+            `Open-Meteo mengembalikan HTTP ${resp.status}`,
+          );
+        }
+
+        const json = (await resp.json()) as {
+          timezone?: string;
+          timezone_abbreviation?: string;
+          elevation?: number;
+          current?: Record<string, unknown>;
+          hourly?: {
+            time?: string[];
+            precipitation?: Array<number | null>;
+            precipitation_probability?: Array<number | null>;
+            wind_speed_700hPa?: Array<number | null>;
+            wind_direction_700hPa?: Array<number | null>;
+            geopotential_height_700hPa?: Array<number | null>;
+          };
+        };
+
+        const times = Array.isArray(json.hourly?.time) ? json.hourly.time : [];
+        const hourly: Volcano3dWeatherHourly[] = times.map((t, i) => ({
+          time: t,
+          precipitation: json.hourly?.precipitation?.[i] ?? null,
+          precipitation_probability:
+            json.hourly?.precipitation_probability?.[i] ?? null,
+          wind_speed_700hPa: json.hourly?.wind_speed_700hPa?.[i] ?? null,
+          wind_direction_700hPa:
+            json.hourly?.wind_direction_700hPa?.[i] ?? null,
+          geopotential_height_700hPa:
+            json.hourly?.geopotential_height_700hPa?.[i] ?? null,
+        }));
+
+        return {
+          timezone: json.timezone_abbreviation || json.timezone || "UTC",
+          elevation:
+            typeof json.elevation === "number" ? json.elevation : null,
+          current: json.current ?? {},
+          hourly,
+        };
+      },
+    );
+
+    return {
+      data: res.value,
+      meta: {
+        mode: "LIVE API",
+        source: "Open-Meteo.com (CC BY 4.0)",
+        disclaimer: OFFICIAL_ATTRIBUTION.disclaimer,
+        fetched_at: new Date(res.fetchedAt).toISOString(),
+        expires_at: new Date(res.fetchedAt + res.ttlMs).toISOString(),
+        stale: res.stale,
+        reason: res.stale ? "Open-Meteo gagal; menampilkan cache terakhir" : null,
+      },
+    };
+  }
+
+  async function getWmsTile(
+    layers: string,
+    bbox: string,
+  ): Promise<MagmaPublicImage> {
+    const layersRes = await fromMagma(
+      "map-layers",
+      VOLCANO3D_TTL.layers,
+      async () => {
+        const body = await magma.publicJson<{
+          data?: { workspaces?: unknown[]; layers?: unknown[] };
+        }>("/api/public/geohazard/map-layer/layers");
+        expectShape(Boolean(body?.data && Array.isArray(body.data.workspaces)));
+        return {
+          workspaces: body.data!.workspaces!,
+          layers: Array.isArray(body.data?.layers) ? body.data!.layers! : [],
+        };
+      },
+      () => snapshot.mapLayers(),
+      { auth: false },
+    );
+
+    const allowedWorkspaces = extractWorkspaceNames(layersRes.data.workspaces);
+    const workspace = layers.split(":")[0] ?? "";
+    if (!allowedWorkspaces.includes(workspace)) {
+      throw new HttpError(
+        400,
+        `Workspace "${workspace}" tidak diizinkan (${allowedWorkspaces.join(", ")})`,
+      );
+    }
+
+    const tileRes = await tileCache.get(
+      `${layers}|${bbox}`,
+      VOLCANO3D_TTL.wms,
+      () =>
+        magma.publicImage("/api/public/geohazard/map-layer/wms", {
+          service: "WMS",
+          request: "GetMap",
+          layers,
+          styles: "",
+          format: "image/png",
+          transparent: "true",
+          version: "1.1.1",
+          tiled: "true",
+          width: 256,
+          height: 256,
+          srs: "EPSG:3857",
+          bbox,
+        }),
+    );
+
+    return tileRes.value;
+  }
+
   return {
     getStatus,
     getVolcanoes,
     requireVolcano,
     getVolcanoDetail,
     getHistory,
+    getVisual,
+    getHelicorder,
+    getHelicorderDetail,
+    getLocation,
+    getWeather,
+    getWmsTile,
   };
 }
 

@@ -498,3 +498,64 @@ export function totalOf(body: unknown): number {
   const total = Number(rec.total ?? meta.total ?? dataLen);
   return Number.isFinite(total) ? total : dataLen;
 }
+
+export interface NormalizedVisualCamera {
+  id: string;
+  station: string;
+  sensor: string;
+  captured_at: string | null;
+  image: string | null;
+}
+
+export function normalizeVisualCamera(raw: unknown): NormalizedVisualCamera {
+  const item = asRec(raw);
+  const urls = Array.isArray(item.urls) ? item.urls : [];
+  const firstUrl = urls.length > 0 ? urls[0] : item.url;
+
+  return {
+    id: String(item.id ?? ""),
+    station: asStr(item.station || item.name),
+    sensor: asStr(item.sensor || item.type),
+    captured_at: asStr(item.captured_at || item.updated_at) || null,
+    image: httpsOnly(firstUrl),
+  };
+}
+
+export interface NormalizedHelicorderStation {
+  scnl: string;
+  station: string;
+  channel: string;
+  network: string;
+  location: string;
+  image: string | null;
+}
+
+export function normalizeHelicorderItem(
+  raw: unknown,
+): NormalizedHelicorderStation {
+  const item = asRec(raw);
+  const preview = asRec(item.preview);
+
+  return {
+    scnl: asStr(item.scnl),
+    station: asStr(item.station),
+    channel: asStr(item.channel),
+    network: asStr(item.network),
+    location: asStr(item.location),
+    image: httpsOnly(preview.url ?? item.url),
+  };
+}
+
+export function extractWorkspaceNames(workspaces: readonly unknown[]): string[] {
+  const names: string[] = [];
+  for (const ws of workspaces) {
+    if (typeof ws === "string" && ws.trim()) {
+      names.push(ws.trim());
+    } else if (typeof ws === "object" && ws !== null) {
+      const rec = ws as AnyRecord;
+      const name = asStr(rec.name || rec.workspace || rec.id).trim();
+      if (name) names.push(name);
+    }
+  }
+  return names;
+}
