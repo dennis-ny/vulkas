@@ -200,7 +200,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Saat `MAGMA_APP_ID` dikosongkan, fungsi pembacaan data gunung dan rekomendasi otomatis mengembalikan data dari koleksi Postman dengan `sources.mode === "SNAPSHOT LOKAL"`.
 
-### - [ ] CORE-03: Parser Heuristik Ekstraksi Zona Rekomendasi & Thin OpenAI-Compatible LLM Adapter
+### - [x] CORE-03: Parser Heuristik Ekstraksi Zona Rekomendasi & Thin OpenAI-Compatible LLM Adapter
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #68 | **Branch:** `feat/CORE-03-rekomendasi-extractor-llm` | **Depends on:** `SETUP-04, SETUP-05`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 13), `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 8.3 & 8.4)
 - **Tujuan Singkat:** Mengekstrak radius lingkaran larangan, busur sektor bahaya, dan jenis ancaman dari teks rekomendasi bebas MAGMA, serta menyediakan adapter HTTP tipis ke API AI Cloud / Ollama lokal.
