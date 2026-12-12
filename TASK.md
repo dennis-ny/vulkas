@@ -628,22 +628,16 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Keempat tab memuat data dengan caching klien per gunung, memiliki state loading/error dengan tombol *Coba lagi*, dan setiap blok menampilkan baris atribusi sumbernya.
 
-### - [ ] SIM-08: [3D-UI] Mode Ringkas `?embed=1` & Integrasi Pintasan Lintas Portal (Warga & Operator)
-- **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #106 | **Branch:** `feat/SIM-08-volcano3d-portal-embed` | **Depends on:** `RADAR-06, RADAR-08, SIM-06, SIM-07`
-- **Referensi Dokumen:** `docs/brief_ekosistem_aplikasi.md` (Bagian 2), `docs/simulasi_3d/spec-magma-3d.md` (Bagian 1)
-- **Tujuan Singkat:** Menghubungkan halaman Simulasi 3D secara mulus ke dalam tab *Peta 3D* Portal Warga dan tab *Pantauan 3D* / pintasan gunung dari *Radar Evakuasi* Dashboard Operator.
-- **Rincian Pekerjaan:**
-  - Pastikan mode `?embed=1` di `/3d` merapatkan topbar dan melipat panel samping secara default (tetap bisa dibuka lewat tombol *Panel*) serta memiliki tombol *Buka Layar Penuh ↗*.
-  - Sambungkan tab **Peta 3D** di Portal Warga (`/`) agar otomatis meneruskan gunung terdekat & koordinat GPS warga (`?code=...&lat=...&lng=...&embed=1`), dan sambungkan tab **Pantauan 3D** + tombol *Buka Kontur 3D* di Radar Evakuasi Operator (`/operator`) agar langsung membuka gunung yang sedang dipantau petugas.
-- **Kriteria Selesai (Acceptance Criteria):**
-  - Mengklik *Buka Kontur 3D* saat memantau G. Semeru di Radar Evakuasi langsung menampilkan lereng 3D G. Semeru tanpa kehilangan konteks gunung aktif.
+### - [x] SIM-08: [3D-UI] Tautan Ringan ke Halaman Simulasi 3D Edukasi Standalone (`/3d`)
+- **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #106 | **Branch:** `chore/SIM-08-standalone-3d-link` | **Depends on:** `SIM-07`
+- **Catatan Revisi Scope:** Simulasi 3D dipertahankan sebagai halaman edukasi standalone (`/3d`, selesai pada `SIM-01`..`SIM-07`) **tanpa** embed iframe WebGL maupun sinkronisasi state lintas fitur agar Portal Warga (`/`) dan Dashboard Operator (`/operator`) tetap ringan. Tab *Peta 3D* & *Pantauan 3D* cukup menyediakan tombol tautan langsung ke `/3d`.
 
 ---
 
 ## Fase 3 — Integrasi Akhir, PWA, Audit Keamanan (7%), & Pengumpulan (`P2`)
 
 ### - [ ] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
-- **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-08`
+- **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4), `docs/radar_evakuasi/radar-evakuasi-technical-spec.md`
 - **Tujuan Singkat:** Menjadikan aplikasi warga dapat di-install ke layar utama ponsel sebagai PWA penuh dengan dukungan Web Push dan cache aset statis yang aman.
 - **Rincian Pekerjaan:**

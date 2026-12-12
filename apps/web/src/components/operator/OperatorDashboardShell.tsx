@@ -1,5 +1,6 @@
 import {
   ClipboardCheck,
+  ExternalLink,
   LogOut,
   Mountain,
   Radar,
@@ -115,9 +116,9 @@ function DefaultOperatorPanel({ tab }: { tab: OperatorTabId }) {
       desc: "Tinjau poin rekomendasi resmi MAGMA, edit atau setujui usulan PIC Utama & Pendukung, serta pantau beban kerja 9 instansi.",
     },
     "pantauan-3d": {
-      badge: "Tab 3 · Pantauan Lereng 3D",
-      title: "Pantauan Lereng 3D Gunung Api",
-      desc: "Integrasi modul 3D (/3d?embed=1) dengan kontur elevasi nyata, zona bahaya rekomendasi, CCTV, seismik helicorder, dan cuaca puncak.",
+      badge: "Tab 3 · Simulasi 3D Edukasi",
+      title: "Simulasi Topografi 3D Gunung Api (Standalone)",
+      desc: "Halaman edukasi topografi 3D terpisah (/3d) dengan kontur elevasi nyata 69 gunung, zona bahaya rekomendasi, replay riwayat, CCTV, seismik helicorder, dan cuaca puncak — dibuka terpisah agar dashboard tetap ringan.",
     },
   };
 
@@ -163,10 +164,21 @@ function DefaultOperatorPanel({ tab }: { tab: OperatorTabId }) {
           <CardDescription>{item.desc}</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Kerangka tab siap diisi komponen fitur pada tahap implementasi pilar
-            masing-masing.
-          </p>
+          {tab === "pantauan-3d" ? (
+            <a
+              href="/3d"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-extrabold text-primary-foreground no-underline transition-colors hover:bg-[#2430d4]"
+            >
+              <Mountain className="size-4" aria-hidden="true" />
+              <span>Buka Halaman Simulasi 3D</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Kerangka tab siap diisi komponen fitur pada tahap implementasi
+              pilar masing-masing.
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
