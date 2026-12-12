@@ -17,6 +17,8 @@ export interface AttributionFooterProps {
   showPicDisclaimer?: boolean;
   /** Gunakan varian gelap untuk halaman WebGL /3d (tanpa backdrop blur). */
   variant?: "light" | "dark";
+  /** Mode ringkas (selalu vertikal) untuk panel sempit seperti sidebar 400px. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -54,6 +56,7 @@ export function AttributionFooter({
   dataMode = "live",
   showPicDisclaimer = false,
   variant = "light",
+  compact = false,
   className,
 }: AttributionFooterProps) {
   const isLive = dataMode === "live";
@@ -70,9 +73,14 @@ export function AttributionFooter({
         className,
       )}
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          "mx-auto flex max-w-7xl flex-col gap-2.5 px-4 py-4",
+          !compact && "sm:flex-row sm:items-center sm:justify-between",
+        )}
+      >
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span
               className={cn(
                 "font-bold",
@@ -101,7 +109,12 @@ export function AttributionFooter({
           </p>
         </div>
 
-        <p className="shrink-0 text-[11px] font-semibold opacity-80">
+        <p
+          className={cn(
+            "shrink-0 text-[11px] font-semibold opacity-80",
+            compact && "border-t border-border/60 pt-2",
+          )}
+        >
           VULKAS · MAGMA API Hackathon 2026
         </p>
       </div>

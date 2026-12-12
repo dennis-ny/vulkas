@@ -31,6 +31,11 @@ import {
   type PublicRiskResponse,
 } from "@/lib/circle-api";
 import { cn } from "@/lib/utils";
+import {
+  CIRCLE_SHEET_HEIGHT_DVH,
+  CircleBottomSheet,
+  type CircleSheetSnap,
+} from "./CircleBottomSheet";
 import { CircleMapCanvas } from "./CircleMapCanvas";
 
 function formatLocationSourceLabel(
@@ -193,23 +198,37 @@ export function CircleMemberDetailScreen({
   const activeEntry =
     GEOHAZARD_GLOSSARY.find((g) => g.key === activeTermKey) ?? null;
 
+  const initial = member.nickname.trim().charAt(0).toUpperCase() || "?";
+
   return (
-    <div data-screen="S-08" className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center gap-2">
+    <div data-screen="S-08" className="mx-auto max-w-xl space-y-3.5">
+      {/* Header Anggota di atas sheet biru */}
+      <div className="flex items-start gap-2.5">
         <Button
           type="button"
           variant="ghost"
           size="icon"
+          className="mt-0.5 shrink-0 text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali ke peta lingkar"
           onClick={onBack}
         >
           <ArrowLeft className="size-5" />
         </Button>
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+
+        <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-extrabold text-ink">
+          {initial}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h2 className="truncate text-xl font-extrabold tracking-tight text-white">
               {member.nickname}
             </h2>
+            {isMe && (
+              <Badge variant="secondary" className="px-2 py-0.5 text-[10px]">
+                Saya
+              </Badge>
+            )}
             {member.role === "admin" && (
               <Badge variant="accent" className="px-2 py-0.5 text-[10px]">
                 <Star className="size-2.5 fill-current" aria-hidden="true" />
@@ -217,7 +236,7 @@ export function CircleMemberDetailScreen({
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs font-medium text-white/85">
             {formatLocationSourceLabel(member.location)}
             {member.location
               ? ` · ${formatMemberAgeId(member.location.age_ms)}`
@@ -228,46 +247,46 @@ export function CircleMemberDetailScreen({
 
       {/* Status Keselamatan Manusia */}
       {member.safety_status && (
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Status Keselamatan Dilaporkan
-            </p>
-            <p className="mt-1 text-base font-extrabold text-foreground">
-              {formatSafetyStatusLine(member.safety_status)}
-            </p>
-          </CardContent>
-        </Card>
+        <Badge
+          variant={
+            member.safety_status.status === "safe"
+              ? "safe"
+              : member.safety_status.status === "need_help"
+                ? "danger"
+                : "warning"
+          }
+          className="h-auto w-full justify-start whitespace-normal rounded-2xl px-4 py-3 text-left text-sm font-extrabold leading-snug shadow-sm"
+        >
+          {formatSafetyStatusLine(member.safety_status)}
+        </Badge>
       )}
 
       {/* Aksi Cepat untuk Anggota (S-10) */}
       {onOpenSafetyStatus && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="accent"
-            size="sm"
-            onClick={() => onOpenSafetyStatus(member.id)}
-          >
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            <span>
-              {isMe
-                ? "Laporkan Kondisi Saya"
-                : `Laporkan Kondisi ${member.nickname}`}
-            </span>
-          </Button>
-        </div>
+        <Button
+          type="button"
+          variant="accent"
+          className="h-12 w-full text-[15px]"
+          onClick={() => onOpenSafetyStatus(member.id)}
+        >
+          <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+          <span>
+            {isMe
+              ? "Laporkan Kondisi Saya"
+              : `Laporkan Kondisi ${member.nickname}`}
+          </span>
+        </Button>
       )}
 
       {/* Profil Risiko Titik */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="p-4 pb-2">
           <CardTitle className="text-base">Profil Risiko Posisi</CardTitle>
           <CardDescription>
             Fakta terukur berdasarkan data resmi MAGMA Indonesia, PVMBG.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 pt-1">
           {member.risk_profile ? (
             <RiskDetailBlock
               risk={member.risk_profile}
@@ -283,7 +302,7 @@ export function CircleMemberDetailScreen({
             />
           ) : (
             <p className="flex items-center gap-2 rounded-2xl bg-background p-4 text-sm text-muted-foreground">
-              <MapPin className="size-4" aria-hidden="true" />
+              <MapPin className="size-4 shrink-0" aria-hidden="true" />
               <span>Lokasi tidak dibagikan oleh anggota ini.</span>
             </p>
           )}
@@ -292,7 +311,7 @@ export function CircleMemberDetailScreen({
 
       {/* Glosarium Ketuk Istilah (KRB, Awan Panas, Lahar, dll.) */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="p-4 pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <BookOpen className="size-4 text-primary" aria-hidden="true" />
             <span>Glosarium Istilah Kebencanaan</span>
@@ -302,7 +321,7 @@ export function CircleMemberDetailScreen({
             sehari-hari.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 p-4 pt-1">
           <div className="flex flex-wrap gap-2">
             {GEOHAZARD_GLOSSARY.map((item) => {
               const selected = activeTermKey === item.key;
@@ -358,16 +377,17 @@ export function CircleRecommendationScreen({
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali"
           onClick={onBack}
         >
           <ArrowLeft className="size-5" />
         </Button>
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">
             Rekomendasi Resmi G. {volcanoName}
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             {recommendation.source} · Ref {recommendation.source_ref} · Terbit{" "}
             {recommendation.published_at.slice(0, 10)}
           </p>
@@ -417,11 +437,13 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PublicRiskResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [snap, setSnap] = useState<CircleSheetSnap>("mid");
 
   async function handleMapClick(lat: number, lng: number) {
     setPicked({ lat, lng });
     setLoading(true);
     setErrorMsg(null);
+    setSnap("mid");
     try {
       const res = await fetchPublicRisk(lat, lng);
       if (!res.ok) {
@@ -435,69 +457,114 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
     }
   }
 
+  const hasSheet = Boolean(loading || errorMsg || result);
+
   return (
-    <div data-screen="S-19" className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Kembali"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-5" />
-        </Button>
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
-            Cek Risiko Titik Peta
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Ketuk lokasi mana pun di Indonesia. Titik simulasi tidak disimpan
-            dan tidak terlihat oleh siapa pun.
-          </p>
+    <div
+      data-screen="S-19"
+      className="relative h-full w-full overflow-hidden bg-background"
+    >
+      {/* Peta Layar Penuh */}
+      <div className="absolute inset-0 z-0">
+        <CircleMapCanvas
+          interactivePick
+          pickedPoint={picked}
+          onMapClick={handleMapClick}
+          fullBleed
+          overlayBottomStyle={
+            hasSheet
+              ? `calc(${CIRCLE_SHEET_HEIGHT_DVH[snap]}dvh + 10px)`
+              : "5.75rem"
+          }
+        />
+      </div>
+
+      {/* Bilah Atas Mengambang: Mode Cek Titik + Tombol Selesai */}
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-30 px-3">
+        <div className="pointer-events-auto mx-auto flex max-w-xl items-center justify-between gap-2 rounded-full border border-white/20 bg-primary px-3 py-2 text-primary-foreground shadow-floating">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9 shrink-0 text-white hover:bg-white/15 hover:text-white"
+              aria-label="Kembali"
+              onClick={onBack}
+            >
+              <ArrowLeft className="size-5" />
+            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold leading-tight text-white">
+                Mode Cek Titik — tidak disimpan
+              </p>
+              <p className="truncate text-[11px] font-medium text-white/80">
+                Ketuk lokasi mana pun di peta
+              </p>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            className="h-9 shrink-0 px-4 text-xs"
+            onClick={onBack}
+          >
+            Selesai
+          </Button>
         </div>
       </div>
 
-      <CircleMapCanvas
-        interactivePick
-        pickedPoint={picked}
-        onMapClick={handleMapClick}
-        heightClass="h-[320px]"
-      />
+      {/* Sheet Hasil Simulasi Titik (muncul saat mengetuk peta) */}
+      {hasSheet && (
+        <CircleBottomSheet
+          snap={snap}
+          onSnapChange={setSnap}
+          ariaLabel="Hasil Cek Risiko Titik Peta"
+          fitContentDesktop
+        >
+          <div className="space-y-3">
+            {loading && (
+              <Card>
+                <CardContent className="flex items-center justify-center gap-2 p-5 text-sm font-semibold text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin text-primary" />
+                  <span>Mengambil profil risiko titik...</span>
+                </CardContent>
+              </Card>
+            )}
 
-      {loading && (
-        <Card>
-          <CardContent className="flex items-center justify-center gap-2 p-5 text-sm font-semibold text-muted-foreground">
-            <Loader2 className="size-4 animate-spin text-primary" />
-            <span>Mengambil profil risiko titik...</span>
-          </CardContent>
-        </Card>
-      )}
+            {errorMsg && !loading && (
+              <Card className="border-destructive/30">
+                <CardContent className="p-4 text-sm font-semibold text-destructive">
+                  {errorMsg}
+                </CardContent>
+              </Card>
+            )}
 
-      {errorMsg && !loading && (
-        <Card className="border-destructive/30">
-          <CardContent className="p-4 text-sm font-semibold text-destructive">
-            {errorMsg}
-          </CardContent>
-        </Card>
-      )}
-
-      {result && !loading && (
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <Compass className="size-4 text-primary" aria-hidden="true" />
-              <CardTitle className="text-base">
-                Hasil Simulasi Titik ({picked?.lat.toFixed(4)},{" "}
-                {picked?.lng.toFixed(4)})
-              </CardTitle>
-            </div>
-            <CardDescription>{result.risk_profile.status_line}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RiskDetailBlock risk={result.risk_profile} />
-          </CardContent>
-        </Card>
+            {result && !loading && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                    <Compass
+                      className="size-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                    <CardTitle className="text-base">
+                      Hasil Simulasi Titik ({picked?.lat.toFixed(4)},{" "}
+                      {picked?.lng.toFixed(4)})
+                    </CardTitle>
+                  </div>
+                  <CardDescription>
+                    {result.risk_profile.status_line}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RiskDetailBlock risk={result.risk_profile} />
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </CircleBottomSheet>
       )}
     </div>
   );

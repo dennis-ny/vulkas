@@ -1,5 +1,6 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, User } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Sheet, SheetContent } from "@/components/ui";
 import {
   type CircleInviteResponse,
   type CircleMemberStateDto,
@@ -45,6 +46,7 @@ import {
   CircleJoinRequestsScreen,
   CircleSettingsScreen,
 } from "./CircleManagerScreens";
+import { CircleMapCanvas } from "./CircleMapCanvas";
 import {
   CircleCreateScreen,
   CircleHomeScreen,
@@ -373,110 +375,143 @@ export function CircleTabApp({
 
   if (state.view === "loading") {
     return (
-      <div className="mx-auto max-w-lg py-10 text-center text-sm font-semibold text-muted-foreground">
+      <div className="flex h-full min-h-[60dvh] items-center justify-center px-4 text-center text-sm font-semibold text-muted-foreground">
         Memuat Lingkar Keluarga...
       </div>
     );
   }
 
+  // S-01 Beranda Awal: peta layar penuh + kartu mengambang (tengah di mobile, tengah-kiri di desktop)
   if (state.view === "S-01") {
     return (
-      <CircleHomeScreen
-        onStartCreate={() => setState({ view: "S-02" })}
-        onStartJoin={() => setState({ view: "S-04", initialCode: "" })}
-        onOpenRiskCheck={() => setState({ view: "S-19", returnTo: "S-01" })}
-      />
+      <div className="relative h-full w-full overflow-hidden bg-background">
+        <div className="absolute inset-0 z-0">
+          <CircleMapCanvas fullBleed />
+        </div>
+        <div className="pointer-events-none fixed inset-x-0 top-3 z-30 flex justify-end px-3">
+          <a
+            href="/operator"
+            aria-label="Buka Dashboard Operator Pusdalops"
+            title="Dashboard Operator Pusdalops"
+            className="pointer-events-auto inline-flex size-11 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <User className="size-5" aria-hidden="true" />
+          </a>
+        </div>
+        <section
+          aria-label="Beranda Lingkar Keluarga"
+          className="fixed inset-x-4 top-[calc(50%-1.75rem)] z-20 mx-auto max-h-[calc(100dvh-7.5rem)] max-w-[400px] -translate-y-1/2 overflow-y-auto rounded-[28px] border border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:inset-x-auto md:left-4 md:top-1/2 md:mx-0 md:w-[400px]"
+        >
+          <CircleHomeScreen
+            onStartCreate={() => setState({ view: "S-02" })}
+            onStartJoin={() => setState({ view: "S-04", initialCode: "" })}
+            onOpenRiskCheck={() => setState({ view: "S-19", returnTo: "S-01" })}
+          />
+        </section>
+      </div>
     );
   }
 
   if (state.view === "S-02") {
     return (
-      <CircleCreateScreen
-        onBack={() => setState({ view: "S-01" })}
-        onCreated={handleCreated}
-      />
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleCreateScreen
+          onBack={() => setState({ view: "S-01" })}
+          onCreated={handleCreated}
+        />
+      </div>
     );
   }
 
-  if (state.view === "S-03") {
+  if (state.view === "S-03" && !circleState) {
     return (
-      <CircleInviteScreen
-        circleName={state.circleName}
-        invite={state.invite}
-        onContinue={async () => {
-          if (inviteMode && typeof window !== "undefined") {
-            window.location.href = "/?tab=keluarga";
-            return;
-          }
-          await loadFullCircleState();
-          setState({ view: "S-07" });
-        }}
-      />
-    );
-  }
-
-  if (state.view === "S-04") {
-    return (
-      <CircleJoinScreen
-        initialCode={state.initialCode}
-        onBack={inviteMode ? undefined : () => setState({ view: "S-01" })}
-        onSubmitted={(request) =>
-          setState({ view: "S-05", request, status: "pending" })
-        }
-      />
-    );
-  }
-
-  if (state.view === "S-05") {
-    return (
-      <CircleWaitingScreen
-        request={state.request}
-        status={state.status}
-        onApproved={handleApproved}
-        onCancelToHome={() => setState({ view: "S-01" })}
-        onRetryJoin={() => setState({ view: "S-04", initialCode: "" })}
-      />
-    );
-  }
-
-  if (state.view === "S-06") {
-    return (
-      <CircleLocationIntroScreen
-        onDone={async (granted) => {
-          setLocationDenied(!granted);
-          if (state.nextAfterLocation === "S-03") {
-            await openInviteScreen(state.circle.name);
-          } else {
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleInviteScreen
+          circleName={state.circleName}
+          invite={state.invite}
+          onContinue={async () => {
             if (inviteMode && typeof window !== "undefined") {
               window.location.href = "/?tab=keluarga";
               return;
             }
             await loadFullCircleState();
-            setState({
-              view: "S-07",
-              joinedNotice: `Anda sudah bergabung di ${state.circle.name}.`,
-            });
+            setState({ view: "S-07" });
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (state.view === "S-04") {
+    return (
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleJoinScreen
+          initialCode={state.initialCode}
+          onBack={inviteMode ? undefined : () => setState({ view: "S-01" })}
+          onSubmitted={(request) =>
+            setState({ view: "S-05", request, status: "pending" })
           }
-        }}
-      />
+        />
+      </div>
+    );
+  }
+
+  if (state.view === "S-05") {
+    return (
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleWaitingScreen
+          request={state.request}
+          status={state.status}
+          onApproved={handleApproved}
+          onCancelToHome={() => setState({ view: "S-01" })}
+          onRetryJoin={() => setState({ view: "S-04", initialCode: "" })}
+        />
+      </div>
+    );
+  }
+
+  if (state.view === "S-06") {
+    return (
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleLocationIntroScreen
+          onDone={async (granted) => {
+            setLocationDenied(!granted);
+            if (state.nextAfterLocation === "S-03") {
+              await openInviteScreen(state.circle.name);
+            } else {
+              if (inviteMode && typeof window !== "undefined") {
+                window.location.href = "/?tab=keluarga";
+                return;
+              }
+              await loadFullCircleState();
+              setState({
+                view: "S-07",
+                joinedNotice: `Anda sudah bergabung di ${state.circle.name}.`,
+              });
+            }
+          }}
+        />
+      </div>
     );
   }
 
   if (state.view === "S-17") {
     return (
-      <CircleRecommendationScreen
-        volcanoName={state.volcanoName}
-        recommendation={state.recommendation}
-        onBack={() => {
-          if (state.returnTo === "S-08" && state.memberId) {
-            setState({ view: "S-08", memberId: state.memberId });
-          } else if (state.returnTo === "S-18") {
-            setState({ view: "S-18" });
-          } else {
-            setState({ view: "S-07" });
-          }
-        }}
-      />
+      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+        <CircleRecommendationScreen
+          volcanoName={state.volcanoName}
+          recommendation={state.recommendation}
+          onBack={() => {
+            if (state.returnTo === "S-08" && state.memberId) {
+              setState({ view: "S-08", memberId: state.memberId });
+            } else if (state.returnTo === "S-18") {
+              setState({ view: "S-18" });
+            } else {
+              setState({ view: "S-07" });
+            }
+          }}
+        />
+      </div>
     );
   }
 
@@ -489,72 +524,34 @@ export function CircleTabApp({
       null;
 
     return (
-      <CircleEmergencyReportScreen
-        state={circleState}
-        onSubmitted={async (notice) => {
-          if (circleState.emergency.until) {
-            setDismissedEmergencyUntil(circleState.emergency.until);
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleEmergencyReportScreen
+          state={circleState}
+          onSubmitted={async (notice) => {
+            if (circleState.emergency.until) {
+              setDismissedEmergencyUntil(circleState.emergency.until);
+            }
+            await loadFullCircleState();
+            setState({ view: "S-07", joinedNotice: notice });
+          }}
+          onOpenRecommendation={
+            emergencyRec
+              ? () =>
+                  setState({
+                    view: "S-17",
+                    volcanoName:
+                      circleState.emergency.volcano_name ?? "Gunung Api",
+                    recommendation: emergencyRec,
+                    returnTo: "S-18",
+                  })
+              : undefined
           }
-          await loadFullCircleState();
-          setState({ view: "S-07", joinedNotice: notice });
-        }}
-        onOpenRecommendation={
-          emergencyRec
-            ? () =>
-                setState({
-                  view: "S-17",
-                  volcanoName:
-                    circleState.emergency.volcano_name ?? "Gunung Api",
-                  recommendation: emergencyRec,
-                  returnTo: "S-18",
-                })
-            : undefined
-        }
-        onLater={() => {
-          setDismissedEmergencyUntil(
-            circleState.emergency.until ?? "dismissed",
-          );
-          setState({ view: "S-07" });
-        }}
-      />
-    );
-  }
-
-  if (state.view === "S-09" && circleState) {
-    return (
-      <CircleCheckinScreen
-        fixedPins={circleState.fixed_pins}
-        locationDenied={locationDenied}
-        onLocationDeniedChange={setLocationDenied}
-        onAddFixedPin={() => setState({ view: "S-13", returnTo: "S-09" })}
-        onBack={() => setState({ view: "S-07" })}
-        onSuccess={async (notice) => {
-          await loadFullCircleState();
-          setState({ view: "S-07", joinedNotice: notice });
-        }}
-      />
-    );
-  }
-
-  if (state.view === "S-12" && circleState) {
-    return (
-      <div className="space-y-3">
-        {state.notice && (
-          <div
-            role="status"
-            className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
-          >
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>{state.notice}</span>
-          </div>
-        )}
-        <CircleFixedPinsScreen
-          fixedPins={circleState.fixed_pins}
-          onBack={() => setState({ view: "S-07" })}
-          onAddPin={() => setState({ view: "S-13", returnTo: "S-12" })}
-          onEditPin={(pin) =>
-            setState({ view: "S-13", pinId: pin.id, returnTo: "S-12" })
-          }
+          onLater={() => {
+            setDismissedEmergencyUntil(
+              circleState.emergency.until ?? "dismissed",
+            );
+            setState({ view: "S-07" });
+          }}
         />
       </div>
     );
@@ -566,100 +563,64 @@ export function CircleTabApp({
       : null;
     const returnView = state.returnTo ?? "S-12";
     return (
-      <CircleFixedPinFormScreen
-        pin={editingPin}
-        onBack={() =>
-          setState(returnView === "S-09" ? { view: "S-09" } : { view: "S-12" })
-        }
-        onSaved={async (notice) => {
-          await loadFullCircleState();
-          setState(
-            returnView === "S-09"
-              ? { view: "S-09" }
-              : { view: "S-12", notice },
-          );
-        }}
-        onDeleted={async (notice) => {
-          await loadFullCircleState();
-          setState({ view: "S-12", notice });
-        }}
-      />
-    );
-  }
-
-  if (state.view === "S-16") {
-    return (
-      <CircleShareSummaryScreen onBack={() => setState({ view: "S-07" })} />
-    );
-  }
-
-  if (state.view === "S-14" && circleState) {
-    const returnTo = state.returnTo ?? "S-07";
-    return (
-      <CircleJoinRequestsScreen
-        requests={circleState.pending_requests ?? []}
-        myNickname={circleState.me.nickname}
-        onBack={() =>
-          setState(returnTo === "S-15" ? { view: "S-15" } : { view: "S-07" })
-        }
-        onChanged={async (notice) => {
-          await loadFullCircleState();
-          setState(
-            returnTo === "S-15"
-              ? { view: "S-15", notice }
-              : { view: "S-07", joinedNotice: notice },
-          );
-        }}
-      />
-    );
-  }
-
-  if (state.view === "S-15" && circleState) {
-    return (
-      <div className="space-y-3">
-        {state.notice && (
-          <div
-            role="status"
-            className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
-          >
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-            <span>{state.notice}</span>
-          </div>
-        )}
-        <CircleSettingsScreen
-          state={circleState}
-          onBack={() => setState({ view: "S-07" })}
-          onOpenInvite={() => openInviteScreen(circleState.circle.name)}
-          onOpenJoinRequests={() =>
-            setState({ view: "S-14", returnTo: "S-15" })
+      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+        <CircleFixedPinFormScreen
+          pin={editingPin}
+          onBack={() =>
+            setState(
+              returnView === "S-09" ? { view: "S-09" } : { view: "S-12" },
+            )
           }
-          onRefresh={async (notice) => {
+          onSaved={async (notice) => {
             await loadFullCircleState();
-            setState({ view: "S-15", notice: notice ?? null });
+            setState(
+              returnView === "S-09"
+                ? { view: "S-09" }
+                : { view: "S-12", notice },
+            );
           }}
-          onLeftOrDissolved={async (message) => {
-            await circleOfflineStore.clearAll();
-            setPendingOutboxCount(0);
-            setCircleState(null);
-            setState({ view: "S-20", message });
+          onDeleted={async (notice) => {
+            await loadFullCircleState();
+            setState({ view: "S-12", notice });
           }}
         />
       </div>
     );
   }
 
-  if (state.view === "S-10" && circleState) {
+  if (state.view === "S-15" && circleState) {
     return (
-      <CircleSafetyStatusScreen
-        members={circleState.members}
-        meId={circleState.me.id}
-        initialMemberId={state.initialMemberId}
-        onBack={() => setState({ view: "S-07" })}
-        onSuccess={async (notice) => {
-          await loadFullCircleState();
-          setState({ view: "S-07", joinedNotice: notice });
-        }}
-      />
+      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+        <div className="space-y-3">
+          {state.notice && (
+            <div
+              role="status"
+              className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-bold text-safe shadow-sm"
+            >
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+              <span>{state.notice}</span>
+            </div>
+          )}
+          <CircleSettingsScreen
+            state={circleState}
+            onBack={() => setState({ view: "S-07" })}
+            onOpenInvite={() => openInviteScreen(circleState.circle.name)}
+            onOpenJoinRequests={() =>
+              setState({ view: "S-14", returnTo: "S-15" })
+            }
+            onRefresh={async (notice) => {
+              await loadFullCircleState();
+              setState({ view: "S-15", notice: notice ?? null });
+            }}
+            onLeftOrDissolved={async (message) => {
+              await circleOfflineStore.clearAll();
+              setPendingOutboxCount(0);
+              setCircleState(null);
+              setState({ view: "S-20", message });
+            }}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -667,7 +628,9 @@ export function CircleTabApp({
     return (
       <CirclePointSimScreen
         onBack={() =>
-          setState(state.returnTo === "S-07" ? { view: "S-07" } : { view: "S-01" })
+          setState(
+            state.returnTo === "S-07" ? { view: "S-07" } : { view: "S-01" },
+          )
         }
       />
     );
@@ -675,62 +638,46 @@ export function CircleTabApp({
 
   if (state.view === "S-20") {
     return (
-      <CircleRevokedScreen
-        message={state.message}
-        onRejoin={() => setState({ view: "S-04", initialCode: "" })}
-        onGoHome={() => setState({ view: "S-01" })}
-      />
-    );
-  }
-
-  if (state.view === "S-08" && circleState) {
-    const selectedMember = circleState.members.find(
-      (m) => m.id === state.memberId,
-    );
-    if (selectedMember) {
-      return (
-        <CircleMemberDetailScreen
-          member={selectedMember}
-          isMe={selectedMember.id === circleState.me.id}
-          onBack={() => setState({ view: "S-07" })}
-          onOpenRecommendation={(volcanoName, rec) =>
-            setState({
-              view: "S-17",
-              volcanoName,
-              recommendation: rec,
-              returnTo: "S-08",
-              memberId: selectedMember.id,
-            })
-          }
-          onOpenSafetyStatus={(memberId) =>
-            setState({ view: "S-10", initialMemberId: memberId })
-          }
+      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleRevokedScreen
+          message={state.message}
+          onRejoin={() => setState({ view: "S-04", initialCode: "" })}
+          onGoHome={() => setState({ view: "S-01" })}
         />
-      );
-    }
+      </div>
+    );
   }
 
-  // S-07: Peta Lingkar Bersama & Daftar Anggota
+  // S-07 + Sheet Turunan (S-08 di dalam sheet utama; S-09, S-10, S-12, S-14, S-16, S-03 di shadcn Sheet)
   if (!circleState) {
     return (
-      <div className="mx-auto max-w-lg py-10 text-center text-sm font-semibold text-muted-foreground">
+      <div className="flex h-full min-h-[60dvh] items-center justify-center px-4 text-center text-sm font-semibold text-muted-foreground">
         Memuat peta &amp; daftar anggota keluarga...
       </div>
     );
   }
 
-  return (
-    <div className="space-y-3">
-      {state.view === "S-07" && state.joinedNotice && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
-        >
-          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>{state.joinedNotice}</span>
-        </div>
-      )}
+  const selectedMemberForDetail =
+    state.view === "S-08"
+      ? circleState.members.find((m) => m.id === state.memberId) ?? null
+      : null;
 
+  const isOverlaySheetView =
+    state.view === "S-09" ||
+    state.view === "S-10" ||
+    state.view === "S-12" ||
+    state.view === "S-14" ||
+    state.view === "S-16" ||
+    state.view === "S-03";
+
+  const isTallSheet =
+    state.view === "S-12" ||
+    state.view === "S-14" ||
+    state.view === "S-16" ||
+    state.view === "S-03";
+
+  return (
+    <>
       <CircleMainMapScreen
         state={circleState}
         offline={offline}
@@ -738,6 +685,30 @@ export function CircleTabApp({
         pendingOutboxCount={pendingOutboxCount}
         locationDenied={locationDenied}
         refreshing={refreshingState}
+        joinedNotice={state.view === "S-07" ? state.joinedNotice : null}
+        focusMemberId={selectedMemberForDetail?.id ?? null}
+        forcedSnap={selectedMemberForDetail ? "mid" : null}
+        sheetContentOverride={
+          selectedMemberForDetail ? (
+            <CircleMemberDetailScreen
+              member={selectedMemberForDetail}
+              isMe={selectedMemberForDetail.id === circleState.me.id}
+              onBack={() => setState({ view: "S-07" })}
+              onOpenRecommendation={(volcanoName, rec) =>
+                setState({
+                  view: "S-17",
+                  volcanoName,
+                  recommendation: rec,
+                  returnTo: "S-08",
+                  memberId: selectedMemberForDetail.id,
+                })
+              }
+              onOpenSafetyStatus={(memberId) =>
+                setState({ view: "S-10", initialMemberId: memberId })
+              }
+            />
+          ) : null
+        }
         onRefresh={loadFullCircleState}
         onSelectMember={(member: CircleMemberStateDto) =>
           setState({ view: "S-08", memberId: member.id })
@@ -757,9 +728,133 @@ export function CircleTabApp({
         onOpenSafetyStatus={() => setState({ view: "S-10" })}
         onOpenFixedPins={() => setState({ view: "S-12" })}
         onOpenShareSummary={() => setState({ view: "S-16" })}
-        onOpenJoinRequests={() => setState({ view: "S-14", returnTo: "S-07" })}
+        onOpenJoinRequests={() =>
+          setState({ view: "S-14", returnTo: "S-07" })
+        }
         onOpenSettings={() => setState({ view: "S-15" })}
       />
-    </div>
+
+      {/* Sheet Kecil (S-09, S-10) & Sheet Tinggi (S-12, S-14, S-16, S-03) berbasis shadcn Sheet */}
+      <Sheet
+        open={isOverlaySheetView}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (state.view === "S-14" && state.returnTo === "S-15") {
+              setState({ view: "S-15" });
+            } else {
+              setState({ view: "S-07" });
+            }
+          }
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          aria-label="Panel aksi Lingkar Keluarga"
+          className={
+            isTallSheet
+              ? "max-h-[88dvh] border-t border-white/20 bg-primary text-primary-foreground pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+              : "max-h-[75dvh] border-t border-white/20 bg-primary text-primary-foreground pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          }
+        >
+          {state.view === "S-09" && (
+            <CircleCheckinScreen
+              fixedPins={circleState.fixed_pins}
+              locationDenied={locationDenied}
+              onLocationDeniedChange={setLocationDenied}
+              onAddFixedPin={() =>
+                setState({ view: "S-13", returnTo: "S-09" })
+              }
+              onBack={() => setState({ view: "S-07" })}
+              onSuccess={async (notice) => {
+                await loadFullCircleState();
+                setState({ view: "S-07", joinedNotice: notice });
+              }}
+            />
+          )}
+
+          {state.view === "S-10" && (
+            <CircleSafetyStatusScreen
+              members={circleState.members}
+              meId={circleState.me.id}
+              initialMemberId={state.initialMemberId}
+              onBack={() => setState({ view: "S-07" })}
+              onSuccess={async (notice) => {
+                await loadFullCircleState();
+                setState({ view: "S-07", joinedNotice: notice });
+              }}
+            />
+          )}
+
+          {state.view === "S-12" && (
+            <div className="space-y-3">
+              {state.notice && (
+                <div
+                  role="status"
+                  className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-bold text-safe shadow-sm"
+                >
+                  <CheckCircle2
+                    className="size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{state.notice}</span>
+                </div>
+              )}
+              <CircleFixedPinsScreen
+                fixedPins={circleState.fixed_pins}
+                onBack={() => setState({ view: "S-07" })}
+                onAddPin={() => setState({ view: "S-13", returnTo: "S-12" })}
+                onEditPin={(pin) =>
+                  setState({ view: "S-13", pinId: pin.id, returnTo: "S-12" })
+                }
+              />
+            </div>
+          )}
+
+          {state.view === "S-14" && (
+            <CircleJoinRequestsScreen
+              requests={circleState.pending_requests ?? []}
+              myNickname={circleState.me.nickname}
+              onBack={() =>
+                setState(
+                  state.returnTo === "S-15"
+                    ? { view: "S-15" }
+                    : { view: "S-07" },
+                )
+              }
+              onChanged={async (notice) => {
+                await loadFullCircleState();
+                setState(
+                  state.returnTo === "S-15"
+                    ? { view: "S-15", notice }
+                    : { view: "S-07", joinedNotice: notice },
+                );
+              }}
+            />
+          )}
+
+          {state.view === "S-16" && (
+            <CircleShareSummaryScreen
+              onBack={() => setState({ view: "S-07" })}
+            />
+          )}
+
+          {state.view === "S-03" && (
+            <CircleInviteScreen
+              circleName={state.circleName}
+              invite={state.invite}
+              onContinue={async () => {
+                if (inviteMode && typeof window !== "undefined") {
+                  window.location.href = "/?tab=keluarga";
+                  return;
+                }
+                await loadFullCircleState();
+                setState({ view: "S-07" });
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

@@ -1,17 +1,3 @@
-import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Compass,
-  FileText,
-  Home,
-  Loader2,
-  MapPin,
-  MapPinOff,
-  ShieldCheck,
-} from "lucide-react";
-import { useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -29,10 +15,22 @@ import {
   submitCircleCheckin,
   submitCircleSafetyStatus,
 } from "@/lib/circle-api";
-
-type CircleFixedPinItem = CircleStateResponse["fixed_pins"][number];
 import { detectGeolocationPermission } from "@/lib/citizen-api";
 import { cn } from "@/lib/utils";
+import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
+import {
+  AlertTriangle,
+  Compass,
+  FileText,
+  Home,
+  Loader2,
+  MapPin,
+  MapPinOff,
+  ShieldCheck,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+type CircleFixedPinItem = CircleStateResponse["fixed_pins"][number];
 
 function readBrowserGps(): Promise<
   | { ok: true; lat: number; lng: number; accuracy_m?: number }
@@ -209,23 +207,15 @@ export function CircleCheckinScreen({
   }
 
   return (
-    <div data-screen="S-09" className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Kembali ke peta lingkar"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-5" />
-        </Button>
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+    <div data-screen="S-09" className="mx-auto w-full max-w-xl space-y-3.5">
+      <div className="flex items-start gap-2.5">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
             Check-in Lokasi
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Perbarui posisi Anda sekali ketuk agar keluarga mengetahui kabar terbaru.
+          <p className="mt-0.5 text-[13px] leading-snug text-white/85">
+            Perbarui posisi Anda sekali ketuk agar keluarga mengetahui kabar
+            terbaru.
           </p>
         </div>
       </div>
@@ -233,45 +223,54 @@ export function CircleCheckinScreen({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
       )}
 
       {/* Opsi 1: Check-in GPS Sekarang */}
-      <Card>
-        <CardHeader className="pb-2">
+      <Card variant="outlined">
+        <CardHeader className="p-4 pb-2.5">
           <CardTitle className="flex items-center gap-2 text-base">
             {gpsDisabled ? (
-              <MapPinOff className="size-4 text-muted-foreground" aria-hidden="true" />
+              <MapPinOff
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
             ) : (
-              <Compass className="size-4 text-primary" aria-hidden="true" />
+              <Compass
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
             )}
             <span>Lokasi GPS Sekarang</span>
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-[13px] leading-snug">
             {gpsDisabled
               ? "Izin lokasi belum diberikan di browser Anda. Anda tetap bisa check-in dengan memilih tempat di bawah."
               : "Mengirim titik GPS Anda saat ini ke peta keluarga."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2.5 p-4 pt-1">
           <Button
             type="button"
-            className="w-full"
+            className="min-h-12 w-full whitespace-normal px-4 py-3 text-center text-[15px]"
             disabled={gpsDisabled || submittingKey !== null}
             onClick={handleGpsCheckin}
           >
             {submittingKey === "gps" ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <Loader2
+                className="size-4 shrink-0 animate-spin"
+                aria-hidden="true"
+              />
             ) : (
-              <MapPin className="size-4" aria-hidden="true" />
+              <MapPin className="size-4 shrink-0" aria-hidden="true" />
             )}
             <span>Kirim lokasi saya sekarang</span>
           </Button>
           {gpsDisabled && (
-            <p className="text-xs font-semibold text-muted-foreground">
+            <p className="text-xs leading-relaxed font-semibold text-muted-foreground">
               Status GPS: Izin lokasi belum diberikan. Aktifkan izin lokasi di
               pengaturan browser jika ingin memakai GPS, atau pilih tempat tetap
               di bawah ini.
@@ -281,19 +280,19 @@ export function CircleCheckinScreen({
       </Card>
 
       {/* Opsi 2: Saya di... (Daftar Titik Tetap Keluarga) */}
-      <Card>
-        <CardHeader className="pb-2">
+      <Card variant="outlined">
+        <CardHeader className="p-4 pb-2.5">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Home className="size-4 text-primary" aria-hidden="true" />
+            <Home className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span>Saya di… (Pilih Tempat Keluarga)</span>
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-[13px] leading-snug">
             Tetap dapat digunakan walaupun izin GPS dimatikan.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 pt-1">
           {fixedPins.length === 0 ? (
-            <div className="space-y-3 rounded-2xl border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
+            <div className="space-y-3 rounded-2xl border border-dashed border-border bg-background p-3.5 text-[13px] leading-relaxed text-muted-foreground">
               <p>
                 Belum ada tempat penting tersimpan. Tambahkan tempat seperti{" "}
                 <strong className="text-foreground">Rumah</strong> atau{" "}
@@ -305,9 +304,10 @@ export function CircleCheckinScreen({
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="h-auto min-h-11 w-full whitespace-normal px-4 py-2.5 text-center leading-snug"
                   onClick={onAddFixedPin}
                 >
-                  <Home className="size-4" aria-hidden="true" />
+                  <Home className="size-4 shrink-0" aria-hidden="true" />
                   <span>Tambahkan tempat seperti Rumah atau Ladang</span>
                 </Button>
               )}
@@ -321,25 +321,31 @@ export function CircleCheckinScreen({
                     key={pin.id}
                     type="button"
                     variant="outline"
-                    className="h-auto w-full justify-between rounded-2xl px-4 py-3.5 text-left"
+                    className="h-auto min-h-14 w-full justify-between whitespace-normal rounded-2xl px-3.5 py-3 text-left"
                     disabled={submittingKey !== null}
                     onClick={() => handlePinCheckin(pin)}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Home className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                      <span>
-                        <span className="block text-sm font-extrabold text-foreground">
+                    <span className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <Home
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="block text-[15px] font-extrabold leading-snug text-foreground">
                           Saya di {pin.label}
                         </span>
                         {pin.risk_profile?.status_line && (
-                          <span className="block text-xs font-normal text-muted-foreground">
+                          <span className="block text-xs font-medium leading-snug text-muted-foreground">
                             {pin.risk_profile.status_line}
                           </span>
                         )}
                       </span>
                     </span>
                     {busy && (
-                      <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+                      <Loader2
+                        className="ml-2 size-4 shrink-0 animate-spin"
+                        aria-hidden="true"
+                      />
                     )}
                   </Button>
                 );
@@ -411,20 +417,11 @@ export function CircleSafetyStatusScreen({
   return (
     <div data-screen="S-10" className="mx-auto max-w-xl space-y-4">
       <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Kembali ke peta lingkar"
-          onClick={onBack}
-        >
-          <ArrowLeft className="size-5" />
-        </Button>
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">
             Lapor Kondisi Keselamatan
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             Ketuk satu tombol kondisi di bawah — langsung terkirim ke seluruh
             keluarga tanpa perlu mengetik.
           </p>
@@ -434,7 +431,7 @@ export function CircleSafetyStatusScreen({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
@@ -480,10 +477,7 @@ export function CircleSafetyStatusScreen({
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             <span>
               Bagaimana kondisi{" "}
-              {selectedMember?.id === meId
-                ? "Anda"
-                : selectedMember?.nickname}
-              ?
+              {selectedMember?.id === meId ? "Anda" : selectedMember?.nickname}?
             </span>
           </CardTitle>
         </CardHeader>
@@ -501,16 +495,14 @@ export function CircleSafetyStatusScreen({
                   opt.buttonClass,
                 )}
               >
-                <div>
-                  <span className="block text-base font-extrabold">
-                    {opt.label}
-                  </span>
-                  <span className="block text-xs opacity-90">
-                    {opt.description}
-                  </span>
-                </div>
+                <span className="block text-base font-extrabold">
+                  {opt.label}
+                </span>
                 {busy && (
-                  <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden="true" />
+                  <Loader2
+                    className="size-5 shrink-0 animate-spin"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
             );
@@ -631,7 +623,10 @@ export function CircleEmergencyReportScreen({
                     </span>
                   </div>
                   {busy && (
-                    <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden="true" />
+                    <Loader2
+                      className="size-5 shrink-0 animate-spin"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               );
@@ -652,12 +647,7 @@ export function CircleEmergencyReportScreen({
             ) : (
               <span />
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onLater}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={onLater}>
               Nanti
             </Button>
           </div>
