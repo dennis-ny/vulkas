@@ -68,6 +68,20 @@ export interface ActiveEmergencyInfo {
   prompt_reconfirm: "exited_zone" | null;
 }
 
+export interface CitizenEmergencyStateRecord {
+  deviceId: string;
+  volcanoCode: string;
+  incidentRef: string;
+  reportedStatus: EmergencyReportedStatus;
+  reportedAt: Date;
+  anchorLat: number | null;
+  anchorLng: number | null;
+  anchorDistanceKm: number | null;
+  mobilityState: EmergencyMobilityState;
+  displacementM: number;
+  reconfirmedAt: Date;
+}
+
 export interface CitizenLocationUpdate {
   nearestVolcanoCode: string | null;
   lat: number;
@@ -113,6 +127,12 @@ export interface CitizenStore {
     deviceId: string | null,
     now: Date,
   ): Promise<ActiveEmergencyInfo | null>;
+  getEmergencyState(
+    deviceId: string,
+  ): Promise<CitizenEmergencyStateRecord | null>;
+  upsertEmergencyState(
+    input: CitizenEmergencyStateRecord,
+  ): Promise<CitizenEmergencyStateRecord>;
   getStaleSources(): Promise<string[]>;
 }
 
@@ -294,6 +314,32 @@ export function createPrismaCitizenStore(
       };
     },
 
+    async getEmergencyState(deviceId) {
+      const row = await db.citizenEmergencyState.findUnique({
+        where: { deviceId },
+      });
+      return row ?? null;
+    },
+
+    async upsertEmergencyState(input) {
+      return db.citizenEmergencyState.upsert({
+        where: { deviceId: input.deviceId },
+        create: input,
+        update: {
+          volcanoCode: input.volcanoCode,
+          incidentRef: input.incidentRef,
+          reportedStatus: input.reportedStatus,
+          reportedAt: input.reportedAt,
+          anchorLat: input.anchorLat,
+          anchorLng: input.anchorLng,
+          anchorDistanceKm: input.anchorDistanceKm,
+          mobilityState: input.mobilityState,
+          displacementM: input.displacementM,
+          reconfirmedAt: input.reconfirmedAt,
+        },
+      });
+    },
+
     async getStaleSources() {
       const rows = await db.syncState.findMany({
         where: { consecutiveFails: { gte: 2 } },
@@ -314,6 +360,7 @@ export interface MemoryDrillRecord {
 
 export interface MemoryCitizenStore extends CitizenStore {
   readonly devices: Map<string, CitizenDeviceRecord>;
+  readonly emergencyStates: Map<string, CitizenEmergencyStateRecord>;
   readonly volcanoes: Map<string, VolcanoCacheRecord>;
   readonly geohazardCache: Map<string, Record<string, unknown>>;
   readonly drills: MemoryDrillRecord[];
@@ -327,6 +374,7 @@ export function createMemoryCitizenStore(options?: {
   staleSources?: readonly string[];
 }): MemoryCitizenStore {
   const devices = new Map<string, CitizenDeviceRecord>();
+  const emergencyStates = new Map<string, CitizenEmergencyStateRecord>();
   const volcanoes = new Map<string, VolcanoCacheRecord>();
   for (const v of options?.volcanoes ?? []) {
     volcanoes.set(v.code, { ...v });
@@ -339,6 +387,7 @@ export function createMemoryCitizenStore(options?: {
 
   return {
     devices,
+    emergencyStates,
     volcanoes,
     geohazardCache,
     drills,
@@ -405,6 +454,7 @@ export function createMemoryCitizenStore(options?: {
 
     async deleteDevice(id) {
       devices.delete(id);
+      emergencyStates.delete(id);
     },
 
     async listVolcanoesWithRecommendations() {
@@ -415,7 +465,7 @@ export function createMemoryCitizenStore(options?: {
       return geohazardCache.get(gridKey) ?? null;
     },
 
-    async getActiveEmergencyForVolcano(volcanoCode, _deviceId, now) {
+    async getActiveEmergencyForVolcano(volcanoCode, deviceId, now) {
       const volcano = volcanoes.get(volcanoCode);
       if (!volcano) return null;
 
@@ -432,6 +482,10 @@ export function createMemoryCitizenStore(options?: {
         ? `DRILL-${activeDrill.id}`
         : `LIVE-L4-${volcano.code}-${volcano.statusSince ? volcano.statusSince.toISOString().slice(0, 10) : now.toISOString().slice(0, 10)}`;
 
+      const state = deviceId ? emergencyStates.get(deviceId) ?? null : null;
+      const matchingState =
+        state && state.incidentRef === incidentRef ? state : null;
+
       return {
         incident_ref: incidentRef,
         is_drill: Boolean(activeDrill),
@@ -443,9 +497,30 @@ export function createMemoryCitizenStore(options?: {
           status_level: volcano.statusLevel,
           status_label: volcano.statusLabel,
         },
-        my_state: null,
-        prompt_reconfirm: null,
+        my_state: matchingState
+          ? {
+              reported_status: matchingState.reportedStatus,
+              mobility_state: matchingState.mobilityState,
+              displacement_m: matchingState.displacementM,
+              reported_at: matchingState.reportedAt.toISOString(),
+            }
+          : null,
+        prompt_reconfirm:
+          matchingState?.mobilityState === "auto_exited_zone"
+            ? "exited_zone"
+            : null,
       };
+    },
+
+    async getEmergencyState(deviceId) {
+      const s = emergencyStates.get(deviceId);
+      return s ? { ...s } : null;
+    },
+
+    async upsertEmergencyState(input) {
+      const saved = { ...input };
+      emergencyStates.set(input.deviceId, saved);
+      return { ...saved };
     },
 
     async getStaleSources() {
