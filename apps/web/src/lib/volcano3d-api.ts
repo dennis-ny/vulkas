@@ -123,6 +123,34 @@ export interface Volcano3dHistoryData {
   warnings: string[];
 }
 
+export interface Volcano3dLocationData {
+  provinsi?: string | null;
+  kab_kota?: string | null;
+  volcano?: {
+    namobj?: string | null;
+    indga?: number | string | null;
+    remark?: string | null;
+  } | null;
+  volcano_advisory?: {
+    namobj?: string | null;
+    remark?: string | null;
+    kelas?: string | null;
+  } | null;
+  ground_movement?: {
+    unsur?: string | null;
+    keterangan?: string | null;
+  } | null;
+  earthquake?: {
+    kelas?: string | null;
+    namobj?: string | null;
+  } | null;
+  tsunami?: {
+    kelas?: string | null;
+    namobj?: string | null;
+    keterangan?: string | null;
+  } | null;
+}
+
 export interface Volcano3dStatus {
   source: string;
   disclaimer: string;
@@ -185,6 +213,21 @@ export function fetchVolcano3dHistory(
   const qs = params.toString();
   return fetchJson<{ data: Volcano3dHistoryData; meta: Volcano3dMeta }>(
     `/api/volcano3d/history/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`,
+    signal,
+  );
+}
+
+export function fetchVolcano3dLocation(
+  lat: number,
+  lng: number,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    lat: lat.toFixed(5),
+    lng: lng.toFixed(5),
+  });
+  return fetchJson<{ data: Volcano3dLocationData; meta: Volcano3dMeta }>(
+    `/api/volcano3d/location?${params.toString()}`,
     signal,
   );
 }

@@ -220,6 +220,49 @@ function addLabelIcon(
   return id;
 }
 
+export type InspectPinKind = "click" | "gps";
+
+function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
+  const id = `pin:${kind}`;
+  if (map.hasImage(id)) return id;
+
+  const color = kind === "gps" ? "#be4bdb" : "#4dabf7";
+  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const width = 24;
+  const height = 32;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return id;
+
+  ctx.scale(ratio, ratio);
+  ctx.shadowColor = "rgba(0,0,0,0.7)";
+  ctx.shadowBlur = 4;
+
+  ctx.beginPath();
+  ctx.moveTo(12, 30);
+  ctx.arc(12, 11, 9, 0.75 * Math.PI, 0.25 * Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(12, 11, 3, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  map.addImage(id, imgData, { pixelRatio: ratio });
+  return id;
+}
+
 export interface Map3dCallbacks {
   onPick?: (lngLat: [number, number]) => void;
   onSpinChange?: (spinning: boolean) => void;
@@ -237,6 +280,8 @@ export interface Map3dEngine {
   ): void;
   setZones(zones: Volcano3dZone[]): void;
   setAsh(ash: AshPlumeData | null): void;
+  setInspect(lngLat: [number, number], kind: InspectPinKind): void;
+  clearInspect(): void;
   setWms(layerName: string | null, onError?: () => void): void;
   resetCamera(maxExtentKm?: number | null): void;
   toggleSpin(): boolean;
@@ -921,6 +966,44 @@ export function createMap3dEngine(
     }
   }
 
+  function setInspect(lngLat: [number, number], kind: InspectPinKind) {
+    const src = map.getSource("inspect") as GeoJSONSource | undefined;
+    if (!src || !currentVolcano) return;
+
+    const center: [number, number] = [currentVolcano.lng, currentVolcano.lat];
+    const iconId = addPinIcon(map, kind);
+
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: [center, lngLat],
+          },
+          properties: {},
+        },
+        {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: lngLat,
+          },
+          properties: {
+            icon: iconId,
+            anchor: "bottom",
+          },
+        },
+      ],
+    });
+  }
+
+  function clearInspect() {
+    const src = map.getSource("inspect") as GeoJSONSource | undefined;
+    src?.setData(EMPTY_FC);
+  }
+
   function setExaggeration(value: number) {
     currentExaggeration = clamp(value, 1, 2.5);
     if (!currentCrop) return;
@@ -951,6 +1034,7 @@ export function createMap3dEngine(
     cropTiles(flatBounds);
     setZones(zones);
     setAsh(null);
+    clearInspect();
   }
 
   function resetCamera(maxExtentKm?: number | null) {
@@ -994,6 +1078,8 @@ export function createMap3dEngine(
     showVolcano,
     setZones,
     setAsh,
+    setInspect,
+    clearInspect,
     setWms,
     resetCamera,
     toggleSpin,
