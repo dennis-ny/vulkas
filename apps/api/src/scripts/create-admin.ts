@@ -1,6 +1,6 @@
 import { prisma } from "../db";
 
-export const PASSWORD_MIN = 8;
+export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
 
 export function validatePassword(pw: string): string | null {
