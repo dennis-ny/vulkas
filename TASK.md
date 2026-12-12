@@ -190,7 +190,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Uji unit/integrasi membuktikan 10 request paralel saat cold-start hanya memanggil endpoint login tepat 1 kali, dan respons `401` di dalam masa < 1 jam tidak memicu login ulang.
   - Tidak ada string `secret_key` atau nilai token Bearer di output log pada skenario sukses maupun gagal.
 
-### - [ ] CORE-02: Indeks Mode Snapshot Lokal dari Koleksi Postman & Helper Blok `sources`
+### - [x] CORE-02: Indeks Mode Snapshot Lokal dari Koleksi Postman & Helper Blok `sources`
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #67 | **Branch:** `feat/CORE-02-postman-snapshot-fallback` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 10 & 11)
 - **Tujuan Singkat:** Memastikan aplikasi tetap berjalan 100% menggunakan contoh data resmi dari koleksi Postman apabila kredensial `.env` kosong atau server MAGMA sedang gangguan.
