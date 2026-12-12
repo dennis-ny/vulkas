@@ -276,7 +276,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🔴 JALUR A — Pilar 1: Radar Evakuasi & Peringatan Darurat Level IV
 
-### - [ ] RADAR-01: [Radar-API] Profil Kerentanan Perangkat Warga & Deteksi Kawasan Gunung (`/api/citizen/*`)
+### - [x] RADAR-01: [Radar-API] Profil Kerentanan Perangkat Warga & Deteksi Kawasan Gunung (`/api/citizen/*`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #74 | **Branch:** `feat/RADAR-01-citizen-profile-location-api` | **Depends on:** `CORE-05, CORE-07`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 3 & 5.1)
 - **Tujuan Singkat:** Memungkinkan perangkat warga menyimpan kategori kerentanan pribadinya tanpa login dan mendeteksi otomatis kawasan gunung api tempat ia berada.

@@ -1,0 +1,455 @@
+import { randomUUID } from "node:crypto";
+import type {
+  EmergencyMobilityState,
+  EmergencyReportedStatus,
+  PrismaClient,
+  VulnerabilityCategory,
+} from "@prisma/client";
+import { prisma } from "../../db";
+
+export interface CitizenDeviceRecord {
+  id: string;
+  publicTag: string;
+  sessionTokenHash: Buffer;
+  vulnerability: VulnerabilityCategory;
+  consentGivenAt: Date;
+  nearestVolcanoCode: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+  distanceKm: number | null;
+  bearingDeg: number | null;
+  sectorName: string | null;
+  insidePrimaryZone: boolean;
+  inSectorWarning: boolean;
+  gridKey: string | null;
+  locationUpdatedAt: Date | null;
+  lastSeenAt: Date;
+  createdAt: Date;
+}
+
+export interface VolcanoCacheRecord {
+  code: string;
+  name: string;
+  nameNorm: string;
+  lat: number;
+  lng: number;
+  statusLevel: number;
+  statusLabel: string;
+  statusSince: Date | null;
+  fetchedAt: Date;
+  latestRecommendation: {
+    source: string;
+    sourceRef: string;
+    publishedAt: Date;
+    recommendation: string;
+    extracted: Record<string, unknown> | null;
+    extractionStatus: string;
+  } | null;
+}
+
+export interface ActiveEmergencyInfo {
+  incident_ref: string;
+  is_drill: boolean;
+  drill_id: string | null;
+  drill_expires_at: string | null;
+  volcano: {
+    code: string;
+    name: string;
+    status_level: number;
+    status_label: string;
+  };
+  my_state: {
+    reported_status: EmergencyReportedStatus;
+    mobility_state: EmergencyMobilityState;
+    displacement_m: number;
+    reported_at: string;
+  } | null;
+  prompt_reconfirm: "exited_zone" | null;
+}
+
+export interface CitizenLocationUpdate {
+  nearestVolcanoCode: string | null;
+  lat: number;
+  lng: number;
+  accuracyM: number | null;
+  distanceKm: number | null;
+  bearingDeg: number | null;
+  sectorName: string | null;
+  insidePrimaryZone: boolean;
+  inSectorWarning: boolean;
+  gridKey: string;
+  locationUpdatedAt: Date;
+  lastSeenAt: Date;
+}
+
+export interface CitizenStore {
+  findDeviceByTokenHash(tokenHash: Buffer): Promise<CitizenDeviceRecord | null>;
+  createDevice(input: {
+    sessionTokenHash: Buffer;
+    publicTag: string;
+    vulnerability: VulnerabilityCategory;
+    consentGivenAt: Date;
+    now: Date;
+  }): Promise<CitizenDeviceRecord>;
+  updateDeviceProfile(
+    id: string,
+    input: {
+      vulnerability: VulnerabilityCategory;
+      consentGivenAt: Date;
+      now: Date;
+    },
+  ): Promise<CitizenDeviceRecord | null>;
+  updateDeviceLocation(
+    id: string,
+    patch: CitizenLocationUpdate,
+  ): Promise<CitizenDeviceRecord | null>;
+  deleteDevice(id: string): Promise<void>;
+
+  listVolcanoesWithRecommendations(): Promise<VolcanoCacheRecord[]>;
+  getGeohazardPayload(gridKey: string): Promise<Record<string, unknown> | null>;
+  getActiveEmergencyForVolcano(
+    volcanoCode: string,
+    deviceId: string | null,
+    now: Date,
+  ): Promise<ActiveEmergencyInfo | null>;
+  getStaleSources(): Promise<string[]>;
+}
+
+export function createPrismaCitizenStore(
+  db: PrismaClient = prisma,
+): CitizenStore {
+  return {
+    async findDeviceByTokenHash(tokenHash) {
+      const row = await db.citizenDevice.findUnique({
+        where: { sessionTokenHash: new Uint8Array(tokenHash) },
+      });
+      if (!row) return null;
+      return {
+        ...row,
+        sessionTokenHash: Buffer.from(row.sessionTokenHash),
+      };
+    },
+
+    async createDevice(input) {
+      const row = await db.citizenDevice.create({
+        data: {
+          sessionTokenHash: new Uint8Array(input.sessionTokenHash),
+          publicTag: input.publicTag,
+          vulnerability: input.vulnerability,
+          consentGivenAt: input.consentGivenAt,
+          lastSeenAt: input.now,
+          createdAt: input.now,
+        },
+      });
+      return {
+        ...row,
+        sessionTokenHash: Buffer.from(row.sessionTokenHash),
+      };
+    },
+
+    async updateDeviceProfile(id, input) {
+      const existing = await db.citizenDevice.findUnique({ where: { id } });
+      if (!existing) return null;
+      const row = await db.citizenDevice.update({
+        where: { id },
+        data: {
+          vulnerability: input.vulnerability,
+          consentGivenAt: input.consentGivenAt,
+          lastSeenAt: input.now,
+        },
+      });
+      return {
+        ...row,
+        sessionTokenHash: Buffer.from(row.sessionTokenHash),
+      };
+    },
+
+    async updateDeviceLocation(id, patch) {
+      const existing = await db.citizenDevice.findUnique({ where: { id } });
+      if (!existing) return null;
+      const row = await db.citizenDevice.update({
+        where: { id },
+        data: patch,
+      });
+      return {
+        ...row,
+        sessionTokenHash: Buffer.from(row.sessionTokenHash),
+      };
+    },
+
+    async deleteDevice(id) {
+      await db.citizenDevice.deleteMany({ where: { id } });
+    },
+
+    async listVolcanoesWithRecommendations() {
+      const rows = await db.volcano.findMany({
+        include: {
+          recommendations: {
+            orderBy: { publishedAt: "desc" },
+            take: 1,
+          },
+        },
+      });
+      return rows.map((v) => {
+        const latest = v.recommendations[0] ?? null;
+        return {
+          code: v.code,
+          name: v.name,
+          nameNorm: v.nameNorm,
+          lat: v.lat,
+          lng: v.lng,
+          statusLevel: v.statusLevel,
+          statusLabel: v.statusLabel,
+          statusSince: v.statusSince,
+          fetchedAt: v.fetchedAt,
+          latestRecommendation: latest
+            ? {
+                source: latest.source,
+                sourceRef: latest.sourceRef,
+                publishedAt: latest.publishedAt,
+                recommendation: latest.recommendation,
+                extracted:
+                  typeof latest.extracted === "object" &&
+                  latest.extracted !== null &&
+                  !Array.isArray(latest.extracted)
+                    ? (latest.extracted as Record<string, unknown>)
+                    : null,
+                extractionStatus: latest.extractionStatus,
+              }
+            : null,
+        };
+      });
+    },
+
+    async getGeohazardPayload(gridKey) {
+      const row = await db.geohazardCache.findUnique({ where: { gridKey } });
+      if (
+        !row ||
+        typeof row.payload !== "object" ||
+        row.payload === null ||
+        Array.isArray(row.payload)
+      ) {
+        return null;
+      }
+      return row.payload as Record<string, unknown>;
+    },
+
+    async getActiveEmergencyForVolcano(volcanoCode, deviceId, now) {
+      const volcano = await db.volcano.findUnique({
+        where: { code: volcanoCode },
+      });
+      if (!volcano) return null;
+
+      const activeDrill = await db.evacuationDrill.findFirst({
+        where: {
+          volcanoCode,
+          stoppedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { startedAt: "desc" },
+      });
+
+      const isLevelIV = volcano.statusLevel >= 4;
+      if (!activeDrill && !isLevelIV) {
+        return null;
+      }
+
+      const incidentRef = activeDrill
+        ? `DRILL-${activeDrill.id}`
+        : `LIVE-L4-${volcano.code}-${volcano.statusSince ? volcano.statusSince.toISOString().slice(0, 10) : now.toISOString().slice(0, 10)}`;
+
+      const state = deviceId
+        ? await db.citizenEmergencyState.findUnique({
+            where: { deviceId },
+          })
+        : null;
+
+      const matchingState =
+        state && state.incidentRef === incidentRef ? state : null;
+
+      return {
+        incident_ref: incidentRef,
+        is_drill: Boolean(activeDrill),
+        drill_id: activeDrill?.id ?? null,
+        drill_expires_at: activeDrill ? activeDrill.expiresAt.toISOString() : null,
+        volcano: {
+          code: volcano.code,
+          name: volcano.name,
+          status_level: volcano.statusLevel,
+          status_label: volcano.statusLabel,
+        },
+        my_state: matchingState
+          ? {
+              reported_status: matchingState.reportedStatus,
+              mobility_state: matchingState.mobilityState,
+              displacement_m: matchingState.displacementM,
+              reported_at: matchingState.reportedAt.toISOString(),
+            }
+          : null,
+        prompt_reconfirm:
+          matchingState?.mobilityState === "auto_exited_zone"
+            ? "exited_zone"
+            : null,
+      };
+    },
+
+    async getStaleSources() {
+      const rows = await db.syncState.findMany({
+        where: { consecutiveFails: { gte: 2 } },
+        select: { job: true },
+      });
+      return rows.map((r) => r.job).sort();
+    },
+  };
+}
+
+export interface MemoryDrillRecord {
+  id: string;
+  volcanoCode: string;
+  startedAt: Date;
+  expiresAt: Date;
+  stoppedAt: Date | null;
+}
+
+export interface MemoryCitizenStore extends CitizenStore {
+  readonly devices: Map<string, CitizenDeviceRecord>;
+  readonly volcanoes: Map<string, VolcanoCacheRecord>;
+  readonly geohazardCache: Map<string, Record<string, unknown>>;
+  readonly drills: MemoryDrillRecord[];
+  readonly staleSources: string[];
+}
+
+export function createMemoryCitizenStore(options?: {
+  volcanoes?: readonly VolcanoCacheRecord[];
+  geohazardCache?: ReadonlyMap<string, Record<string, unknown>>;
+  drills?: readonly MemoryDrillRecord[];
+  staleSources?: readonly string[];
+}): MemoryCitizenStore {
+  const devices = new Map<string, CitizenDeviceRecord>();
+  const volcanoes = new Map<string, VolcanoCacheRecord>();
+  for (const v of options?.volcanoes ?? []) {
+    volcanoes.set(v.code, { ...v });
+  }
+  const geohazardCache = new Map<string, Record<string, unknown>>(
+    options?.geohazardCache ?? [],
+  );
+  const drills: MemoryDrillRecord[] = [...(options?.drills ?? [])];
+  const staleSources: string[] = [...(options?.staleSources ?? [])];
+
+  return {
+    devices,
+    volcanoes,
+    geohazardCache,
+    drills,
+    staleSources,
+
+    async findDeviceByTokenHash(tokenHash) {
+      const hex = tokenHash.toString("hex");
+      for (const d of devices.values()) {
+        if (d.sessionTokenHash.toString("hex") === hex) {
+          return { ...d };
+        }
+      }
+      return null;
+    },
+
+    async createDevice(input) {
+      const record: CitizenDeviceRecord = {
+        id: randomUUID(),
+        publicTag: input.publicTag,
+        sessionTokenHash: Buffer.from(input.sessionTokenHash),
+        vulnerability: input.vulnerability,
+        consentGivenAt: input.consentGivenAt,
+        nearestVolcanoCode: null,
+        lat: null,
+        lng: null,
+        accuracyM: null,
+        distanceKm: null,
+        bearingDeg: null,
+        sectorName: null,
+        insidePrimaryZone: false,
+        inSectorWarning: false,
+        gridKey: null,
+        locationUpdatedAt: null,
+        lastSeenAt: input.now,
+        createdAt: input.now,
+      };
+      devices.set(record.id, record);
+      return { ...record };
+    },
+
+    async updateDeviceProfile(id, input) {
+      const existing = devices.get(id);
+      if (!existing) return null;
+      const updated: CitizenDeviceRecord = {
+        ...existing,
+        vulnerability: input.vulnerability,
+        consentGivenAt: input.consentGivenAt,
+        lastSeenAt: input.now,
+      };
+      devices.set(id, updated);
+      return { ...updated };
+    },
+
+    async updateDeviceLocation(id, patch) {
+      const existing = devices.get(id);
+      if (!existing) return null;
+      const updated: CitizenDeviceRecord = {
+        ...existing,
+        ...patch,
+      };
+      devices.set(id, updated);
+      return { ...updated };
+    },
+
+    async deleteDevice(id) {
+      devices.delete(id);
+    },
+
+    async listVolcanoesWithRecommendations() {
+      return Array.from(volcanoes.values());
+    },
+
+    async getGeohazardPayload(gridKey) {
+      return geohazardCache.get(gridKey) ?? null;
+    },
+
+    async getActiveEmergencyForVolcano(volcanoCode, _deviceId, now) {
+      const volcano = volcanoes.get(volcanoCode);
+      if (!volcano) return null;
+
+      const activeDrill = drills.find(
+        (d) =>
+          d.volcanoCode === volcanoCode &&
+          d.stoppedAt === null &&
+          d.expiresAt.getTime() > now.getTime(),
+      );
+      const isLevelIV = volcano.statusLevel >= 4;
+      if (!activeDrill && !isLevelIV) return null;
+
+      const incidentRef = activeDrill
+        ? `DRILL-${activeDrill.id}`
+        : `LIVE-L4-${volcano.code}-${volcano.statusSince ? volcano.statusSince.toISOString().slice(0, 10) : now.toISOString().slice(0, 10)}`;
+
+      return {
+        incident_ref: incidentRef,
+        is_drill: Boolean(activeDrill),
+        drill_id: activeDrill?.id ?? null,
+        drill_expires_at: activeDrill ? activeDrill.expiresAt.toISOString() : null,
+        volcano: {
+          code: volcano.code,
+          name: volcano.name,
+          status_level: volcano.statusLevel,
+          status_label: volcano.statusLabel,
+        },
+        my_state: null,
+        prompt_reconfirm: null,
+      };
+    },
+
+    async getStaleSources() {
+      return [...staleSources].sort();
+    },
+  };
+}
