@@ -554,17 +554,28 @@ export function CitizenMyRiskView({
                       .toFixed(1)
                       .replace(".", ",")}{" "}
                     km arah {riskProfile.volcano.sector_name} dari puncak •{" "}
-                    <button
-                      type="button"
-                      onClick={() => setRecSourceOpen(true)}
-                      className="inline cursor-pointer text-left font-bold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
-                    >
-                      {activePrimaryRadiusKm !== null
-                        ? riskProfile.exclusion.inside_primary_zone
-                          ? `Di dalam radius larangan utama ${activePrimaryRadiusKm} km`
-                          : `Di luar radius larangan utama ${activePrimaryRadiusKm} km`
-                        : "Radius larangan: lihat rekomendasi resmi"}
-                    </button>
+                    {activePrimaryRadiusKm !== null ? (
+                      <>
+                        {riskProfile.exclusion.inside_primary_zone
+                          ? "Di dalam "
+                          : "Di luar "}
+                        <button
+                          type="button"
+                          onClick={() => setRecSourceOpen(true)}
+                          className="inline cursor-pointer text-left font-bold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                        >
+                          radius larangan utama {activePrimaryRadiusKm} km
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setRecSourceOpen(true)}
+                        className="inline cursor-pointer text-left font-bold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                      >
+                        lihat rekomendasi resmi
+                      </button>
+                    )}
                   </p>
 
                   {riskProfile.exclusion.sector_warnings.map((warning) => (
@@ -577,20 +588,31 @@ export function CitizenMyRiskView({
                   ))}
                 </>
               ) : (
-                <p className="flex items-center gap-2 font-semibold text-white">
+                <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-semibold text-white">
                   <Compass
                     className="size-4 shrink-0 text-accent"
                     aria-hidden="true"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setRecSourceOpen(true)}
-                    className="cursor-pointer text-left font-semibold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
-                  >
-                    {activePrimaryRadiusKm !== null
-                      ? `Radius larangan utama resmi: ${activePrimaryRadiusKm} km dari puncak`
-                      : "Radius larangan: lihat teks rekomendasi resmi PVMBG"}
-                  </button>
+                  {activePrimaryRadiusKm !== null ? (
+                    <span>
+                      Radius larangan utama resmi:{" "}
+                      <button
+                        type="button"
+                        onClick={() => setRecSourceOpen(true)}
+                        className="inline cursor-pointer text-left font-bold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                      >
+                        {activePrimaryRadiusKm} km dari puncak
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setRecSourceOpen(true)}
+                      className="cursor-pointer text-left font-semibold text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent"
+                    >
+                      lihat teks rekomendasi resmi PVMBG
+                    </button>
+                  )}
                 </p>
               )}
             </div>
