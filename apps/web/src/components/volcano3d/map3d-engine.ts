@@ -317,6 +317,7 @@ export function createMap3dEngine(
   const initialStyle: StyleSpecification = {
     version: 8,
     sources: {
+      "crop-mask": { type: "geojson", data: EMPTY_FC },
       zones: { type: "geojson", data: EMPTY_FC },
       "ash-corridor": { type: "geojson", data: EMPTY_FC },
       "ash-column": { type: "geojson", data: EMPTY_FC },
@@ -328,6 +329,27 @@ export function createMap3dEngine(
         id: "background",
         type: "background",
         paint: { "background-color": "#0f0b2c" },
+      },
+      {
+        id: "crop-mask-fill",
+        type: "fill",
+        source: "crop-mask",
+        filter: ["==", "$type", "Polygon"],
+        paint: {
+          "fill-color": "#0f0b2c",
+          "fill-opacity": 1,
+        },
+      },
+      {
+        id: "crop-mask-border",
+        type: "line",
+        source: "crop-mask",
+        filter: ["==", "$type", "LineString"],
+        paint: {
+          "line-color": "#4f59f2",
+          "line-width": 2,
+          "line-opacity": 0.85,
+        },
       },
       {
         id: "zones-fill",
@@ -427,11 +449,11 @@ export function createMap3dEngine(
       },
     ],
     sky: {
-      "sky-color": "#283768",
-      "horizon-color": "#8ba4c9",
-      "sky-horizon-blend": 0.6,
-      "fog-color": "#8ba4c9",
-      "fog-ground-blend": 0.95,
+      "sky-color": "#1a1545",
+      "horizon-color": "#0f0b2c",
+      "sky-horizon-blend": 0.55,
+      "fog-color": "#0f0b2c",
+      "fog-ground-blend": 0.9,
     },
   };
 
@@ -702,7 +724,7 @@ export function createMap3dEngine(
     const bm = BASEMAPS.find((b) => b.id === id);
     if (!bm) return;
 
-    const beforeLayer = map.getLayer("wms") ? "wms" : "zones-fill";
+    const beforeLayer = map.getLayer("wms") ? "wms" : "crop-mask-fill";
     map.addSource(bm.id, {
       type: "raster",
       tiles: bm.tiles,
@@ -890,7 +912,7 @@ export function createMap3dEngine(
         source: "wms",
         paint: { "raster-opacity": 0.65 },
       },
-      "zones-fill",
+      "crop-mask-fill",
     );
 
     activeWmsErrorListener = (e) => {
@@ -1067,6 +1089,56 @@ export function createMap3dEngine(
     });
   }
 
+  function updateCropMask(visualBounds: [number, number, number, number]) {
+    const src = map.getSource("crop-mask") as GeoJSONSource | undefined;
+    if (!src) return;
+    const [w, s, e, n] = visualBounds;
+    // Poligon dunia dengan lubang kotak presisi [w, s, e, n] + garis tepi kotak rapi
+    const worldRing = [
+      [-180, -85],
+      [180, -85],
+      [180, 85],
+      [-180, 85],
+      [-180, -85],
+    ];
+    const holeRing = [
+      [w, s],
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s],
+    ];
+    const borderLine = [
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+      [w, s],
+    ];
+
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [worldRing, holeRing],
+          },
+          properties: {},
+        },
+        {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: borderLine,
+          },
+          properties: {},
+        },
+      ],
+    });
+  }
+
   function showVolcano(
     volcano: Volcano3dItem,
     maxExtentKm?: number | null,
@@ -1075,20 +1147,28 @@ export function createMap3dEngine(
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
-    // Gunakan crop seragam 23 km (atau 25 km untuk radius ekstrem) agar detail tiba tidak membongkar ulang tile
-    const halfKm = clamp(Math.max(23, (maxExtentKm ?? 0) + 6), 23, 25);
-    const box = boundsAround(center, halfKm);
-    const flatBounds: [number, number, number, number] = [
-      box[0][0],
-      box[0][1],
-      box[1][0],
-      box[1][1],
+    // Kotak visual presisi (±19 km), sedangkan tile DEM+basemap diberi margin +6 km agar pinggiran 100% terisi penuh tanpa tepi bergerigi
+    const visualHalfKm = clamp(Math.max(19, (maxExtentKm ?? 0) + 4), 19, 22);
+    const visualBox = boundsAround(center, visualHalfKm);
+    const tileBox = boundsAround(center, visualHalfKm + 6);
+    const visualFlat: [number, number, number, number] = [
+      visualBox[0][0],
+      visualBox[0][1],
+      visualBox[1][0],
+      visualBox[1][1],
+    ];
+    const tileFlat: [number, number, number, number] = [
+      tileBox[0][0],
+      tileBox[0][1],
+      tileBox[1][0],
+      tileBox[1][1],
     ];
 
     map.setMaxBounds(null);
     map.jumpTo({ center, ...viewFor(maxExtentKm) });
-    map.setMaxBounds(box as LngLatBoundsLike);
-    cropTiles(flatBounds);
+    map.setMaxBounds(visualBox as LngLatBoundsLike);
+    cropTiles(tileFlat);
+    updateCropMask(visualFlat);
     setZones(zones);
     setAsh(null);
     clearInspect();
