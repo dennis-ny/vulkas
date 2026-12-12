@@ -6,6 +6,7 @@ import type {
   VulnerabilityCategory,
 } from "@prisma/client";
 import { prisma } from "../../db";
+import { isBroadcastAllDrill } from "../operator/radar-store";
 
 export interface CitizenDeviceRecord {
   id: string;
@@ -147,6 +148,10 @@ export interface CitizenStore {
   getGeohazardPayload(gridKey: string): Promise<Record<string, unknown> | null>;
   getActiveEmergencyForVolcano(
     volcanoCode: string,
+    deviceId: string | null,
+    now: Date,
+  ): Promise<ActiveEmergencyInfo | null>;
+  getActiveBroadcastDrill?(
     deviceId: string | null,
     now: Date,
   ): Promise<ActiveEmergencyInfo | null>;
@@ -445,6 +450,53 @@ export function createPrismaCitizenStore(
       };
     },
 
+    async getActiveBroadcastDrill(deviceId, now) {
+      const drills = await db.evacuationDrill.findMany({
+        where: {
+          stoppedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { startedAt: "desc" },
+        include: { volcano: true },
+      });
+      const activeDrill = drills.find((d) => isBroadcastAllDrill(d.id));
+      if (!activeDrill) return null;
+
+      const incidentRef = `DRILL-${activeDrill.id}`;
+      const state = deviceId
+        ? await db.citizenEmergencyState.findUnique({
+            where: { deviceId },
+          })
+        : null;
+      const matchingState =
+        state && state.incidentRef === incidentRef ? state : null;
+
+      return {
+        incident_ref: incidentRef,
+        is_drill: true,
+        drill_id: activeDrill.id,
+        drill_expires_at: activeDrill.expiresAt.toISOString(),
+        volcano: {
+          code: activeDrill.volcano.code,
+          name: activeDrill.volcano.name,
+          status_level: activeDrill.volcano.statusLevel,
+          status_label: activeDrill.volcano.statusLabel,
+        },
+        my_state: matchingState
+          ? {
+              reported_status: matchingState.reportedStatus,
+              mobility_state: matchingState.mobilityState,
+              displacement_m: matchingState.displacementM,
+              reported_at: matchingState.reportedAt.toISOString(),
+            }
+          : null,
+        prompt_reconfirm:
+          matchingState?.mobilityState === "auto_exited_zone"
+            ? "exited_zone"
+            : null,
+      };
+    },
+
     async getEmergencyState(deviceId) {
       const row = await db.citizenEmergencyState.findUnique({
         where: { deviceId },
@@ -711,6 +763,10 @@ export function createMemoryCitizenStore(options?: {
             ? "exited_zone"
             : null,
       };
+    },
+
+    async getActiveBroadcastDrill() {
+      return null;
     },
 
     async getEmergencyState(deviceId) {

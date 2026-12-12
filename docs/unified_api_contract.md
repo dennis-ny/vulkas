@@ -104,8 +104,8 @@ Setiap respons JSON yang memuat status gunung, rekomendasi, atau profil risiko k
 | `GET /api/operator/auth/me` | Operator | Auth | Info profil & role operator aktif. |
 | `GET /api/operator/radar/overview` | Operator | Radar | Ringkasan gunung kritis/Level IV, drill aktif, & agregat warga per gunung. |
 | `GET /api/operator/radar/:volcanoCode` | Operator | Radar | Titik warga berwarna + bucket mobilitas (atau `privacy_locked: true` pada Level I–II). |
-| `POST /api/operator/drills` | Admin ★ | Radar | Mulai Simulasi Latihan Level IV (`5`/`10`/`15` menit) + broadcast SSE & Web Push. |
-| `POST /api/operator/drills/:id/stop` | Admin ★ | Radar | Hentikan Simulasi Latihan Level IV. |
+| `POST /api/operator/drills` | Admin ★ | Radar | Mulai Simulasi Latihan Level IV (`5`/`10`/`15` menit; opsional `mode: "real" \| "simulated"`, `simulated_count`, `broadcast_all`) + broadcast SSE & Web Push. |
+| `POST /api/operator/drills/:id/stop` | Admin ★ | Radar | Hentikan Simulasi Latihan Level IV, bersihkan perangkat simulasi `SIM-*`, & siarkan `emergency_cleared`. |
 | `GET /api/operator/recommendations` | Operator | PIC | Daftar antrean rekomendasi, filter, pencarian, & ringkasan hitungan antrean. |
 | `GET /api/operator/recommendations/:id` | Operator | PIC | Detail rekomendasi utuh, usulan/penugasan PIC per poin, beban kerja, & audit log. |
 | `POST /api/operator/assignments/:id/approve` | Operator | PIC | Setujui penugasan PIC (optimistic lock `version`). |

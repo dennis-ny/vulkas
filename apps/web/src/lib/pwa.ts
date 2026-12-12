@@ -227,6 +227,24 @@ export async function syncExistingBrowserPushSubscription(): Promise<boolean> {
   }
 }
 
+export async function clearEmergencyNotifications(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    if (!reg || typeof reg.getNotifications !== "function") return;
+    const notifications = await reg.getNotifications();
+    for (const notif of notifications) {
+      if (!notif.tag || notif.tag.startsWith("vulkas-emergency")) {
+        notif.close();
+      }
+    }
+  } catch {
+    // Abaikan jika browser tidak mendukung getNotifications
+  }
+}
+
 export async function unsubscribeCitizenWebPush(): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   try {

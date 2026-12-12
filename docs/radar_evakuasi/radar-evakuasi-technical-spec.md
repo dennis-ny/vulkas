@@ -11,7 +11,7 @@ Dokumen ini melengkapi [brief_ekosistem_aplikasi.md](file:///home/dns/Projects/m
 
 1. **Sesi Perangkat Anonim Warga:** Setiap warga yang membuka Portal Warga (`/`) dan mencentang persetujuan lokasi memperoleh cookie sesi perangkat (`HttpOnly; Secure; SameSite=Lax`) tanpa registrasi akun. Perangkat menyimpan **kategori kerentanan pribadi** (`general`, `elderly`, `disability`, `pregnant`), **langganan Web Push (VAPID)** opsional, **lokasi terakhir**, dan **respons kondisi darurat**.
 2. **Deteksi Kawasan Gunung & Pembukaan Privasi Berjenjang:** Setiap kali lokasi warga masuk, backend mengaitkannya ke gunung api terdekat (`nearest_volcano_code` dalam radius `MONITOR_RADIUS_KM = 30`) beserta jarak Haversine, bearing/sektor, dan cache geohazard grid (`/api/public/geohazard/my-location`). Endpoint operator **hanya mengembalikan koordinat titik warga** apabila gunung tersebut memenuhi syarat pembukaan darurat: `status_level >= 3`, memiliki kejadian `VEN` dalam 24 jam terakhir, atau sedang memiliki sesi `evacuation_drills` aktif. Selain itu, backend hanya mengembalikan hitungan agregat.
-3. **Trigger Alarm Layar Penuh Real-Time:** Ketika worker mendeteksi gunung naik ke **Level IV (`ga_status = 4`)** — atau ketika Admin mengaktifkan **Simulasi Latihan (Drill Level IV)** — backend memancarkan event darurat melalui **Server-Sent Events (`GET /api/events/citizen` & `GET /api/events/operator`)** sekaligus mengirim **Web Push Notification (VAPID)** ke perangkat warga yang tercatat di kawasan gunung tersebut (`distance_km <= 30`).
+3. **Trigger Alarm Layar Penuh Real-Time:** Ketika worker mendeteksi gunung naik ke **Level IV (`ga_status = 4`)** — atau ketika Admin mengaktifkan **Simulasi Latihan (Drill Level IV)** — backend memancarkan event darurat melalui **Server-Sent Events (`GET /api/events/citizen` & `GET /api/events/operator`)** sekaligus mengirim **Web Push Notification (VAPID)** ke perangkat warga yang tercatat di kawasan gunung tersebut (`distance_km <= 40`, atau seluruh perangkat terdaftar bila mode `broadcast_all` diaktifkan saat latihan/demo).
 4. **Mesin Evaluasi Anti-Status-Basi (`evaluateEmergencyMobility`):** Secara otomatis mengevaluasi perpindahan warga yang sebelumnya melapor `need_help` setiap kali koordinat GPS baru masuk atau saat sinyal melampaui ambang kedaluwarsa (`15 menit`).
 
 ---
@@ -42,7 +42,7 @@ CREATE TABLE citizen_devices (
   push_endpoint        TEXT,                              -- opsional: Web Push subscription JSON fields
   push_p256dh          TEXT,
   push_auth            TEXT,
-  nearest_volcano_code TEXT,                              -- ga_code bila jarak <= 30 km, NULL bila di luar kawasan
+  nearest_volcano_code TEXT,                              -- ga_code bila jarak <= 40 km, NULL bila di luar kawasan
   lat                  REAL,
   lng                  REAL,
   accuracy_m           REAL,
@@ -138,7 +138,7 @@ Saat endpoint `GET /api/operator/radar/:volcanoCode` menyusun daftar titik warga
 - **`POST /api/citizen/location`**
   - Body: `{ lat, lng, accuracy_m }` (divalidasi rentang Indonesia: `lat -11.5..6.5`, `lng 94.5..141.5`).
   - Rate limit: maks. 1 kiriman per 15 detik per perangkat.
-  - Menghitung gunung terdekat (`<= 30 km`), profil risiko dari cache lokal (mengambil `/my-location` via backend hanya bila `grid_key` belum ada di `geohazard_cache`), menjalankan `evaluateEmergencyMobility`, dan menyiarkan pembaruan ringan ke stream SSE operator bila gunung sedang mode darurat/terbuka.
+  - Menghitung gunung terdekat (`<= 40 km`), profil risiko dari cache lokal (mengambil `/my-location` via backend hanya bila `grid_key` belum ada di `geohazard_cache`), menjalankan `evaluateEmergencyMobility`, dan menyiarkan pembaruan ringan ke stream SSE operator bila gunung sedang mode darurat/terbuka.
   - Respons `200`: `{ risk_profile, active_emergency: null | { incident_ref, is_drill, volcano, my_state, prompt_reconfirm }, sources }`.
 - **`POST /api/citizen/emergency-response`**
   - Body: `{ incident_ref, status: 'need_help'|'evacuating'|'safe', lat?, lng?, accuracy_m? }`
@@ -158,10 +158,11 @@ Saat endpoint `GET /api/operator/radar/:volcanoCode` menyusun daftar titik warga
     - **Bila `privacy_locked == false`:** `pins: [{ public_tag, vulnerability, lat, lng, accuracy_m, distance_km, sector_name, inside_primary_zone, in_sector_warning, krb_level, landslide_class, freshness, location_age_sec, emergency: { reported_status, mobility_state, displacement_m, effective_bucket, reported_at } }]` beserta `stats` agregat per bucket & kerentanan.
   - Selalu menyertakan blok `sources` (atribusi MAGMA, `updated_at`, disclaimer).
 - **`POST /api/operator/drills`** (Khusus `role = 'admin'`)
-  - Body: `{ volcano_code, duration_minutes: 5 | 10 | 15 }`
-  - Menutup drill aktif sebelumnya di gunung yang sama (bila ada), membuat baris `evacuation_drills`, mencatat ke `audit_log`, menyiarkan SSE `emergency_alert` (`is_drill: true`) ke seluruh klien warga di kawasan `volcano_code`, serta mengirim Web Push berlabel `[SIMULASI LATIHAN]`.
+  - Body: `{ volcano_code, duration_minutes: 5 | 10 | 15, mode?: "real" | "simulated", simulated_count?: 4..30, broadcast_all?: boolean }`
+  - Mendukung 3 mode peserta latihan di modal operator: **Perangkat Sekitar** (`mode: "real"`, radius `≤ 40 km`), **Simulasi Acak** (`mode: "simulated"`, menebar titik warga virtual `SIM-01..SIM-16` di daratan/lereng gunung dengan jangkar daratan pulau untuk gunung pesisir), dan **Semua Perangkat** (`broadcast_all: true`, menyiarkan SSE + Web Push ke seluruh perangkat nyata terdaftar tanpa batas jarak untuk keperluan demo/penjurian).
+  - Menutup drill aktif sebelumnya di gunung yang sama (bila ada), membuat baris `evacuation_drills`, mencatat ke `audit_log`, menyiarkan SSE `emergency_alert` (`is_drill: true`), serta mengirim Web Push berlabel `[SIMULASI LATIHAN]`.
 - **`POST /api/operator/drills/:id/stop`** (Khusus `role = 'admin'`)
-  - Mengisi `stopped_at = now`, mencatat `audit_log`, dan menyiarkan SSE `emergency_cleared` ke warga & operator.
+  - Mengisi `stopped_at = now`, membersihkan seluruh perangkat simulasi `SIM-*` pada gunung terkait, mencatat `audit_log`, dan menyiarkan SSE `emergency_cleared` ke warga & operator (yang sekaligus menutup pita kuning, layar alarm, serta notifikasi darurat aktif di perangkat warga).
 - **`GET /api/events/operator`** (Server-Sent Events)
   - Menyiarkan `pin_updated`, `drill_changed`, dan `volcano_level_changed` secara *real-time* ke peta Radar Evakuasi tanpa membebani API MAGMA sedikit pun.
 
@@ -169,8 +170,8 @@ Saat endpoint `GET /api/operator/radar/:volcanoCode` menyusun daftar titik warga
 
 ## 6. Perilaku PWA di Sisi Klien (Sirene, Wake Lock, & Pengiriman Lokasi)
 
-1. **Sirene Web Audio (`playEmergencySiren`):**
-   - Menggunakan dua gelombang `OscillatorNode` (`sawtooth` / `triangle` bergantian frekuensi `680 Hz ↔ 920 Hz` setiap `450 ms` dengan `GainNode` terukur) yang otomatis diaktifkan saat `W-03` tampil setelah interaksi halaman atau ketukan notifikasi.
+1. **Sirene Web Audio (`startEmergencySiren`):**
+   - Menggunakan dua gelombang `OscillatorNode` bergaya *Cell Broadcast / Emergency Alert* (`square 853 Hz` + `triangle 960 Hz` berdenyut ritmis `"tot-tot-tot"` 3x `280 ms` dengan jeda `680 ms` dan `GainNode` terukur) yang otomatis diaktifkan saat `W-03` tampil setelah interaksi halaman, ketukan notifikasi, atau pesan `VULKAS_PUSH_RECEIVED` dari Service Worker.
    - Jika browser menahan *autoplay* audio karena tab belum pernah disentuh, tampilkan tombol mencolok di tengah atas `W-03` dan jalankan `navigator.vibrate([500, 200, 500, 200, 1000])` jika didukung.
    - Berhenti seketika saat warga menekan salah satu dari 3 tombol kondisi atau tombol *Bisukan Suara*.
 2. **Screen Wake Lock:**

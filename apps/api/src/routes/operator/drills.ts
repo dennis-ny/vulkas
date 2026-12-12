@@ -145,6 +145,7 @@ export function createOperatorDrillsRoutes(
         durationMinutes: body.duration_minutes,
         mode: body.mode,
         simulatedCount: body.simulated_count,
+        broadcastAll: body.broadcast_all,
         now: nowDate,
       });
 

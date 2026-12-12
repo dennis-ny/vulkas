@@ -17,6 +17,20 @@ import { prisma } from "../../db";
 
 export type DrillParticipantMode = "real" | "simulated";
 
+const broadcastAllDrillIds = new Set<string>();
+
+export function markBroadcastAllDrill(drillId: string): void {
+  broadcastAllDrillIds.add(drillId);
+}
+
+export function unmarkBroadcastAllDrill(drillId: string): void {
+  broadcastAllDrillIds.delete(drillId);
+}
+
+export function isBroadcastAllDrill(drillId: string): boolean {
+  return broadcastAllDrillIds.has(drillId);
+}
+
 /**
  * Titik daratan/permukiman pesisir untuk gunung api pulau/pesisir
  * agar simulasi warga acak tidak jatuh di tengah lautan.
@@ -184,6 +198,7 @@ export interface OperatorRadarStore {
     durationMinutes: DrillDurationMinutes;
     mode?: DrillParticipantMode;
     simulatedCount?: number;
+    broadcastAll?: boolean;
     now: Date;
   }): Promise<StartDrillResult | null>;
   stopDrill(input: {
@@ -692,6 +707,10 @@ export function createPrismaOperatorRadarStore(
           }
         }
 
+        if (input.broadcastAll) {
+          markBroadcastAllDrill(created.id);
+        }
+
         await tx.auditLog.create({
           data: {
             operatorId: input.triggeredBy,
@@ -701,6 +720,7 @@ export function createPrismaOperatorRadarStore(
               volcano_code: input.volcanoCode,
               duration_minutes: input.durationMinutes,
               mode: input.mode ?? "real",
+              broadcast_all: Boolean(input.broadcastAll),
               simulated_devices_created: simulatedDevicesCreated,
               expires_at: expiresAt.toISOString(),
               closed_drill_ids: closedDrillIds,
@@ -750,6 +770,8 @@ export function createPrismaOperatorRadarStore(
             data: { stoppedAt },
           });
         }
+
+        unmarkBroadcastAllDrill(existing.id);
 
         // Otomatis bersihkan titik warga simulasi (`SIM-*`) saat drill dihentikan
         await tx.citizenDevice.deleteMany({
