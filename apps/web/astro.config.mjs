@@ -1,3 +1,5 @@
+import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
 const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://api:3000";
@@ -20,12 +22,13 @@ function rewriteJoinInvitePlugin() {
 
 export default defineConfig({
   output: "static",
+  integrations: [react()],
   server: {
     host: true,
     port: 4321,
   },
   vite: {
-    plugins: [rewriteJoinInvitePlugin()],
+    plugins: [tailwindcss(), rewriteJoinInvitePlugin()],
     server: {
       proxy: {
         "/api": {

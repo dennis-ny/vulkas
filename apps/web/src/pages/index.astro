@@ -1,5 +1,9 @@
 ---
 import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
+import { DesignSystemShowcase } from "@/components/DesignSystemShowcase";
+import "@/styles/global.css";
+
+const builtAt = new Date().toISOString();
 ---
 
 <!doctype html>
@@ -9,13 +13,14 @@ import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VULKAS — Portal Informasi Gunung Api</title>
   </head>
-  <body>
+  <body class="bg-background text-foreground antialiased">
     <main>
-      <h1>VULKAS</h1>
-      <p>Volcanic Unified Location, Knowledge, Alert &amp; Simulation</p>
+      <DesignSystemShowcase client:load />
     </main>
-    <footer>
-      <p>Sumber: {OFFICIAL_ATTRIBUTION.provider}</p>
+    <footer class="mx-auto max-w-3xl px-4 pb-8 pt-2 text-xs text-muted-foreground">
+      <p>
+        Sumber: {OFFICIAL_ATTRIBUTION.provider} · Diperbarui {builtAt}
+      </p>
       <p>{OFFICIAL_ATTRIBUTION.disclaimer}</p>
     </footer>
   </body>

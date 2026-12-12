@@ -151,7 +151,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Menjalankan seed mengisi tepat 9 instansi aktif lengkap dengan mandat, kapasitas, dan daftar kata kunci.
   - Akun Admin pertama berhasil dibuat lewat container dan tersimpan dalam bentuk hash aman di tabel `operators`.
 
-### - [ ] SETUP-07: Setup Tailwind, `shadcn/ui`, & Override Penuh ke Design System **VULKAS**
+### - [x] SETUP-07: Setup Tailwind, `shadcn/ui`, & Override Penuh ke Design System **VULKAS**
 - **Epic:** `epic:setup` | **Owner:** `Dev-D` | **Priority:** `P0` | **Issue:** #64 | **Branch:** `feat/SETUP-07-shadcn-design-system` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/tech_stack_dan_container.md` (Bagian 3.1)
 - **Tujuan Singkat:** Memasang fondasi komponen React `shadcn/ui` di Astro dengan tampilan yang 100% mengikuti identitas visual *Modern Editorial Utility* **VULKAS** (bukan gaya abu-abu bawaan `shadcn`).
