@@ -43,6 +43,42 @@ function asDate(value: unknown, fallback: Date): Date {
   return fallback;
 }
 
+const TZ_OFFSET_MAP: Readonly<Record<string, string>> = {
+  WIB: "+07:00",
+  WITA: "+08:00",
+  WIT: "+09:00",
+};
+
+function parseMagmaDate(
+  isoValue: unknown,
+  localValue: unknown,
+  tzValue: unknown,
+  fallback: Date,
+): Date {
+  if (typeof isoValue === "string" && isoValue.trim().length > 0) {
+    const parsed = new Date(isoValue.trim());
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  if (typeof localValue === "string" && localValue.trim().length > 0) {
+    const trimmed = localValue.trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(trimmed)) {
+      const tzKey = typeof tzValue === "string" ? tzValue.trim().toUpperCase() : "";
+      const offset = TZ_OFFSET_MAP[tzKey] ?? "+07:00";
+      const normalized = `${trimmed.replace(" ", "T")}${offset}`;
+      const parsed = new Date(normalized);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return fallback;
+}
+
+export function formatStatusSince(date: Date | null | undefined): string | null {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10);
+}
+
 export function normalizeVolcanoName(name: string): string {
   return name
     .normalize("NFKC")
@@ -52,19 +88,50 @@ export function normalizeVolcanoName(name: string): string {
     .trim();
 }
 
+const HTML_ENTITIES: Readonly<Record<string, string>> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  ndash: "–",
+  mdash: "—",
+  deg: "°",
+  rsquo: "’",
+  lsquo: "‘",
+  ldquo: "“",
+  rdquo: "”",
+  hellip: "…",
+};
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&#(\d+);/g, (_, dec: string) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&([a-z]+);/gi, (full, name: string) => {
+      const mapped = HTML_ENTITIES[name.toLowerCase()];
+      return mapped !== undefined ? mapped : full;
+    });
+}
+
 export function cleanRecommendationText(raw: string): string {
-  return String(raw ?? "")
+  const withoutTags = String(raw ?? "")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(?:p|li|div|tr)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
+    .replace(/<[^>]+>/g, " ");
+
+  return decodeHtmlEntities(withoutTags)
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -80,7 +147,7 @@ export function extractRecommendationPoints(text: string): string[] {
 
   const points: string[] = [];
   for (const line of lines) {
-    if (/^(?:\(\d{1,2}\)|\d{1,2}\s*[.)]|[a-z][.)]|[•\-–])\s+/i.test(line)) {
+    if (/^(?:\(\d{1,2}\)|\d{1,2}\s*[.)]|[a-z][.)]|[•\-–])\s+/.test(line)) {
       points.push(line);
     } else if (points.length > 0) {
       points[points.length - 1] = `${points[points.length - 1]} ${line}`.trim();
@@ -108,11 +175,57 @@ export function computeRecommendationHash(parts: {
   return createHash("sha256").update(payload).digest("hex").slice(0, 16);
 }
 
+export const SLA_TARGET_BY_PRIORITY: Readonly<Record<WorkPriority, string>> = {
+  Kritis: "Segera (< 1 jam)",
+  Tinggi: "Cepat (< 4 jam)",
+  Sedang: "Terjadwal (< 24 jam)",
+  Rendah: "Pemantauan rutin",
+};
+
+export function computeSlaTarget(priority: WorkPriority): string {
+  return SLA_TARGET_BY_PRIORITY[priority];
+}
+
 export function computeVarPriority(statusLevel: number): WorkPriority {
   if (statusLevel >= 4) return "Kritis";
   if (statusLevel === 3) return "Tinggi";
   if (statusLevel === 2) return "Sedang";
   return "Rendah";
+}
+
+export function computeVenPriority(tingkatAktivitas: string): WorkPriority {
+  return /level\s*(?:iv|4)\b|awas/i.test(tingkatAktivitas) ? "Kritis" : "Tinggi";
+}
+
+export function computeGroundMovementPriority(
+  recommendationText: string,
+): WorkPriority {
+  return /relokasi/i.test(recommendationText) ? "Tinggi" : "Sedang";
+}
+
+export function computeEarthquakePriority(
+  magnitude: number | null,
+  tsunamiPotential: boolean | null,
+): WorkPriority {
+  if (tsunamiPotential === true || (magnitude !== null && magnitude >= 6.5)) {
+    return "Kritis";
+  }
+  if (magnitude !== null && magnitude >= 5.5) {
+    return "Tinggi";
+  }
+  if (magnitude !== null && magnitude >= 4.5) {
+    return "Sedang";
+  }
+  return "Rendah";
+}
+
+export function isRecommendationCurrent(
+  category: "VAR" | "VEN" | "GERAKAN_TANAH" | "GEMPA_BUMI",
+  publishedAt: Date,
+  now: Date,
+): boolean {
+  if (category === "VAR") return true;
+  return now.getTime() - publishedAt.getTime() <= THIRTY_DAYS_MS;
 }
 
 export function mapVolcanoItem(
@@ -175,6 +288,7 @@ export function mapVarToRecommendation(
   const gunung = asRecord(raw.gunung_api);
   const lap = asRecord(raw.laporan_terakhir);
   const share = asRecord(raw.share);
+  const koordinat = asRecord(gunung?.koordinat);
 
   const volcanoCode = asString(gunung?.code).toUpperCase();
   const sourceRef = asString(lap?.noticenumber);
@@ -189,12 +303,19 @@ export function mapVarToRecommendation(
   const statusLevel =
     rawLevel >= 1 && rawLevel <= 4 ? (Math.floor(rawLevel) as 1 | 2 | 3 | 4) : 1;
   const officialStatus =
-    asString(gunung?.deskripsi) || VOLCANO_LEVEL_LABELS[statusLevel];
+    asString(gunung?.status_label) || VOLCANO_LEVEL_LABELS[statusLevel];
   const recommendationText = cleanRecommendationText(rawRec);
   const recommendationPts = extractRecommendationPoints(recommendationText);
   const publishedAt = asDate(lap?.tanggal, fetchedAt);
   const title = `Laporan Aktivitas G. ${name}`;
-  const location = asString(gunung?.kabupaten) || name;
+  const deskripsi = asString(gunung?.deskripsi);
+  const deskripsiLocMatch = deskripsi.match(
+    /Terletak di\s+(.+?)\s+dengan posisi geografis/i,
+  );
+  const location =
+    asString(gunung?.kabupaten) ||
+    (deskripsiLocMatch?.[1]?.trim() ?? "") ||
+    name;
   const province = asString(gunung?.provinsi) || null;
 
   return {
@@ -209,8 +330,8 @@ export function mapVarToRecommendation(
       title,
       location,
       province,
-      lat: asNullableNumber(gunung?.latitude),
-      lng: asNullableNumber(gunung?.longitude),
+      lat: asNullableNumber(koordinat?.latitude ?? gunung?.latitude),
+      lng: asNullableNumber(koordinat?.longitude ?? gunung?.longitude),
       officialStatus,
       officialStatusSince: null,
       volcanoCode,
@@ -255,11 +376,15 @@ export function mapVenToRecommendation(
   const officialStatus = asString(raw.tingkat_aktivitas) || "Erupsi";
   const recommendationText = cleanRecommendationText(asString(raw.rekomendasi));
   const recommendationPts = extractRecommendationPoints(recommendationText);
-  const publishedAt = asDate(raw.iso_datetime ?? raw.local_datetime, fetchedAt);
+  const publishedAt = parseMagmaDate(
+    raw.iso_datetime,
+    raw.local_datetime,
+    raw.time_zone,
+    fetchedAt,
+  );
   const title = `Informasi Letusan G. ${name}`;
   const location = name;
-  const isLevelIV = /level\s*iv|awas/i.test(officialStatus);
-  const priority: WorkPriority = isLevelIV ? "Kritis" : "Tinggi";
+  const priority = computeVenPriority(officialStatus);
   const share = asRecord(raw.share);
 
   return {
@@ -296,7 +421,7 @@ export function mapVenToRecommendation(
         location,
         recommendationText,
       }),
-      isCurrent: fetchedAt.getTime() - publishedAt.getTime() <= THIRTY_DAYS_MS,
+      isCurrent: isRecommendationCurrent("VEN", publishedAt, fetchedAt),
       fetchedAt,
     },
   };
@@ -317,11 +442,14 @@ export function mapGroundMovementToRecommendation(
   const province = asString(raw.provinsi) || null;
   const recommendationText = cleanRecommendationText(asString(raw.rekomendasi));
   const recommendationPts = extractRecommendationPoints(recommendationText);
-  const publishedAt = asDate(raw.local_datetime ?? raw.created_at, fetchedAt);
+  const publishedAt = parseMagmaDate(
+    raw.iso_datetime,
+    raw.local_datetime ?? raw.created_at,
+    raw.time_zone,
+    fetchedAt,
+  );
   const officialStatus = "Tanggapan Gerakan Tanah";
-  const priority: WorkPriority = /relokasi/i.test(recommendationText)
-    ? "Tinggi"
-    : "Sedang";
+  const priority = computeGroundMovementPriority(recommendationText);
   const share = asRecord(raw.share);
 
   return {
@@ -353,9 +481,20 @@ export function mapGroundMovementToRecommendation(
       location,
       recommendationText,
     }),
-    isCurrent: fetchedAt.getTime() - publishedAt.getTime() <= THIRTY_DAYS_MS,
+    isCurrent: isRecommendationCurrent("GERAKAN_TANAH", publishedAt, fetchedAt),
     fetchedAt,
   };
+}
+
+function asNullableBoolean(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const norm = value.trim().toLowerCase();
+    if (["1", "true", "ya", "yes", "berpotensi"].includes(norm)) return true;
+    if (["0", "false", "tidak", "no"].includes(norm)) return false;
+  }
+  return null;
 }
 
 export function mapEarthquakeToRecommendation(
@@ -367,31 +506,26 @@ export function mapEarthquakeToRecommendation(
 
   const magnitude = asNullableNumber(raw.magnitude);
   const depthKm = asNullableNumber(raw.kedalaman);
-  const tsunamiPotential =
-    typeof raw.berpotensi_tsunami === "boolean"
-      ? raw.berpotensi_tsunami
-      : null;
+  const tsunamiPotential = asNullableBoolean(raw.berpotensi_tsunami);
   const title =
     asString(raw.judul) ||
     `Kajian Gempa Bumi${magnitude !== null ? ` M ${magnitude}` : ""}`;
   const location = asString(raw.lokasi || raw.kota_terdekat) || title;
   const recommendationText = cleanRecommendationText(asString(raw.rekomendasi));
   const recommendationPts = extractRecommendationPoints(recommendationText);
-  const publishedAt = asDate(raw.local_datetime ?? raw.created_at, fetchedAt);
+  const publishedAt = parseMagmaDate(
+    raw.iso_datetime,
+    raw.local_datetime ?? raw.created_at,
+    raw.time_zone,
+    fetchedAt,
+  );
   const officialStatus = tsunamiPotential
     ? "Berpotensi Tsunami"
     : magnitude !== null
       ? `Gempa M ${magnitude}`
       : "Kajian Gempa Bumi";
 
-  let priority: WorkPriority = "Rendah";
-  if (tsunamiPotential || (magnitude !== null && magnitude >= 6.5)) {
-    priority = "Kritis";
-  } else if (magnitude !== null && magnitude >= 5.5) {
-    priority = "Tinggi";
-  } else if (magnitude !== null && magnitude >= 4.5) {
-    priority = "Sedang";
-  }
+  const priority = computeEarthquakePriority(magnitude, tsunamiPotential);
 
   const share = asRecord(raw.share);
 
@@ -424,7 +558,7 @@ export function mapEarthquakeToRecommendation(
       location,
       recommendationText,
     }),
-    isCurrent: fetchedAt.getTime() - publishedAt.getTime() <= THIRTY_DAYS_MS,
+    isCurrent: isRecommendationCurrent("GEMPA_BUMI", publishedAt, fetchedAt),
     fetchedAt,
   };
 }

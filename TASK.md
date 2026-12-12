@@ -465,7 +465,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟠 JALUR C — Pilar 3: Disposisi Rekomendasi & Pembagian PIC
 
-### - [ ] PIC-01: [PIC-API] Parser Poin Rekomendasi Lintas Domain & Mesin Usulan PIC (Aturan Lokal + AI Batch)
+### - [x] PIC-01: [PIC-API] Parser Poin Rekomendasi Lintas Domain & Mesin Usulan PIC (Aturan Lokal + AI Batch)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #91 | **Branch:** `feat/PIC-01-pic-assignment-engine` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 8 & 10.1 `R-CHANGE`)
 - **Tujuan Singkat:** Mengubah laporan `VAR`, `VEN`, `Gerakan Tanah`, dan `Gempa Bumi` menjadi butir-butir poin rekomendasi bernomor tanpa mengubah teks asli, lalu membuat usulan PIC Utama & PIC per poin secara otomatis.
