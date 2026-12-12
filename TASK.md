@@ -162,7 +162,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Build `apps/web` sukses di dalam container dan seluruh komponen dasar tampil dengan tipografi, radius kapsul, serta warna kontras tinggi sesuai Design System.
 
-### - [ ] SETUP-08: Komponen Shell Navigasi 2 Portal, Badge Level Resmi, & Footer Atribusi Wajib
+### - [x] SETUP-08: Komponen Shell Navigasi 2 Portal, Badge Level Resmi, & Footer Atribusi Wajib
 - **Epic:** `epic:setup` | **Owner:** `Dev-D` | **Priority:** `P0` | **Issue:** #65 | **Branch:** `feat/SETUP-08-portal-shells-attribution` | **Depends on:** `SETUP-07`
 - **Referensi Dokumen:** `docs/brief_ekosistem_aplikasi.md` (Bagian 2 & 4), `docs/design_system_magma_geohazard_google_stitch.md`
 - **Tujuan Singkat:** Membuat kerangka halaman bersama untuk Portal Warga (`/`) dan Dashboard Pusdalops (`/operator`) lengkap dengan komponen atribusi wajib anti-diskualifikasi.

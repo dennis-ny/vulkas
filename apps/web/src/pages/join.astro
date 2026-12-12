@@ -1,19 +1,13 @@
 ---
-import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
-import "@/styles/global.css";
+import { AttributionFooter } from "@/components/shared/AttributionFooter";
+import BaseLayout from "@/layouts/BaseLayout.astro";
 
 const builtAt = new Date().toISOString();
 ---
 
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gabung Lingkar Aman Keluarga — VULKAS</title>
-  </head>
-  <body class="bg-background text-foreground antialiased">
-    <main class="mx-auto max-w-xl px-4 py-8">
+<BaseLayout title="Gabung Lingkar Aman Keluarga — VULKAS">
+  <div class="flex min-h-dvh flex-col">
+    <main class="mx-auto w-full max-w-xl flex-1 px-4 py-8">
       <div class="rounded-[24px] bg-card p-6">
         <h1 class="text-2xl font-extrabold tracking-tight">
           Lingkar Aman Keluarga
@@ -23,11 +17,6 @@ const builtAt = new Date().toISOString();
         </p>
       </div>
     </main>
-    <footer class="mx-auto max-w-xl px-4 pb-8 text-xs text-muted-foreground">
-      <p>
-        Sumber: {OFFICIAL_ATTRIBUTION.provider} · Diperbarui {builtAt}
-      </p>
-      <p>{OFFICIAL_ATTRIBUTION.disclaimer}</p>
-    </footer>
-  </body>
-</html>
+    <AttributionFooter updatedAt={builtAt} dataMode="snapshot" />
+  </div>
+</BaseLayout>
