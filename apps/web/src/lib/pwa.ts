@@ -199,6 +199,34 @@ export async function subscribeCitizenWebPush(): Promise<WebPushSubscribeResult>
   }
 }
 
+export async function syncExistingBrowserPushSubscription(): Promise<boolean> {
+  if (!isWebPushSupported() || Notification.permission !== "granted") {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return false;
+    const json = sub.toJSON();
+    const endpoint = json.endpoint;
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!endpoint || !p256dh || !auth) return false;
+    const res = await fetch("/api/citizen/push-subscribe", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint,
+        keys: { p256dh, auth },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function unsubscribeCitizenWebPush(): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   try {

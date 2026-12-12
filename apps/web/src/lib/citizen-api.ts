@@ -72,6 +72,7 @@ export interface CitizenDeviceDto {
   sector_name: string | null;
   inside_primary_zone: boolean;
   in_sector_warning: boolean;
+  push_subscribed?: boolean;
   location_updated_at: string | null;
 }
 

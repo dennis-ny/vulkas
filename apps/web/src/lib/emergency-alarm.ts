@@ -225,7 +225,8 @@ function getAudioContextConstructor(): AudioContextCtor | null {
 }
 
 /**
- * Menghasilkan sirene dua-nada darurat (780 Hz <-> 1040 Hz) menggunakan Web Audio API.
+ * Menghasilkan alarm peringatan dini berdenyut ("tot-tot-tot") bergaya
+ * Cell Broadcast / Emergency Alert (dual-tone 853 Hz + 960 Hz) dengan Web Audio API.
  * Aman di lingkungan tanpa AudioContext dan menangani kebijakan autoplay browser.
  */
 export function startEmergencySiren(options?: {
@@ -243,38 +244,59 @@ export function startEmergencySiren(options?: {
 
   let stopped = false;
   let audioCtx: AudioContext | null = null;
-  let osc: OscillatorNode | null = null;
-  let toneTimer: ReturnType<typeof setInterval> | null = null;
-  let highTone = false;
+  let oscA: OscillatorNode | null = null;
+  let oscB: OscillatorNode | null = null;
+  let pulseTimer: ReturnType<typeof setTimeout> | null = null;
 
   try {
     audioCtx = new Ctor();
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 1850;
+    filter.frequency.value = 1650;
 
     const gain = audioCtx.createGain();
-    gain.gain.value = 0.22;
+    gain.gain.value = 0;
 
-    osc = audioCtx.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.value = 780;
+    oscA = audioCtx.createOscillator();
+    oscA.type = "square";
+    oscA.frequency.value = 853;
 
-    osc.connect(filter);
+    oscB = audioCtx.createOscillator();
+    oscB.type = "triangle";
+    oscB.frequency.value = 960;
+
+    oscA.connect(filter);
+    oscB.connect(filter);
     filter.connect(gain);
     gain.connect(audioCtx.destination);
-    osc.start();
+    oscA.start();
+    oscB.start();
 
-    toneTimer = setInterval(() => {
-      if (stopped || !osc || !audioCtx) return;
-      highTone = !highTone;
-      const nextFreq = highTone ? 1040 : 780;
+    // Pola ritme: TOT (280ms) - diam (150ms) - TOT (280ms) - diam (150ms) - TOT (280ms) - jeda (680ms)
+    const steps: readonly { on: boolean; ms: number }[] = [
+      { on: true, ms: 280 },
+      { on: false, ms: 150 },
+      { on: true, ms: 280 },
+      { on: false, ms: 150 },
+      { on: true, ms: 280 },
+      { on: false, ms: 680 },
+    ];
+    let stepIndex = 0;
+
+    const runPulse = () => {
+      if (stopped || !audioCtx) return;
+      const step = steps[stepIndex]!;
+      stepIndex = (stepIndex + 1) % steps.length;
+      const targetGain = step.on ? 0.24 : 0;
       try {
-        osc.frequency.setTargetAtTime(nextFreq, audioCtx.currentTime, 0.04);
+        gain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.012);
       } catch {
-        osc.frequency.value = nextFreq;
+        gain.gain.value = targetGain;
       }
-    }, 450);
+      pulseTimer = setTimeout(runPulse, step.ms);
+    };
+
+    runPulse();
 
     const notifyBlocked = () => {
       if (stopped || !audioCtx) return;
@@ -316,19 +338,22 @@ export function startEmergencySiren(options?: {
     stop() {
       if (stopped) return;
       stopped = true;
-      if (toneTimer !== null) {
-        clearInterval(toneTimer);
-        toneTimer = null;
+      if (pulseTimer !== null) {
+        clearTimeout(pulseTimer);
+        pulseTimer = null;
       }
-      if (osc) {
-        try {
-          osc.stop();
-          osc.disconnect();
-        } catch {
-          // Abaikan bila oscillator sudah berhenti
+      for (const osc of [oscA, oscB]) {
+        if (osc) {
+          try {
+            osc.stop();
+            osc.disconnect();
+          } catch {
+            // Abaikan bila oscillator sudah berhenti
+          }
         }
-        osc = null;
       }
+      oscA = null;
+      oscB = null;
       if (audioCtx) {
         void audioCtx.close().catch(() => {});
         audioCtx = null;

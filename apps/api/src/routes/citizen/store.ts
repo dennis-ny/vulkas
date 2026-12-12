@@ -256,7 +256,7 @@ export function createPrismaCitizenStore(
           pushEndpoint: { not: null },
           pushP256dh: { not: null },
           pushAuth: { not: null },
-          OR: [{ distanceKm: null }, { distanceKm: { lte: 30 } }],
+          OR: [{ distanceKm: null }, { distanceKm: { lte: 40 } }],
         },
         select: {
           id: true,
@@ -579,7 +579,7 @@ export function createMemoryCitizenStore(options?: {
       for (const device of devices.values()) {
         if (
           device.nearestVolcanoCode === volcanoCode &&
-          (device.distanceKm === null || device.distanceKm <= 30) &&
+          (device.distanceKm === null || device.distanceKm <= 40) &&
           device.pushEndpoint &&
           device.pushP256dh &&
           device.pushAuth

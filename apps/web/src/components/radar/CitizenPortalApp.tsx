@@ -519,6 +519,7 @@ export function CitizenPortalApp({
     <div className="space-y-4">
       <PwaInstallBanner
         deviceRegistered={Boolean(device)}
+        serverPushSubscribed={Boolean(device?.push_subscribed)}
         onPushMessage={(msg, ok) => {
           if (ok) {
             toast.success(msg);
