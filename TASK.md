@@ -606,7 +606,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memutar mode Replay memperbarui banner kejadian serta tinggi/arah lengkungan kolom abu 3D di setiap langkah, dan memilih rentang tanggal kosong membersihkan visual abu lama dari peta.
 
-### - [ ] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
+### - [x] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #104 | **Branch:** `feat/SIM-06-volcano3d-slope-inspector-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-magma-3d.md` (Fitur 4), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md` (`L-02`)
 - **Tujuan Singkat:** Memungkinkan warga atau petugas mengklik titik mana pun di lereng 3D (atau memakai GPS ponsel) untuk mengecek jarak ke kawah dan keterpaparan kawasan rawan bencana.
