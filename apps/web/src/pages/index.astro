@@ -1,10 +1,14 @@
 ---
-import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
+import { CitizenPortalApp } from "@/components/radar";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 
 const builtAt = new Date().toISOString();
 ---
 
 <BaseLayout title="VULKAS — Portal Warga Kebencanaan Gunung Api">
-  <CitizenPortalShell client:load updatedAt={builtAt} dataMode="snapshot" />
+  <CitizenPortalApp
+    client:load
+    initialUpdatedAt={builtAt}
+    initialDataMode="snapshot"
+  />
 </BaseLayout>
