@@ -159,6 +159,7 @@ export function OperatorLoginScreen({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={submitting}
+                  className="h-12 md:h-11"
                 />
               </div>
 
@@ -179,12 +180,12 @@ export function OperatorLoginScreen({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={submitting}
-                    className="pr-20"
+                    className="h-12 pr-20 md:h-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute right-2 top-1/2 inline-flex min-h-10 -translate-y-1/2 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     {showPassword ? (
                       <>
@@ -204,7 +205,7 @@ export function OperatorLoginScreen({
               <Button
                 type="submit"
                 size="default"
-                className="w-full"
+                className="min-h-12 w-full md:min-h-11"
                 disabled={submitting || isRateLimited}
               >
                 {submitting ? (

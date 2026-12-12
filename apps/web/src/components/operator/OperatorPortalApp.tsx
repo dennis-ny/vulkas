@@ -20,8 +20,11 @@ import {
   type OperatorTabId,
 } from "./OperatorDashboardShell";
 import { OperatorDrillModal } from "./OperatorDrillModal";
+import { OperatorPicUsersView } from "./OperatorPicUsersView";
 import { OperatorPicView } from "./OperatorPicView";
+import { OperatorRadarMap } from "./OperatorRadarMap";
 import { OperatorRadarView } from "./OperatorRadarView";
+import { useOperatorMobileViewport } from "./useOperatorMobileViewport";
 
 export interface OperatorPortalAppProps {
   initialUpdatedAt?: string | null;
@@ -32,7 +35,6 @@ const DEFAULT_VOLCANO_CODE = "SMR";
 const VALID_OPERATOR_TABS = new Set<OperatorTabId>([
   "radar",
   "disposisi",
-  "pantauan-3d",
 ]);
 
 function readInitialOperatorTab(): OperatorTabId {
@@ -90,6 +92,12 @@ export function OperatorPortalApp({
   const [updatedAt, setUpdatedAt] = useState<string | null>(initialUpdatedAt);
   const [dataMode, setDataMode] = useState<DataSourceMode>(initialDataMode);
   const [clockMs, setClockMs] = useState(() => Date.now());
+  const [mobileActiveSubPage, setMobileActiveSubPage] = useState<
+    "operators" | null
+  >(null);
+  const [mobileHideBottomNav, setMobileHideBottomNav] = useState(false);
+  const [disposisiBadgeCount, setDisposisiBadgeCount] = useState(0);
+  const isMobile = useOperatorMobileViewport();
 
   const selectedCodeRef = useRef(selectedVolcanoCode);
   selectedCodeRef.current = selectedVolcanoCode;
@@ -376,6 +384,10 @@ export function OperatorPortalApp({
         handleTabChange("pantauan-3d");
       }}
       onRefresh={() => void loadOverviewAndSelected(selectedVolcanoCode)}
+      canManageDrill={isAdmin}
+      onOpenDrillModal={() => setDrillModalOpen(true)}
+      updatedAt={updatedAt}
+      dataMode={dataMode}
     />
   );
 
@@ -390,35 +402,85 @@ export function OperatorPortalApp({
         setUpdatedAt(sources.updated_at);
         setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
       }}
+      onMobileHideBottomNavChange={setMobileHideBottomNav}
+      onMobileBadgeCountChange={setDisposisiBadgeCount}
+      updatedAt={updatedAt}
+      dataMode={dataMode}
+      mobileBackgroundMap={
+        isMobile ? (
+          <OperatorRadarMap
+            radarData={radarData}
+            pins={radarData?.pins ?? []}
+            selectedPinTag={null}
+            onSelectPin={() => {}}
+            fullScreen
+            hideInlineOverlays
+          />
+        ) : undefined
+      }
     />
   );
 
-  const pantauan3dPanel = (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold text-foreground">
-          Pantauan Lereng 3D — G.{" "}
-          {radarData?.volcano.name ?? selectedVolcanoCode} ({selectedVolcanoCode}
-          )
-        </p>
-        <a
-          href={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-bold text-primary hover:bg-muted"
-        >
-          Buka Layar Penuh /3d ↗
-        </a>
-      </div>
-      <div className="overflow-hidden rounded-[24px] border border-border bg-ink shadow-card">
+  const pantauan3dPanel =
+    activeTab !== "pantauan-3d" ? null : isMobile ? (
+      <div className="fixed inset-0 z-0 bg-ink">
         <iframe
           title={`Pantauan 3D Gunung ${selectedVolcanoCode}`}
           src={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}&embed=1`}
-          className="h-[640px] w-full border-0"
+          className="h-dvh w-full border-0"
         />
       </div>
-    </div>
+    ) : (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-bold text-foreground">
+            Pantauan Lereng 3D — G.{" "}
+            {radarData?.volcano.name ?? selectedVolcanoCode} (
+            {selectedVolcanoCode})
+          </p>
+          <a
+            href={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-bold text-primary hover:bg-muted"
+          >
+            Buka Layar Penuh /3d ↗
+          </a>
+        </div>
+        <div className="overflow-hidden rounded-[24px] border border-border bg-ink shadow-card">
+          <iframe
+            title={`Pantauan 3D Gunung ${selectedVolcanoCode}`}
+            src={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}&embed=1`}
+            className="h-[640px] w-full border-0"
+          />
+        </div>
+      </div>
+    );
+
+  const mobileSubPageContent =
+    mobileActiveSubPage === "operators" && isAdmin ? (
+      <OperatorPicUsersView
+        isAdmin={isAdmin}
+        currentOperatorId={operator.id}
+        onUnauthorized={() => {
+          setOperator(null);
+        }}
+      />
+    ) : null;
+
+  const mobileCriticalVolcanoes = (overview?.critical_volcanoes ?? []).map(
+    (v) => ({
+      code: v.code,
+      name: v.name,
+      officialStatusLabel: v.official_status_label,
+      officialStatusLevel: v.official_status_level,
+      hasDrill: v.active_drill !== null,
+    }),
   );
+
+  const mobileRadarBadgeCount = radarData?.privacy_locked
+    ? 0
+    : (radarData?.stats?.by_bucket.need_help_active ?? 0);
 
   return (
     <>
@@ -426,7 +488,11 @@ export function OperatorPortalApp({
 
       <OperatorDashboardShell
         activeTab={activeTab}
-        onTabChange={handleTabChange}
+        onTabChange={(tab) => {
+          setMobileActiveSubPage(null);
+          setMobileHideBottomNav(false);
+          handleTabChange(tab);
+        }}
         operatorLabel={`${operator.display_name} · ${isAdmin ? "Admin" : "Operator"}`}
         canManageDrill={isAdmin}
         drillActive={Boolean(activeDrill)}
@@ -437,6 +503,21 @@ export function OperatorPortalApp({
         onLogout={() => void handleLogout()}
         dataMode={dataMode}
         updatedAt={updatedAt}
+        mobileVolcanoOptions={volcanoOptions}
+        mobileSelectedVolcanoCode={selectedVolcanoCode}
+        onMobileSelectVolcano={handleSelectVolcano}
+        mobileCriticalVolcanoes={mobileCriticalVolcanoes}
+        mobileRadarBadgeCount={mobileRadarBadgeCount}
+        mobileDisposisiBadgeCount={disposisiBadgeCount}
+        mobileSseConnected={sseConnected}
+        mobileHideBottomNav={mobileHideBottomNav}
+        mobileActiveSubPage={mobileActiveSubPage}
+        onMobileOpenSubPage={setMobileActiveSubPage}
+        mobileSubPageContent={mobileSubPageContent}
+        mobileOperatorName={operator.display_name}
+        mobileOperatorRole={isAdmin ? "Admin" : "Operator"}
+        mobileDrillVolcanoPlainName={activeDrillVolcano?.name}
+        mobileDrillOfficialStatus={activeDrillVolcano?.official_status_label}
         panels={{
           radar: radarPanel,
           disposisi: disposisiPanel,
