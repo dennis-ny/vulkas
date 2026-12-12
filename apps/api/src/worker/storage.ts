@@ -632,9 +632,9 @@ export function createPrismaSyncStorage(
             },
           });
 
-          proposed += 1;
+                    proposed += 1;
         }
-      });
+      }, { maxWait: 10_000, timeout: 60_000 });
 
       return {
         queuedBackfill,

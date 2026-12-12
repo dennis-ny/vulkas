@@ -282,6 +282,7 @@ export interface PublicRecommendationAssignment {
   actions: string[];
   approved_on: string | null;
   under_review: boolean;
+  verified: boolean;
 }
 
 export interface PublicRecommendationItem {
@@ -712,8 +713,8 @@ function buildPublicActions(
 
 /**
  * Allowlist ketat untuk respons publik (Bagian 7.11 & AC-12).
- * Tidak pernah menyertakan priority, sla, reason, note, origin, model, nama operator,
- * maupun penugasan berstatus `proposed`.
+ * Tidak pernah menyertakan priority, sla, reason, note, origin, model, nama operator.
+ * Penugasan `proposed` (usulan AI) ikut tampil dengan verified: false.
  */
 export function toPublicRecommendationItem(
   rec: PicOpsRecommendationRecord,
@@ -722,9 +723,7 @@ export function toPublicRecommendationItem(
 ): PublicRecommendationItem {
   let publicAssignment: PublicRecommendationAssignment | null = null;
 
-  if (
-    assignment &&
-    (assignment.status === "approved" || assignment.status === "needs_review")
+  if (assignment && (assignment.status === "approved" || assignment.status === "needs_review" || assignment.status === "proposed")
   ) {
     const primary = agencyMap.get(assignment.primaryAgencyId);
     publicAssignment = {
@@ -739,7 +738,8 @@ export function toPublicRecommendationItem(
       approved_on: assignment.approvedAt
         ? wibDateKey(assignment.approvedAt.getTime())
         : null,
-      under_review: assignment.status === "needs_review",
+            under_review: assignment.status === "needs_review",
+      verified: assignment.status !== "proposed",
     };
   }
 

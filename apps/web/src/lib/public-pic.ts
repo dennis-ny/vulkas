@@ -36,6 +36,7 @@ export interface PublicRecommendationAssignment {
   actions: string[];
   approved_on: string | null;
   under_review: boolean;
+  verified: boolean;
 }
 
 export interface PublicRecommendationItem {

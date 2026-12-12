@@ -339,13 +339,22 @@ export function PublicRecommendationsTab({
                   <div className="mt-auto rounded-[18px] border border-border bg-muted/40 p-3 text-xs">
                     {item.assignment ? (
                       <div className="space-y-2">
-                        {item.assignment.under_review && (
+                                                {item.assignment.under_review && (
                           <div className="flex items-start gap-1.5 rounded-[12px] border border-warning/60 bg-warning-soft px-2.5 py-1.5 font-semibold text-foreground">
                             <Info
                               className="mt-0.5 size-3.5 shrink-0"
                               aria-hidden="true"
                             />
                             <span>{PUBLIC_UNDER_REVIEW_TEXT}</span>
+                          </div>
+                        )}
+                        {!item.assignment.verified && (
+                          <div className="flex items-start gap-1.5 rounded-[12px] border border-warning/60 bg-warning-soft px-2.5 py-1.5 font-semibold text-foreground">
+                            <Info
+                              className="mt-0.5 size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Usulan otomatis, belum diverifikasi operator</span>
                           </div>
                         )}
                         <div className="flex items-start gap-1.5">
