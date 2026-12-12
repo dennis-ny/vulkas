@@ -8,9 +8,20 @@ export {
   type OperatorDrillModalProps,
 } from "./OperatorDrillModal";
 export {
+  OperatorLoginPage,
+  type OperatorLoginPageProps,
   OperatorLoginScreen,
   type OperatorLoginScreenProps,
 } from "./OperatorLoginScreen";
+export {
+  OperatorPicQueueView,
+  type OperatorPicQueueViewProps,
+} from "./OperatorPicQueueView";
+export {
+  OperatorPicView,
+  type OperatorPicViewProps,
+  type PicSubViewId,
+} from "./OperatorPicView";
 export {
   OperatorPinDetailPanel,
   type OperatorPinDetailPanelProps,

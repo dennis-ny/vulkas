@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataSourceMode } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
 import {
+  buildOperatorLoginUrl,
   fetchAllVolcanoSelectorOptions,
   fetchOperatorMe,
   fetchOperatorRadarVolcano,
@@ -19,7 +20,7 @@ import {
   type OperatorTabId,
 } from "./OperatorDashboardShell";
 import { OperatorDrillModal } from "./OperatorDrillModal";
-import { OperatorLoginScreen } from "./OperatorLoginScreen";
+import { OperatorPicView } from "./OperatorPicView";
 import { OperatorRadarView } from "./OperatorRadarView";
 
 export interface OperatorPortalAppProps {
@@ -110,6 +111,14 @@ export function OperatorPortalApp({
       active = false;
     };
   }, []);
+
+  // Alihkan otomatis ke /operator/masuk bila belum login atau sesi berakhir
+  useEffect(() => {
+    if (!authChecked || operator) return;
+    if (typeof window === "undefined") return;
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    window.location.replace(buildOperatorLoginUrl(currentPath));
+  }, [authChecked, operator]);
 
   const loadVolcanoRadar = useCallback(async (code: string) => {
     if (!code) return;
@@ -317,6 +326,9 @@ export function OperatorPortalApp({
     setOverview(null);
     setRadarData(null);
     hasAutoSelectedRef.current = false;
+    if (typeof window !== "undefined") {
+      window.location.replace("/operator/masuk");
+    }
   }
 
   if (!authChecked) {
@@ -329,17 +341,15 @@ export function OperatorPortalApp({
 
   if (!operator) {
     return (
-      <>
-        <Toaster />
-        <OperatorLoginScreen
-          updatedAt={updatedAt}
-          dataMode={dataMode}
-          onSuccess={(loggedIn) => {
-            hasAutoSelectedRef.current = false;
-            setOperator(loggedIn);
-          }}
-        />
-      </>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-4 text-center text-sm font-semibold text-muted-foreground">
+        <p>Mengalihkan ke halaman masuk operator...</p>
+        <a
+          href="/operator/masuk"
+          className="text-xs font-bold text-primary hover:underline"
+        >
+          Klik di sini jika tidak dialihkan otomatis
+        </a>
+      </div>
     );
   }
 
@@ -366,6 +376,19 @@ export function OperatorPortalApp({
         handleTabChange("pantauan-3d");
       }}
       onRefresh={() => void loadOverviewAndSelected(selectedVolcanoCode)}
+    />
+  );
+
+  const disposisiPanel = (
+    <OperatorPicView
+      isAdmin={isAdmin}
+      onUnauthorized={() => {
+        setOperator(null);
+      }}
+      onSourcesChange={(sources) => {
+        setUpdatedAt(sources.updated_at);
+        setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
+      }}
     />
   );
 
@@ -415,6 +438,7 @@ export function OperatorPortalApp({
         updatedAt={updatedAt}
         panels={{
           radar: radarPanel,
+          disposisi: disposisiPanel,
           "pantauan-3d": pantauan3dPanel,
         }}
       />

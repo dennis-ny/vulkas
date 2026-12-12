@@ -1,0 +1,14 @@
+---
+import { OperatorLoginPage } from "@/components/operator";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const builtAt = new Date().toISOString();
+---
+
+<BaseLayout title="Masuk Dasbor Operator — VULKAS">
+  <OperatorLoginPage
+    client:load
+    initialUpdatedAt={builtAt}
+    initialDataMode="snapshot"
+  />
+</BaseLayout>

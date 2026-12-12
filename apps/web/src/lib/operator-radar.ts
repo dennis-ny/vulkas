@@ -485,6 +485,48 @@ export function parseOperatorSseEvent(
   return null;
 }
 
+// ---------- Redirect & Auth Helpers ----------
+
+const DEFAULT_OPERATOR_NEXT = "/operator";
+
+/**
+ * Validasi parameter `?next=` agar hanya mengizinkan path internal relatif
+ * yang aman dari serangan open-redirect (`//evil.com`, `https://`, `/\`, dll).
+ */
+export function sanitizeNextPath(
+  rawNext: string | null | undefined,
+  fallback: string = DEFAULT_OPERATOR_NEXT,
+): string {
+  if (!rawNext || typeof rawNext !== "string") return fallback;
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith("/")) return fallback;
+  if (trimmed.startsWith("//") || trimmed.startsWith("/\\")) return fallback;
+  if (/^\/%(?:2f|5c)/i.test(trimmed)) return fallback;
+  if (trimmed.includes("\\") || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(trimmed, "https://vulkas.local");
+    if (parsed.origin !== "https://vulkas.local") return fallback;
+    if (!parsed.pathname.startsWith("/")) return fallback;
+    if (
+      parsed.pathname === "/operator/masuk" ||
+      parsed.pathname === "/operator/masuk/"
+    ) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export function buildOperatorLoginUrl(currentPathAndSearch?: string): string {
+  const safeNext = sanitizeNextPath(currentPathAndSearch, DEFAULT_OPERATOR_NEXT);
+  return `/operator/masuk?next=${encodeURIComponent(safeNext)}`;
+}
+
 // ---------- API Client Helpers (100% same-origin /api/*) ----------
 
 export async function fetchOperatorMe(): Promise<
@@ -509,12 +551,20 @@ export async function fetchOperatorMe(): Promise<
   }
 }
 
+export type LoginOperatorResult =
+  | { ok: true; operator: OperatorUserDto }
+  | {
+      ok: false;
+      status: number;
+      rateLimited: boolean;
+      retryAfterSec?: number;
+      message: string;
+    };
+
 export async function loginOperator(input: {
   username: string;
   password: string;
-}): Promise<
-  { ok: true; operator: OperatorUserDto } | { ok: false; message: string }
-> {
+}): Promise<LoginOperatorResult> {
   try {
     const res = await fetch("/api/operator/auth/login", {
       method: "POST",
@@ -527,14 +577,30 @@ export async function loginOperator(input: {
     });
     const body = (await res.json().catch(() => null)) as {
       operator?: OperatorUserDto;
+      error?: string;
       message?: string;
     } | null;
+
+    if (res.status === 429) {
+      const retryHeader = Number(res.headers.get("Retry-After") ?? "900");
+      const retryAfterSec =
+        Number.isFinite(retryHeader) && retryHeader > 0 ? retryHeader : 900;
+      return {
+        ok: false,
+        status: 429,
+        rateLimited: true,
+        retryAfterSec,
+        message: "Terlalu banyak percobaan. Coba lagi dalam 15 menit.",
+      };
+    }
 
     if (!res.ok || !body?.operator) {
       return {
         ok: false,
+        status: res.status,
+        rateLimited: false,
         message:
-          body?.message ?? "Gagal masuk. Periksa nama pengguna dan kata sandi.",
+          body?.message ?? "Nama pengguna atau kata sandi salah.",
       };
     }
 
@@ -542,6 +608,8 @@ export async function loginOperator(input: {
   } catch {
     return {
       ok: false,
+      status: 0,
+      rateLimited: false,
       message: "Tidak dapat terhubung ke server Pusdalops.",
     };
   }
