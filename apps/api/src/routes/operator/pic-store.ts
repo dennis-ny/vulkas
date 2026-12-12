@@ -149,9 +149,11 @@ export interface RecommendationListItem {
   official_status_since: string | null;
   volcano_code: string | null;
   magnitude: number | null;
+  depth_km: number | null;
   tsunami_potential: boolean | null;
   published_at: string;
   published_tz: string | null;
+  recommendation_snippet: string;
   priority: WorkPriority;
   is_current: boolean;
   fetched_at: string;
@@ -170,6 +172,8 @@ export interface RecommendationListItem {
     assigned_point_count: number;
     extra_action_count: number;
     version: number;
+    approved_by_name: string | null;
+    approved_at: string | null;
     updated_at: string;
   } | null;
 }
@@ -179,6 +183,7 @@ export interface RecommendationListResult {
   counts: {
     by_queue: Record<RecommendationQueueFilter, number>;
     by_category: Record<RecommendationCategory, number>;
+    proposed_critical_high: number;
   };
   page: number;
   page_size: number;
@@ -454,6 +459,12 @@ function computePicSources(
     }),
     pic_disclaimer: PIC_DISCLAIMER,
   };
+}
+
+function buildRecommendationSnippet(text: string, maxLen = 280): string {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (normalized.length <= maxLen) return normalized;
+  return `${normalized.slice(0, maxLen - 1).trimEnd()}…`;
 }
 
 function getEffectiveQueueKey(
@@ -778,6 +789,7 @@ export function createPrismaOperatorPicStore(
         GERAKAN_TANAH: 0,
         GEMPA_BUMI: 0,
       };
+      let proposedCriticalHigh = 0;
 
       const normalizedEntries = rows.map((r) => {
         const rec: PicRecommendationRow = {
@@ -809,9 +821,16 @@ export function createPrismaOperatorPicStore(
         const assignment = r.assignment ? mapPrismaAssignment(r.assignment) : null;
         const inQueue = Boolean(r.proposalQueue);
         const queueKey = getEffectiveQueueKey(assignment, inQueue);
+        const effPriority = assignment?.priority ?? rec.priority;
 
         countsByQueue[queueKey] += 1;
         countsByCategory[rec.category] += 1;
+        if (
+          queueKey === "proposed" &&
+          (effPriority === "Kritis" || effPriority === "Tinggi")
+        ) {
+          proposedCriticalHigh += 1;
+        }
 
         return { rec, assignment, inQueue, queueKey };
       });
@@ -863,6 +882,9 @@ export function createPrismaOperatorPicStore(
       const total = filtered.length;
       const start = (params.page - 1) * PIC_PAGE_SIZE;
       const paged = filtered.slice(start, start + PIC_PAGE_SIZE);
+      const approvedByNames = await loadOperatorNames(
+        paged.map((entry) => entry.assignment?.approvedBy),
+      );
 
       const items: RecommendationListItem[] = paged.map(
         ({ rec, assignment, inQueue }) => ({
@@ -876,9 +898,13 @@ export function createPrismaOperatorPicStore(
           official_status_since: rec.officialStatusSince,
           volcano_code: rec.volcanoCode,
           magnitude: rec.magnitude,
+          depth_km: rec.depthKm,
           tsunami_potential: rec.tsunamiPotential,
           published_at: rec.publishedAt.toISOString(),
           published_tz: rec.publishedTz,
+          recommendation_snippet: buildRecommendationSnippet(
+            rec.recommendationText,
+          ),
           priority: assignment?.priority ?? rec.priority,
           is_current: rec.isCurrent,
           fetched_at: rec.fetchedAt.toISOString(),
@@ -902,6 +928,12 @@ export function createPrismaOperatorPicStore(
                 assigned_point_count: assignment.pointOwners.filter(Boolean).length,
                 extra_action_count: assignment.extraActions.length,
                 version: assignment.version,
+                approved_by_name: assignment.approvedBy
+                  ? (approvedByNames.get(assignment.approvedBy) ?? null)
+                  : null,
+                approved_at: assignment.approvedAt
+                  ? assignment.approvedAt.toISOString()
+                  : null,
                 updated_at: assignment.updatedAt.toISOString(),
               }
             : null,
@@ -913,6 +945,7 @@ export function createPrismaOperatorPicStore(
         counts: {
           by_queue: countsByQueue,
           by_category: countsByCategory,
+          proposed_critical_high: proposedCriticalHigh,
         },
         page: params.page,
         page_size: PIC_PAGE_SIZE,
@@ -1516,6 +1549,7 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
         GERAKAN_TANAH: 0,
         GEMPA_BUMI: 0,
       };
+      let proposedCriticalHigh = 0;
 
       const entries: Array<{
         rec: PicRecommendationRow;
@@ -1529,10 +1563,17 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
         const assignment = assignments.get(rec.id) ?? null;
         const inQueue = proposalQueue.has(rec.id);
         const queueKey = getEffectiveQueueKey(assignment, inQueue);
+        const effPriority = assignment?.priority ?? rec.priority;
 
         countsByQueue[queueKey] += 1;
         countsByQueue.all += 1;
         countsByCategory[rec.category] += 1;
+        if (
+          queueKey === "proposed" &&
+          (effPriority === "Kritis" || effPriority === "Tinggi")
+        ) {
+          proposedCriticalHigh += 1;
+        }
         entries.push({ rec, assignment, inQueue, queueKey });
       }
 
@@ -1582,6 +1623,7 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
       const total = filtered.length;
       const start = (params.page - 1) * PIC_PAGE_SIZE;
       const paged = filtered.slice(start, start + PIC_PAGE_SIZE);
+      const opNames = operatorNameMap();
 
       return {
         items: paged.map(({ rec, assignment, inQueue }) => ({
@@ -1595,9 +1637,13 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
           official_status_since: rec.officialStatusSince,
           volcano_code: rec.volcanoCode,
           magnitude: rec.magnitude,
+          depth_km: rec.depthKm,
           tsunami_potential: rec.tsunamiPotential,
           published_at: rec.publishedAt.toISOString(),
           published_tz: rec.publishedTz,
+          recommendation_snippet: buildRecommendationSnippet(
+            rec.recommendationText,
+          ),
           priority: assignment?.priority ?? rec.priority,
           is_current: rec.isCurrent,
           fetched_at: rec.fetchedAt.toISOString(),
@@ -1621,6 +1667,12 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
                 assigned_point_count: assignment.pointOwners.filter(Boolean).length,
                 extra_action_count: assignment.extraActions.length,
                 version: assignment.version,
+                approved_by_name: assignment.approvedBy
+                  ? (opNames.get(assignment.approvedBy) ?? null)
+                  : null,
+                approved_at: assignment.approvedAt
+                  ? assignment.approvedAt.toISOString()
+                  : null,
                 updated_at: assignment.updatedAt.toISOString(),
               }
             : null,
@@ -1628,6 +1680,7 @@ export function createMemoryOperatorPicStore(): MemoryOperatorPicStore {
         counts: {
           by_queue: countsByQueue,
           by_category: countsByCategory,
+          proposed_critical_high: proposedCriticalHigh,
         },
         page: params.page,
         page_size: PIC_PAGE_SIZE,

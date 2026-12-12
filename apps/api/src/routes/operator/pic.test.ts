@@ -393,8 +393,17 @@ describe("PIC-02: Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edi
     });
     expect(listRes.status).toBe(200);
     const listBody = (await listRes.json()) as {
-      items: Array<{ id: string }>;
-      counts: { by_queue: Record<string, number>; by_category: Record<string, number> };
+      items: Array<{
+        id: string;
+        depth_km: number | null;
+        recommendation_snippet: string;
+        assignment: { approved_by_name: string | null; approved_at: string | null } | null;
+      }>;
+      counts: {
+        by_queue: Record<string, number>;
+        by_category: Record<string, number>;
+        proposed_critical_high: number;
+      };
       total: number;
       sources: unknown;
     };
@@ -405,6 +414,10 @@ describe("PIC-02: Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edi
       "GT-001",
       "GEMPA-001",
     ]);
+    expect(listBody.items[1]?.recommendation_snippet).toContain(
+      "Tidak beraktivitas dalam radius 5 km",
+    );
+    expect(listBody.items[3]?.depth_km).toBe(15);
     expect(listBody.counts.by_queue).toEqual({
       needs_review: 1,
       proposed: 1,
@@ -418,6 +431,7 @@ describe("PIC-02: Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edi
       GERAKAN_TANAH: 1,
       GEMPA_BUMI: 1,
     });
+    expect(listBody.counts.proposed_critical_high).toBe(1);
     expect(sourcesSchema.safeParse(listBody.sources).success).toBe(true);
 
     // Multi-category + agency + q filter

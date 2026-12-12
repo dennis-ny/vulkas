@@ -497,7 +497,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Sel `=SUM(A1)` pada ekspor CSV ter-escape menjadi `'=SUM(A1)`, dan respons endpoint publik terbukti bersih dari seluruh field internal operator.
 
-### - [ ] PIC-04: [PIC-UI Operator] Halaman Login Pusdalops & Dasbor Antrean Rekomendasi (`S-01` & `S-02`)
+### - [x] PIC-04: [PIC-UI Operator] Halaman Login Pusdalops & Dasbor Antrean Rekomendasi (`S-01` & `S-02`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #94 | **Branch:** `feat/PIC-04-operator-login-pic-queue-ui` | **Depends on:** `SETUP-08, CORE-08, PIC-02`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-01`, `S-02`, Bagian 6), `docs/rekomendasi/pic-dispatch-stitch-prompts.md`
 - **Tujuan Singkat:** Membangun pintu masuk login operator (`/operator/masuk`) serta tampilan daftar antrean rekomendasi & ringkasan kerja di tab *Disposisi Rekomendasi & PIC*.
