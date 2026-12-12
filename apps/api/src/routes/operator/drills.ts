@@ -26,6 +26,9 @@ const startDrillBodySchema = z
         message: "Durasi simulasi latihan harus 5, 10, atau 15 menit.",
       }),
     }),
+    mode: z.enum(["real", "simulated"]).optional().default("real"),
+    simulated_count: z.number().int().min(4).max(30).optional().default(16),
+    broadcast_all: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -43,6 +46,7 @@ export interface DrillEmergencyAlertEvent {
   official_status_label: string;
   started_at: string;
   expires_at: string;
+  broadcast_all?: boolean;
 }
 
 export interface DrillEmergencyClearedEvent {
@@ -139,6 +143,8 @@ export function createOperatorDrillsRoutes(
         triggeredBy: actor.id,
         triggeredByName: actor.displayName,
         durationMinutes: body.duration_minutes,
+        mode: body.mode,
+        simulatedCount: body.simulated_count,
         now: nowDate,
       });
 
@@ -167,6 +173,7 @@ export function createOperatorDrillsRoutes(
         official_status_label: volcano.statusLabel,
         started_at: drill.startedAt.toISOString(),
         expires_at: drill.expiresAt.toISOString(),
+        broadcast_all: body.broadcast_all,
       };
 
       const drillChangedEvent: DrillChangedEvent = {
@@ -208,6 +215,8 @@ export function createOperatorDrillsRoutes(
             official_status_label: volcano.statusLabel,
           },
           closed_previous_drill_ids: closedDrillIds,
+          mode: body.mode,
+          simulated_devices_created: started.simulatedDevicesCreated ?? 0,
           sources,
         },
         201,

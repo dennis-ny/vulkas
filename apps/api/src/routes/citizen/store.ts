@@ -140,6 +140,7 @@ export interface CitizenStore {
   listPushSubscribersByVolcano(
     volcanoCode: string,
   ): Promise<PushSubscriberRecord[]>;
+  listAllPushSubscribers?(): Promise<PushSubscriberRecord[]>;
   deleteDevice(id: string): Promise<void>;
 
   listVolcanoesWithRecommendations(): Promise<VolcanoCacheRecord[]>;
@@ -283,6 +284,42 @@ export function createPrismaCitizenStore(
             deviceId: row.id,
             publicTag: row.publicTag,
             nearestVolcanoCode: row.nearestVolcanoCode,
+            distanceKm: row.distanceKm,
+            pushEndpoint: row.pushEndpoint,
+            pushP256dh: row.pushP256dh,
+            pushAuth: row.pushAuth,
+          },
+        ];
+      });
+    },
+
+    async listAllPushSubscribers() {
+      const rows = await db.citizenDevice.findMany({
+        where: {
+          pushEndpoint: { not: null },
+          pushP256dh: { not: null },
+          pushAuth: { not: null },
+        },
+        select: {
+          id: true,
+          publicTag: true,
+          nearestVolcanoCode: true,
+          distanceKm: true,
+          pushEndpoint: true,
+          pushP256dh: true,
+          pushAuth: true,
+        },
+      });
+
+      return rows.flatMap((row) => {
+        if (!row.pushEndpoint || !row.pushP256dh || !row.pushAuth) {
+          return [];
+        }
+        return [
+          {
+            deviceId: row.id,
+            publicTag: row.publicTag,
+            nearestVolcanoCode: row.nearestVolcanoCode ?? "ALL",
             distanceKm: row.distanceKm,
             pushEndpoint: row.pushEndpoint,
             pushP256dh: row.pushP256dh,
@@ -588,6 +625,24 @@ export function createMemoryCitizenStore(options?: {
             deviceId: device.id,
             publicTag: device.publicTag,
             nearestVolcanoCode: device.nearestVolcanoCode,
+            distanceKm: device.distanceKm,
+            pushEndpoint: device.pushEndpoint,
+            pushP256dh: device.pushP256dh,
+            pushAuth: device.pushAuth,
+          });
+        }
+      }
+      return list;
+    },
+
+    async listAllPushSubscribers() {
+      const list: PushSubscriberRecord[] = [];
+      for (const device of devices.values()) {
+        if (device.pushEndpoint && device.pushP256dh && device.pushAuth) {
+          list.push({
+            deviceId: device.id,
+            publicTag: device.publicTag,
+            nearestVolcanoCode: device.nearestVolcanoCode ?? "ALL",
             distanceKm: device.distanceKm,
             pushEndpoint: device.pushEndpoint,
             pushP256dh: device.pushP256dh,

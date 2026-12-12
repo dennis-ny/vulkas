@@ -54,6 +54,10 @@ export interface SseBroadcastHub {
     event: CitizenSseEventName,
     payload: unknown,
   ): number;
+  broadcastToAllCitizens(
+    event: CitizenSseEventName,
+    payload: unknown,
+  ): number;
   broadcastToOperators(event: OperatorSseEventName, payload: unknown): number;
   stats(): SseHubStats;
 }
@@ -205,6 +209,24 @@ export function createSseBroadcastHub(): SseBroadcastHub {
 
       let delivered = 0;
       for (const sub of Array.from(bucket)) {
+        if (deliverSafely(sub.id, sub.send, msg, removeCitizen)) {
+          delivered += 1;
+        }
+      }
+      return delivered;
+    },
+
+    broadcastToAllCitizens(event, payload) {
+      if (citizenById.size === 0) return 0;
+
+      const msg: SseMessage = {
+        id: nextEventId(),
+        event,
+        data: JSON.stringify(payload),
+      };
+
+      let delivered = 0;
+      for (const sub of Array.from(citizenById.values())) {
         if (deliverSafely(sub.id, sub.send, msg, removeCitizen)) {
           delivered += 1;
         }

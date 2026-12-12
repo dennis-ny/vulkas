@@ -720,9 +720,14 @@ export async function fetchAllVolcanoSelectorOptions(): Promise<{
   };
 }
 
+export type DrillParticipantMode = "real" | "simulated";
+
 export async function startOperatorDrill(input: {
   volcano_code: string;
   duration_minutes: 5 | 10 | 15;
+  mode?: DrillParticipantMode;
+  simulated_count?: number;
+  broadcast_all?: boolean;
 }): Promise<{ ok: true; drillId: string } | { ok: false; message: string }> {
   try {
     const res = await fetch("/api/operator/drills", {
