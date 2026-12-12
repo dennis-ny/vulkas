@@ -114,7 +114,7 @@ function boundsAround(
 
 function viewFor(maxExtentKm: number | null | undefined) {
   const extent = Math.max(maxExtentKm ?? 0, 1.5);
-  const zoom = clamp(13.6 - Math.log2(extent / 2), 10.8, 13.6);
+  const zoom = clamp(13.2 - Math.log2(extent / 2), 10.0, 13.0);
   return { zoom, pitch: 60, bearing: 0 };
 }
 
@@ -464,7 +464,7 @@ export function createMap3dEngine(
     zoom: 12,
     pitch: 60,
     maxPitch: 75,
-    minZoom: 10.5,
+    minZoom: 9.2,
     maxZoom: 15,
     pixelRatio: defaultPixelRatio,
     fadeDuration: 0,
@@ -1147,8 +1147,8 @@ export function createMap3dEngine(
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
-    // Kotak visual presisi (±19 km), sedangkan tile DEM+basemap diberi margin +6 km agar pinggiran 100% terisi penuh tanpa tepi bergerigi
-    const visualHalfKm = clamp(Math.max(19, (maxExtentKm ?? 0) + 4), 19, 22);
+    // Kotak visual presisi (±26–30 km), sedangkan tile DEM+basemap diberi margin +6 km agar pinggiran 100% terisi penuh
+    const visualHalfKm = clamp(Math.max(26, (maxExtentKm ?? 0) + 8), 26, 30);
     const visualBox = boundsAround(center, visualHalfKm);
     const tileBox = boundsAround(center, visualHalfKm + 6);
     const visualFlat: [number, number, number, number] = [
