@@ -129,7 +129,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test di container (`bun test`) lulus untuk minimal 5 pasangan koordinat Haversine, batas sudut sektor 45°, normalisasi nama, dan penolakan koordinat di luar Indonesia.
 
-### - [ ] SETUP-05: Implementasi Skema Database Prisma Terpadu & Migrasi Awal ke Neon
+### - [x] SETUP-05: Implementasi Skema Database Prisma Terpadu & Migrasi Awal ke Neon
 - **Epic:** `epic:setup` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #62 | **Branch:** `feat/SETUP-05-unified-prisma-schema` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/unified_database_schema.md`
 - **Tujuan Singkat:** Mengunci seluruh tabel database dari ke-4 pilar fitur di `apps/api/prisma/schema.prisma` agar tidak terjadi konflik migrasi saat tim bekerja paralel.
