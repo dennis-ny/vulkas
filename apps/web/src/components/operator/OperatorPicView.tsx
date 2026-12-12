@@ -11,6 +11,7 @@ import {
 import { useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { OperatorPicDetailView } from "./OperatorPicDetailView";
 import { OperatorPicQueueView } from "./OperatorPicQueueView";
 
 export type PicSubViewId =
@@ -111,28 +112,12 @@ export function OperatorPicView({
       )}
 
       {selectedRecId ? (
-        <Card className="border-border">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedRecId(null)}
-              >
-                <ArrowLeft className="size-3.5" aria-hidden="true" />
-                <span>Kembali ke daftar</span>
-              </Button>
-            </div>
-            <CardTitle className="mt-2">
-              Detail Rekomendasi & Penugasan ({selectedRecId})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Tampilan detail 2-kolom (S-03) dan form ubah penugasan (S-05)
-            dikerjakan pada tahap PIC-05 & PIC-06.
-          </CardContent>
-        </Card>
+        <OperatorPicDetailView
+          recommendationId={selectedRecId}
+          onBack={() => setSelectedRecId(null)}
+          onUnauthorized={onUnauthorized}
+          onSourcesChange={onSourcesChange}
+        />
       ) : subView === "queue" ? (
         <OperatorPicQueueView
           onUnauthorized={onUnauthorized}

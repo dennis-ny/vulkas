@@ -1,14 +1,22 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   buildPicDashboardBanners,
   buildRecommendationsQueryString,
+  buildSingleItemShareText,
   DEFAULT_PIC_FILTERS,
+  extractSnapshotComparison,
   extractVolcanoLevelFromStatus,
+  formatAssignmentOriginText,
   formatAssignmentStatusText,
+  formatAuditActionLabel,
   formatEarthquakeStatusText,
+  type PicRecommendationDetailResponse,
   type PicRecommendationListItem,
   PRIORITY_TAG_META,
   reconcileRecommendationsWithPinnedSelection,
+  sanitizeExternalHttpUrl,
 } from "./operator-pic";
 import { buildOperatorLoginUrl, sanitizeNextPath } from "./operator-radar";
 
@@ -245,5 +253,178 @@ describe("PIC-04: Validasi Redirect S-01 & Helper Dasbor Antrean S-02", () => {
         1,
       ),
     ).toBe("queue=proposed&priority=Kritis%2CTinggi&q=Semeru&archived=0&page=1");
+  });
+});
+
+describe("PIC-05: Detail Rekomendasi & Penugasan S-03 (anti-XSS, snapshot, share text)", () => {
+  it("sanitizeExternalHttpUrl hanya menerima http/https dan menolak javascript:/data:", () => {
+    expect(sanitizeExternalHttpUrl("https://magma.esdm.go.id/v1/gunung-api")).toBe(
+      "https://magma.esdm.go.id/v1/gunung-api",
+    );
+    expect(sanitizeExternalHttpUrl("http://localhost:4321/test")).toBe(
+      "http://localhost:4321/test",
+    );
+    expect(sanitizeExternalHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(sanitizeExternalHttpUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(sanitizeExternalHttpUrl("  ")).toBeNull();
+  });
+
+  it("formatAssignmentOriginText & formatAuditActionLabel memformat asal usulan dan riwayat", () => {
+    expect(
+      formatAssignmentOriginText("llm", "gemma3", "2026-12-11T02:40:00.000Z"),
+    ).toBe("Usulan AI (gemma3) · 09.40");
+    expect(
+      formatAssignmentOriginText("rules", null, "2026-12-11T02:40:00.000Z"),
+    ).toBe("Usulan aturan lokal · 09.40");
+    expect(
+      formatAssignmentOriginText("operator", null, "2026-12-11T03:02:00.000Z"),
+    ).toBe("Diubah operator · 10.02");
+
+    expect(
+      formatAuditActionLabel({
+        id: "h-1",
+        at: "2026-12-11T03:03:00.000Z",
+        operator_id: "op-1",
+        operator_name: "Budi",
+        action: "approve",
+        target: "VAR-SMR",
+        detail: null,
+      }),
+    ).toBe("Disetujui Budi 10.03");
+  });
+
+  it("extractSnapshotComparison & buildSingleItemShareText menyusun pembanding dan ringkasan WA", () => {
+    const detail: PicRecommendationDetailResponse = {
+      recommendation: {
+        id: "VAR-SMR",
+        category: "VAR",
+        source_ref: "var-1",
+        title: "G. Semeru (SMR)",
+        location: "Lumajang",
+        province: "Jawa Timur",
+        lat: -8.108,
+        lng: 112.922,
+        official_status: "Level III (Siaga)",
+        official_status_since: "2026-07-15",
+        volcano_code: "SMR",
+        magnitude: null,
+        depth_km: null,
+        tsunami_potential: null,
+        published_at: "2026-12-11T02:30:00.000Z",
+        published_tz: "WIB",
+        reporter: "Pos Pengamatan PVMBG",
+        recommendation_text: "1. Tidak beraktivitas radius 5 km.",
+        recommendation_points: [
+          "Tidak beraktivitas radius 5 km.",
+          "Waspadai lahar Besuk Kobokan.",
+        ],
+        source_url: "https://magma.esdm.go.id/",
+        priority: "Tinggi",
+        content_hash: "hash-new",
+        is_current: true,
+        fetched_at: "2026-12-11T03:00:00.000Z",
+        pending_in_queue: false,
+      },
+      assignment: {
+        recommendation_id: "VAR-SMR",
+        status: "needs_review",
+        origin: "llm",
+        model: "gemma3",
+        based_on_hash: "hash-old",
+        primary_agency_id: "pvmbg",
+        primary_agency: {
+          id: "pvmbg",
+          name: "PVMBG / Badan Geologi",
+          role: "Pemantauan Aktivitas Geologi",
+          max_capacity: 25,
+          active: true,
+        },
+        support_agency_ids: ["polri"],
+        support_agencies: [
+          {
+            id: "polri",
+            name: "Polri (Kepolisian)",
+            role: "Sterilisasi zona",
+            active: true,
+          },
+        ],
+        priority: "Tinggi",
+        sla_target: "Cepat (< 4 jam)",
+        point_owners: ["polri", "pvmbg"],
+        point_owners_resolved: [
+          {
+            index: 1,
+            text: "Tidak beraktivitas radius 5 km.",
+            agency_id: "polri",
+            agency_name: "Polri (Kepolisian)",
+          },
+          {
+            index: 2,
+            text: "Waspadai lahar Besuk Kobokan.",
+            agency_id: "pvmbg",
+            agency_name: "PVMBG / Badan Geologi",
+          },
+        ],
+        extra_actions: [
+          {
+            agency_id: "dinkes",
+            agency_name: "Kemenkes / Dinas Kesehatan",
+            text: "Siapkan masker di posko.",
+            added_by: "Budi",
+          },
+        ],
+        reason: "Radius 5 km perlu sterilisasi.",
+        note: null,
+        approved_snapshot: {
+          official_status: "Level III (Siaga)",
+          recommendation_points: ["Tidak beraktivitas radius 3 km."],
+        },
+        version: 2,
+        approved_by: "op-1",
+        approved_by_name: "Budi",
+        approved_at: "2026-12-10T03:00:00.000Z",
+        updated_by: "op-1",
+        updated_by_name: "Budi",
+        updated_at: "2026-12-11T02:40:00.000Z",
+      },
+      primary_workload: {
+        agency_id: "pvmbg",
+        name: "PVMBG / Badan Geologi",
+        max_capacity: 25,
+        active_count: 26,
+        over_capacity: true,
+      },
+      history: [],
+      sources: {
+        provider: "MAGMA Indonesia, PVMBG",
+        mode: "SNAPSHOT LOKAL",
+        updated_at: "2026-12-11T03:00:00.000Z",
+        stale: false,
+        stale_sources: [],
+        disclaimer: "Aplikasi ini bukan merupakan kanal peringatan resmi PVMBG.",
+        pic_disclaimer:
+          "Pembagian penanggung jawab ini adalah alat bantu koordinasi, bukan perintah resmi dari instansi yang disebut.",
+      },
+    };
+
+    const snap = extractSnapshotComparison(detail.assignment);
+    expect(snap).not.toBeNull();
+    expect(snap?.oldPoints).toEqual(["Tidak beraktivitas radius 3 km."]);
+
+    const shareText = buildSingleItemShareText(detail);
+    expect(shareText).toContain("*G. Semeru (SMR)*");
+    expect(shareText).toContain("(usulan, belum disetujui)");
+    expect(shareText).toContain("1. [Polri (Kepolisian)] Tidak beraktivitas radius 5 km.");
+    expect(shareText).toContain("Sumber: MAGMA Indonesia, PVMBG");
+  });
+
+  it("AC: OperatorPicDetailView merender teks resmi tanpa innerHTML/dangerouslySetInnerHTML maupun line-clamp", () => {
+    const src = readFileSync(
+      join(import.meta.dir, "../components/operator/OperatorPicDetailView.tsx"),
+      "utf8",
+    );
+    expect(src).not.toContain("dangerouslySetInnerHTML");
+    expect(src).not.toMatch(/\.innerHTML\s*=/);
+    expect(src).not.toContain("line-clamp");
   });
 });

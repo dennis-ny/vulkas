@@ -14,6 +14,10 @@ export {
   type OperatorLoginScreenProps,
 } from "./OperatorLoginScreen";
 export {
+  OperatorPicDetailView,
+  type OperatorPicDetailViewProps,
+} from "./OperatorPicDetailView";
+export {
   OperatorPicQueueView,
   type OperatorPicQueueViewProps,
 } from "./OperatorPicQueueView";
