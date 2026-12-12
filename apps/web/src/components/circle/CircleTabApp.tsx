@@ -11,8 +11,15 @@ import {
   fetchCircleInvite,
   fetchCircleMe,
   fetchCircleState,
+  shouldShowEmergencyReportPrompt,
 } from "@/lib/circle-api";
 import { detectGeolocationPermission } from "@/lib/citizen-api";
+import {
+  CircleCheckinScreen,
+  CircleEmergencyReportScreen,
+  CircleSafetyStatusScreen,
+  CircleWithMemberScreen,
+} from "./CircleCheckinAndStatusScreens";
 import {
   CircleMemberDetailScreen,
   CirclePointSimScreen,
@@ -54,13 +61,17 @@ type CircleViewState =
     }
   | { view: "S-07"; joinedNotice?: string | null }
   | { view: "S-08"; memberId: string }
+  | { view: "S-09" }
+  | { view: "S-10"; initialMemberId?: string }
+  | { view: "S-11"; initialSelectedMemberId?: string }
   | {
       view: "S-17";
       volcanoName: string;
       recommendation: NonNullable<CircleRiskProfileDto["recommendation"]>;
-      returnTo: "S-07" | "S-08";
+      returnTo: "S-07" | "S-08" | "S-18";
       memberId?: string;
     }
+  | { view: "S-18" }
   | { view: "S-19"; returnTo: "S-01" | "S-07" }
   | { view: "S-20"; message?: string };
 
@@ -85,19 +96,25 @@ export function CircleTabApp({
   const [refreshingState, setRefreshingState] = useState(false);
   const [offline, setOffline] = useState(false);
   const [locationDenied, setLocationDenied] = useState(false);
+  const [dismissedEmergencyUntil, setDismissedEmergencyUntil] = useState<
+    string | null
+  >(null);
 
-  const loadFullCircleState = useCallback(async () => {
+  const loadFullCircleState = useCallback(async (): Promise<CircleStateResponse | null> => {
     setRefreshingState(true);
     try {
       const res = await fetchCircleState();
       if (res.ok) {
         setCircleState(res.data);
         setOffline(false);
-      } else if (res.status === 401) {
+        return res.data;
+      }
+      if (res.status === 401) {
         setState({ view: "S-20" });
       } else if (res.status === 0) {
         setOffline(true);
       }
+      return null;
     } finally {
       setRefreshingState(false);
     }
@@ -152,16 +169,34 @@ export function CircleTabApp({
         return;
       }
 
-      await loadFullCircleState();
+      const loaded = await loadFullCircleState();
       if (active) {
-        setState({ view: "S-07" });
+        if (
+          loaded &&
+          shouldShowEmergencyReportPrompt(loaded, dismissedEmergencyUntil)
+        ) {
+          setState({ view: "S-18" });
+        } else {
+          setState({ view: "S-07" });
+        }
       }
     });
 
     return () => {
       active = false;
     };
-  }, [inviteMode, loadFullCircleState]);
+  }, [inviteMode, loadFullCircleState, dismissedEmergencyUntil]);
+
+  // Tampilkan S-18 otomatis jika polling S-07 mendeteksi Mode Darurat baru yang belum dilaporkan
+  useEffect(() => {
+    if (
+      state.view === "S-07" &&
+      circleState &&
+      shouldShowEmergencyReportPrompt(circleState, dismissedEmergencyUntil)
+    ) {
+      setState({ view: "S-18" });
+    }
+  }, [state.view, circleState, dismissedEmergencyUntil]);
 
   // Polling state setiap 30 detik selama S-07/S-08 terbuka & tab terlihat (Bagian 11.2)
   useEffect(() => {
@@ -330,9 +365,97 @@ export function CircleTabApp({
         onBack={() => {
           if (state.returnTo === "S-08" && state.memberId) {
             setState({ view: "S-08", memberId: state.memberId });
+          } else if (state.returnTo === "S-18") {
+            setState({ view: "S-18" });
           } else {
             setState({ view: "S-07" });
           }
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-18" && circleState) {
+    const emergencyRec =
+      circleState.members.find((m) => m.risk_profile?.recommendation)
+        ?.risk_profile?.recommendation ??
+      circleState.fixed_pins.find((p) => p.risk_profile?.recommendation)
+        ?.risk_profile?.recommendation ??
+      null;
+
+    return (
+      <CircleEmergencyReportScreen
+        state={circleState}
+        onSubmitted={async (notice) => {
+          if (circleState.emergency.until) {
+            setDismissedEmergencyUntil(circleState.emergency.until);
+          }
+          await loadFullCircleState();
+          setState({ view: "S-07", joinedNotice: notice });
+        }}
+        onOpenRecommendation={
+          emergencyRec
+            ? () =>
+                setState({
+                  view: "S-17",
+                  volcanoName:
+                    circleState.emergency.volcano_name ?? "Gunung Api",
+                  recommendation: emergencyRec,
+                  returnTo: "S-18",
+                })
+            : undefined
+        }
+        onLater={() => {
+          setDismissedEmergencyUntil(
+            circleState.emergency.until ?? "dismissed",
+          );
+          setState({ view: "S-07" });
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-09" && circleState) {
+    return (
+      <CircleCheckinScreen
+        fixedPins={circleState.fixed_pins}
+        locationDenied={locationDenied}
+        onLocationDeniedChange={setLocationDenied}
+        onBack={() => setState({ view: "S-07" })}
+        onSuccess={async (notice) => {
+          await loadFullCircleState();
+          setState({ view: "S-07", joinedNotice: notice });
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-10" && circleState) {
+    return (
+      <CircleSafetyStatusScreen
+        members={circleState.members}
+        meId={circleState.me.id}
+        initialMemberId={state.initialMemberId}
+        onBack={() => setState({ view: "S-07" })}
+        onSuccess={async (notice) => {
+          await loadFullCircleState();
+          setState({ view: "S-07", joinedNotice: notice });
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-11" && circleState) {
+    return (
+      <CircleWithMemberScreen
+        members={circleState.members}
+        meId={circleState.me.id}
+        meNickname={circleState.me.nickname}
+        initialSelectedMemberId={state.initialSelectedMemberId}
+        onBack={() => setState({ view: "S-07" })}
+        onSuccess={async (notice) => {
+          await loadFullCircleState();
+          setState({ view: "S-07", joinedNotice: notice });
         }}
       />
     );
@@ -366,6 +489,7 @@ export function CircleTabApp({
       return (
         <CircleMemberDetailScreen
           member={selectedMember}
+          isMe={selectedMember.id === circleState.me.id}
           onBack={() => setState({ view: "S-07" })}
           onOpenRecommendation={(volcanoName, rec) =>
             setState({
@@ -375,6 +499,12 @@ export function CircleTabApp({
               returnTo: "S-08",
               memberId: selectedMember.id,
             })
+          }
+          onOpenSafetyStatus={(memberId) =>
+            setState({ view: "S-10", initialMemberId: memberId })
+          }
+          onOpenWithMember={(memberId) =>
+            setState({ view: "S-11", initialSelectedMemberId: memberId })
           }
         />
       );
@@ -422,6 +552,9 @@ export function CircleTabApp({
           });
         }}
         onOpenPointSim={() => setState({ view: "S-19", returnTo: "S-07" })}
+        onOpenCheckin={() => setState({ view: "S-09" })}
+        onOpenSafetyStatus={() => setState({ view: "S-10" })}
+        onOpenWithMember={() => setState({ view: "S-11" })}
       />
     </div>
   );
