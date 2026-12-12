@@ -595,7 +595,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memilih Gunung Semeru menampilkan lingkaran `Radius 5 km` serta sektor `TG 13 km` dan `TG 17 km` lengkap dengan label yang selalu menghadap kamera dan 0 elemen DOM Marker.
 
-### - [ ] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
+### - [x] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #103 | **Branch:** `feat/SIM-05-volcano3d-timeline-ash-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.5 & 15.6), `docs/simulasi_3d/spec-magma-3d.md` (Fitur 3)
 - **Tujuan Singkat:** Memvisualisasikan kolom abu letusan 3D yang melengkung mengikuti arah angin pada kondisi VONA terkini maupun saat memutar ulang riwayat kejadian gunung api.

@@ -32,6 +32,12 @@ import {
   type BasemapId,
   type Map3dEngine,
 } from "./map3d-engine";
+import {
+  Volcano3dTimeline,
+  type AshChipInfo,
+  type TimelineMode,
+} from "./Volcano3dTimeline";
+import type { AshPlumeData } from "@/lib/volcano3d-api";
 
 const LEVEL_GROUPS: readonly { level: VolcanoLevel; label: string }[] = [
   { level: 4, label: "Level IV — Awas" },
@@ -40,16 +46,28 @@ const LEVEL_GROUPS: readonly { level: VolcanoLevel; label: string }[] = [
   { level: 1, label: "Level I — Normal" },
 ];
 
-function readQueryParams(): { code: string | null; embed: boolean } {
-  if (typeof window === "undefined") return { code: null, embed: false };
+function readQueryParams(): {
+  code: string | null;
+  embed: boolean;
+  mode: TimelineMode;
+} {
+  if (typeof window === "undefined") {
+    return { code: null, embed: false, mode: "live" };
+  }
   const params = new URLSearchParams(window.location.search);
   const rawCode = params.get("code")?.trim().toUpperCase() || null;
   const embed = params.get("embed") === "1";
-  return { code: rawCode, embed };
+  const mode: TimelineMode =
+    params.get("mode") === "replay" ? "replay" : "live";
+  return { code: rawCode, embed, mode };
 }
 
 export function Volcano3dPage() {
-  const { code: initialCode, embed } = useMemo(readQueryParams, []);
+  const {
+    code: initialCode,
+    embed,
+    mode: initialTimelineMode,
+  } = useMemo(readQueryParams, []);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<Map3dEngine | null>(null);
@@ -73,6 +91,7 @@ export function Volcano3dPage() {
     "stakeholder_pvmbg:Jabar_Zonasi",
   );
   const [wmsErrorCount, setWmsErrorCount] = useState(0);
+  const [ashChip, setAshChip] = useState<AshChipInfo | null>(null);
 
   // Inisialisasi MapLibre 3D Engine sekali
   useEffect(() => {
@@ -247,6 +266,18 @@ export function Volcano3dPage() {
     setWmsEnabled(true);
     applyWms(true, wmsLayerInput);
   };
+
+  const handleAshChange = useMemo(
+    () => (ash: AshPlumeData | null, chip: AshChipInfo | null) => {
+      setAshChip(chip);
+      const engine = engineRef.current;
+      if (!engine) return;
+      void engine.ready.then(() => {
+        engine.setAsh(ash);
+      });
+    },
+    [],
+  );
 
   const dataMode: DataSourceMode =
     meta?.mode === "LIVE API" ? "live" : "snapshot";
@@ -554,7 +585,7 @@ export function Volcano3dPage() {
               </div>
             </details>
 
-            {/* Legenda Zona Bahaya */}
+            {/* Legenda Zona Bahaya & Abu */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#2a2456] pt-2 text-[11px] text-[#b6b3cc]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block size-2.5 rounded-full bg-[#f65a4b]" />
@@ -564,8 +595,43 @@ export function Volcano3dPage() {
                 <span className="inline-block size-2.5 rounded-full bg-[#f2994a]" />
                 <span>Sektor bahaya</span>
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-full bg-[#7a7169]" />
+                <span>Abu</span>
+              </span>
             </div>
+
+            {/* Ash Chip + Disclaimer Wajib */}
+            {ashChip && (
+              <div
+                id="ash-chip"
+                aria-live="polite"
+                className="rounded-2xl border border-[#fed41e]/40 bg-[#18133d] p-2.5 text-[11px]"
+              >
+                <p className="font-extrabold text-[#fed41e]">
+                  Kolom Abu ±{" "}
+                  {ashChip.ash.above_summit_m.toLocaleString("id-ID")} m
+                </p>
+                <p className="mt-0.5 text-[10px] text-[#e7ecf2]">
+                  {ashChip.contextLabel}
+                  {ashChip.ash.directions.length > 0
+                    ? ` · arah ${ashChip.ash.directions.join(", ")}`
+                    : ""}
+                </p>
+                <p className="mt-1 text-[10px] italic text-[#b6b3cc]">
+                  Koridor = indikasi arah, bukan prakiraan sebaran.
+                </p>
+              </div>
+            )}
           </div>
+
+          {/* Panel Timeline Bawah (Terkini Live vs Replay Riwayat Asli) */}
+          <Volcano3dTimeline
+            volcanoCode={selectedCode}
+            detail={detail}
+            initialMode={initialTimelineMode}
+            onAshChange={handleAshChange}
+          />
         </section>
 
         {/* Panel Samping Informasi Gunung (bisa dilipat) */}
