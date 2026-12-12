@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
@@ -130,6 +131,7 @@ export function CitizenMyRiskMap({
       .then((mod) => {
         if (cancelled || !containerRef.current) return;
         const ml = mod;
+        ml.setWorkerUrl(maplibreWorkerUrl);
         const initialCenter: [number, number] = volcano
           ? [volcano.lng, volcano.lat]
           : userCoords
