@@ -85,6 +85,10 @@ export interface OperatorPicQueueViewProps {
   onOpenRepropose?: (selectedItems: PicRecommendationListItem[]) => void;
   /** Filter instansi awal (misalnya saat diarahkan dari layar Beban Kerja S-06). */
   initialAgencyFilter?: string | null;
+  /** Callback opsional untuk mengirim jumlah badge antrean butuh perhatian ke menubar mobile. */
+  onBadgeCountChange?: (count: number) => void;
+  /** ID rekomendasi yang sedang terbuka di panel detail (untuk sorotan master-detail desktop). */
+  selectedRecommendationId?: string | null;
 }
 
 function getBannerStyleClasses(severity: PicDashboardBanner["severity"]): {
@@ -150,6 +154,8 @@ export function OperatorPicQueueView({
   onOpenExport,
   onOpenRepropose,
   initialAgencyFilter = null,
+  onBadgeCountChange,
+  selectedRecommendationId = null,
 }: OperatorPicQueueViewProps) {
   const [filters, setFilters] = useState<PicQueueFilters>(() => ({
     ...DEFAULT_PIC_FILTERS,
@@ -220,6 +226,11 @@ export function OperatorPicQueueView({
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  useEffect(() => {
+    if (!counts || !onBadgeCountChange) return;
+    onBadgeCountChange(counts.needs_review + counts.pending_approval);
+  }, [counts, onBadgeCountChange]);
 
   const loadAuxData = useCallback(async () => {
     const [agRes, wlRes, sysRes] = await Promise.all([
@@ -601,11 +612,11 @@ export function OperatorPicQueueView({
               <div
                 role="status"
                 className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 rounded-[20px] border px-4 py-3 text-xs",
+                  "flex flex-col gap-3 rounded-[20px] border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between",
                   style.container,
                 )}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
                   <span
                     className={cn(
                       "inline-flex size-7 shrink-0 items-center justify-center rounded-full",
@@ -617,13 +628,13 @@ export function OperatorPicQueueView({
                   <p className="font-bold leading-snug">{primaryBanner.text}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0">
                   {primaryBanner.actionLabel && (
                     <Button
                       type="button"
                       variant={style.btnVariant}
                       size="sm"
-                      className="h-8 px-3.5 text-xs"
+                      className="h-8 flex-1 px-3.5 text-xs sm:flex-initial"
                       onClick={() => handleBannerAction(primaryBanner)}
                     >
                       {primaryBanner.actionLabel}
@@ -633,7 +644,7 @@ export function OperatorPicQueueView({
                     <button
                       type="button"
                       onClick={() => setBannersExpanded((prev) => !prev)}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+                      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground transition-colors hover:bg-muted sm:flex-initial"
                     >
                       <span>
                         {bannersExpanded
@@ -660,11 +671,11 @@ export function OperatorPicQueueView({
                   key={banner.id}
                   role="status"
                   className={cn(
-                    "flex flex-wrap items-center justify-between gap-3 rounded-[20px] border px-4 py-2.5 text-xs",
+                    "flex flex-col gap-2.5 rounded-[20px] border px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3",
                     style.container,
                   )}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
                     <span
                       className={cn(
                         "inline-flex size-7 shrink-0 items-center justify-center rounded-full",
@@ -680,7 +691,7 @@ export function OperatorPicQueueView({
                       type="button"
                       variant={style.btnVariant}
                       size="sm"
-                      className="h-8 px-3.5 text-xs"
+                      className="h-8 w-full px-3.5 text-xs sm:w-auto sm:shrink-0"
                       onClick={() => handleBannerAction(banner)}
                     >
                       {banner.actionLabel}
@@ -692,14 +703,14 @@ export function OperatorPicQueueView({
         </div>
       )}
 
-      {/* 2. 4 Kartu Statistik Antrean (dapat diklik untuk menyaring) */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 2. 4 Kartu Statistik Antrean (2x2 agar rapi di kolom antrean & mobile) */}
+      <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={() => toggleStatQueueFilter("needs_review")}
           aria-pressed={!filters.archived && filters.queue === "needs_review"}
           className={cn(
-            "group flex cursor-pointer flex-col justify-between rounded-[24px] border p-5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "group flex cursor-pointer flex-col justify-between rounded-[20px] border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             !filters.archived && filters.queue === "needs_review"
               ? "border-alert bg-alert text-alert-foreground shadow-floating"
               : "border-border bg-card text-foreground hover:border-alert/60",
@@ -732,7 +743,7 @@ export function OperatorPicQueueView({
           onClick={() => toggleStatQueueFilter("proposed")}
           aria-pressed={!filters.archived && filters.queue === "proposed"}
           className={cn(
-            "group flex cursor-pointer flex-col justify-between rounded-[24px] border p-5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "group flex cursor-pointer flex-col justify-between rounded-[20px] border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             !filters.archived && filters.queue === "proposed"
               ? "border-primary bg-primary text-primary-foreground shadow-floating"
               : "border-border bg-card text-foreground hover:border-primary/60",
@@ -847,8 +858,8 @@ export function OperatorPicQueueView({
 
       {/* 3. Bar Filter & Pencarian */}
       <Card className="border-border/80">
-        <CardContent className="space-y-3 p-4">
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="space-y-3 p-3.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <div className="space-y-1">
               <span className="text-[11px] font-bold text-muted-foreground">
                 Antrean
@@ -1191,15 +1202,20 @@ export function OperatorPicQueueView({
             const assignmentStatusLabel = formatAssignmentStatusText(item);
             const supportCount = item.assignment?.support_agency_names.length ?? 0;
 
+            const isOpenedDetail = selectedRecommendationId === item.id;
+
             return (
               <article
                 key={item.id}
                 data-recommendation-id={item.id}
+                data-active-detail={isOpenedDetail ? "true" : undefined}
                 className={cn(
                   "rounded-[16px] border bg-card p-4 transition-colors sm:p-5",
-                  isChecked
-                    ? "border-primary bg-secondary/25 ring-2 ring-primary/20"
-                    : "border-border hover:border-primary/50",
+                  isOpenedDetail
+                    ? "border-primary bg-primary/5 ring-2 ring-primary/30"
+                    : isChecked
+                      ? "border-primary bg-secondary/25 ring-2 ring-primary/20"
+                      : "border-border hover:border-primary/50",
                 )}
               >
                 <div className="flex items-start gap-3.5">

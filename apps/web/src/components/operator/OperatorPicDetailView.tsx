@@ -104,6 +104,17 @@ export function OperatorPicDetailView({
     void loadDetail();
   }, [loadDetail]);
 
+  useEffect(() => {
+    if (!isEditing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsEditing(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing]);
+
   async function handleApprove() {
     if (!detail?.assignment || approving) return;
     setApproving(true);
@@ -748,13 +759,14 @@ export function OperatorPicDetailView({
             )}
 
             {/* Aksi Operator */}
-            <div className="space-y-3 border-t border-border pt-4">
+            <div className="sticky bottom-0 z-20 -mx-5 space-y-3 border-t border-border bg-card/95 px-5 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:py-0 md:pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 {canApprove && (
                   <Button
                     type="button"
                     variant="primary"
                     size="sm"
+                    className="min-h-12 flex-1 md:min-h-9 md:flex-none"
                     disabled={approving}
                     onClick={() => void handleApprove()}
                   >
@@ -775,6 +787,7 @@ export function OperatorPicDetailView({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="min-h-12 flex-1 md:min-h-9 md:flex-none"
                     onClick={() => {
                       if (onEditAssignment) {
                         onEditAssignment(detail);
