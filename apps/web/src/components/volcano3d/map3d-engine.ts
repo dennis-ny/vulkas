@@ -328,7 +328,7 @@ export function createMap3dEngine(
       {
         id: "background",
         type: "background",
-        paint: { "background-color": "#0f0b2c" },
+        paint: { "background-color": "#f6f6fa" },
       },
       {
         id: "crop-mask-fill",
@@ -336,7 +336,7 @@ export function createMap3dEngine(
         source: "crop-mask",
         filter: ["==", "$type", "Polygon"],
         paint: {
-          "fill-color": "#0f0b2c",
+          "fill-color": "#f6f6fa",
           "fill-opacity": 1,
         },
       },
@@ -346,9 +346,9 @@ export function createMap3dEngine(
         source: "crop-mask",
         filter: ["==", "$type", "LineString"],
         paint: {
-          "line-color": "#4f59f2",
+          "line-color": "#303cec",
           "line-width": 2,
-          "line-opacity": 0.85,
+          "line-opacity": 0.65,
         },
       },
       {
@@ -449,10 +449,10 @@ export function createMap3dEngine(
       },
     ],
     sky: {
-      "sky-color": "#1a1545",
-      "horizon-color": "#0f0b2c",
+      "sky-color": "#d8e6f7",
+      "horizon-color": "#f6f6fa",
       "sky-horizon-blend": 0.55,
-      "fog-color": "#0f0b2c",
+      "fog-color": "#f6f6fa",
       "fog-ground-blend": 0.9,
     },
   };
