@@ -1,28 +1,29 @@
-import { CheckCircle2, Share2, Users } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui";
-import {
   type CircleInviteResponse,
+  type CircleMemberStateDto,
   type CircleMeResponse,
   type CirclePendingRequestDto,
+  type CircleRiskProfileDto,
+  type CircleStateResponse,
   extractInviteCodeFromUrl,
   fetchCircleInvite,
   fetchCircleMe,
+  fetchCircleState,
 } from "@/lib/circle-api";
 import { detectGeolocationPermission } from "@/lib/citizen-api";
+import {
+  CircleMemberDetailScreen,
+  CirclePointSimScreen,
+  CircleRecommendationScreen,
+} from "./CircleDetailAndSimScreens";
 import {
   CircleJoinScreen,
   CircleRevokedScreen,
   CircleWaitingScreen,
 } from "./CircleJoinAndWaitingScreens";
+import { CircleMainMapScreen } from "./CircleMainMapScreen";
 import {
   CircleCreateScreen,
   CircleHomeScreen,
@@ -47,17 +48,21 @@ type CircleViewState =
     }
   | {
       view: "S-06";
-      nextAfterLocation: "S-03" | "active";
+      nextAfterLocation: "S-03" | "S-07";
       circle: { id: string; name: string; code?: string };
       member: { id: string; nickname: string; role: "admin" | "member" };
     }
-  | { view: "S-20"; message?: string }
+  | { view: "S-07"; joinedNotice?: string | null }
+  | { view: "S-08"; memberId: string }
   | {
-      view: "active";
-      circle: { id: string; name: string; code?: string };
-      member: { id: string; nickname: string; role: "admin" | "member" };
-      joinedNotice?: string | null;
-    };
+      view: "S-17";
+      volcanoName: string;
+      recommendation: NonNullable<CircleRiskProfileDto["recommendation"]>;
+      returnTo: "S-07" | "S-08";
+      memberId?: string;
+    }
+  | { view: "S-19"; returnTo: "S-01" | "S-07" }
+  | { view: "S-20"; message?: string };
 
 export interface CircleTabAppProps {
   /** Jika true (halaman `/j/:code`), langsung buka form S-04 dengan kode terisi otomatis. */
@@ -67,14 +72,42 @@ export interface CircleTabAppProps {
 }
 
 /**
- * Orkestrator alur masuk Lingkar Aman Keluarga (S-01..S-06, S-20).
+ * Orkestrator Lingkar Keluarga (S-01..S-08, S-17, S-19, S-20).
  * Bebas istilah "akun", "login", dan "password".
  */
 export function CircleTabApp({
   inviteMode = false,
-  onOpenRiskCheck,
 }: CircleTabAppProps) {
   const [state, setState] = useState<CircleViewState>({ view: "loading" });
+  const [circleState, setCircleState] = useState<CircleStateResponse | null>(
+    null,
+  );
+  const [refreshingState, setRefreshingState] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [locationDenied, setLocationDenied] = useState(false);
+
+  const loadFullCircleState = useCallback(async () => {
+    setRefreshingState(true);
+    try {
+      const res = await fetchCircleState();
+      if (res.ok) {
+        setCircleState(res.data);
+        setOffline(false);
+      } else if (res.status === 401) {
+        setState({ view: "S-20" });
+      } else if (res.status === 0) {
+        setOffline(true);
+      }
+    } finally {
+      setRefreshingState(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    detectGeolocationPermission().then((perm) => {
+      setLocationDenied(perm === "denied");
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -92,13 +125,11 @@ export function CircleTabApp({
       return;
     }
 
-    fetchCircleMe().then((me) => {
+    fetchCircleMe().then(async (me) => {
       if (!active) return;
       if (!me || me.state === "anonymous") {
         setState(
-          urlCode
-            ? { view: "S-04", initialCode: urlCode }
-            : { view: "S-01" },
+          urlCode ? { view: "S-04", initialCode: urlCode } : { view: "S-01" },
         );
         return;
       }
@@ -121,31 +152,42 @@ export function CircleTabApp({
         return;
       }
 
-      setState({
-        view: "active",
-        circle: me.circle,
-        member: me.member,
-      });
+      await loadFullCircleState();
+      if (active) {
+        setState({ view: "S-07" });
+      }
     });
 
     return () => {
       active = false;
     };
-  }, [inviteMode]);
+  }, [inviteMode, loadFullCircleState]);
+
+  // Polling state setiap 30 detik selama S-07/S-08 terbuka & tab terlihat (Bagian 11.2)
+  useEffect(() => {
+    if (state.view !== "S-07" && state.view !== "S-08") return;
+    const timer = setInterval(() => {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState === "visible"
+      ) {
+        void loadFullCircleState();
+      }
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [state.view, loadFullCircleState]);
 
   const openInviteScreen = useCallback(
-    async (
-      circle: { id: string; name: string; code?: string },
-      member: { id: string; nickname: string; role: "admin" | "member" },
-    ) => {
+    async (circleName: string) => {
       const invite = await fetchCircleInvite();
       if (invite) {
-        setState({ view: "S-03", circleName: circle.name, invite });
+        setState({ view: "S-03", circleName, invite });
         return;
       }
-      setState({ view: "active", circle, member });
+      await loadFullCircleState();
+      setState({ view: "S-07" });
     },
-    [],
+    [loadFullCircleState],
   );
 
   const handleCreated = useCallback(
@@ -155,7 +197,7 @@ export function CircleTabApp({
     }) => {
       const perm = await detectGeolocationPermission();
       if (perm === "granted") {
-        await openInviteScreen(payload.circle, payload.member);
+        await openInviteScreen(payload.circle.name);
       } else {
         setState({
           view: "S-06",
@@ -172,28 +214,27 @@ export function CircleTabApp({
     async (me: Extract<CircleMeResponse, { state: "active" }>) => {
       const perm = await detectGeolocationPermission();
       if (perm === "granted") {
+        await loadFullCircleState();
         setState({
-          view: "active",
-          circle: me.circle,
-          member: me.member,
+          view: "S-07",
           joinedNotice: `Anda sudah bergabung di ${me.circle.name}.`,
         });
       } else {
         setState({
           view: "S-06",
-          nextAfterLocation: "active",
+          nextAfterLocation: "S-07",
           circle: me.circle,
           member: me.member,
         });
       }
     },
-    [],
+    [loadFullCircleState],
   );
 
   if (state.view === "loading") {
     return (
       <div className="mx-auto max-w-lg py-10 text-center text-sm font-semibold text-muted-foreground">
-        Memuat Lingkar Aman Keluarga...
+        Memuat Lingkar Keluarga...
       </div>
     );
   }
@@ -203,7 +244,7 @@ export function CircleTabApp({
       <CircleHomeScreen
         onStartCreate={() => setState({ view: "S-02" })}
         onStartJoin={() => setState({ view: "S-04", initialCode: "" })}
-        onOpenRiskCheck={onOpenRiskCheck}
+        onOpenRiskCheck={() => setState({ view: "S-19", returnTo: "S-01" })}
       />
     );
   }
@@ -222,22 +263,13 @@ export function CircleTabApp({
       <CircleInviteScreen
         circleName={state.circleName}
         invite={state.invite}
-        onContinue={() => {
+        onContinue={async () => {
           if (inviteMode && typeof window !== "undefined") {
             window.location.href = "/?tab=keluarga";
             return;
           }
-          fetchCircleMe().then((me) => {
-            if (me?.state === "active") {
-              setState({
-                view: "active",
-                circle: me.circle,
-                member: me.member,
-              });
-            } else {
-              setState({ view: "S-01" });
-            }
-          });
+          await loadFullCircleState();
+          setState({ view: "S-07" });
         }}
       />
     );
@@ -270,22 +302,48 @@ export function CircleTabApp({
   if (state.view === "S-06") {
     return (
       <CircleLocationIntroScreen
-        onDone={async () => {
+        onDone={async (granted) => {
+          setLocationDenied(!granted);
           if (state.nextAfterLocation === "S-03") {
-            await openInviteScreen(state.circle, state.member);
+            await openInviteScreen(state.circle.name);
           } else {
             if (inviteMode && typeof window !== "undefined") {
               window.location.href = "/?tab=keluarga";
               return;
             }
+            await loadFullCircleState();
             setState({
-              view: "active",
-              circle: state.circle,
-              member: state.member,
+              view: "S-07",
               joinedNotice: `Anda sudah bergabung di ${state.circle.name}.`,
             });
           }
         }}
+      />
+    );
+  }
+
+  if (state.view === "S-17") {
+    return (
+      <CircleRecommendationScreen
+        volcanoName={state.volcanoName}
+        recommendation={state.recommendation}
+        onBack={() => {
+          if (state.returnTo === "S-08" && state.memberId) {
+            setState({ view: "S-08", memberId: state.memberId });
+          } else {
+            setState({ view: "S-07" });
+          }
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-19") {
+    return (
+      <CirclePointSimScreen
+        onBack={() =>
+          setState(state.returnTo === "S-07" ? { view: "S-07" } : { view: "S-01" })
+        }
       />
     );
   }
@@ -300,10 +358,41 @@ export function CircleTabApp({
     );
   }
 
-  // Active circle placeholder card (akan diisi peta S-07 penuh di CIRCLE-05)
+  if (state.view === "S-08" && circleState) {
+    const selectedMember = circleState.members.find(
+      (m) => m.id === state.memberId,
+    );
+    if (selectedMember) {
+      return (
+        <CircleMemberDetailScreen
+          member={selectedMember}
+          onBack={() => setState({ view: "S-07" })}
+          onOpenRecommendation={(volcanoName, rec) =>
+            setState({
+              view: "S-17",
+              volcanoName,
+              recommendation: rec,
+              returnTo: "S-08",
+              memberId: selectedMember.id,
+            })
+          }
+        />
+      );
+    }
+  }
+
+  // S-07: Peta Lingkar Bersama & Daftar Anggota
+  if (!circleState) {
+    return (
+      <div className="mx-auto max-w-lg py-10 text-center text-sm font-semibold text-muted-foreground">
+        Memuat peta &amp; daftar anggota keluarga...
+      </div>
+    );
+  }
+
   return (
-    <div data-screen="S-07-ready" className="mx-auto max-w-lg space-y-4">
-      {state.joinedNotice && (
+    <div className="space-y-3">
+      {state.view === "S-07" && state.joinedNotice && (
         <div
           role="status"
           className="flex items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
@@ -313,48 +402,27 @@ export function CircleTabApp({
         </div>
       )}
 
-      <Card variant="hero">
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="accent">
-              {state.member.role === "admin"
-                ? "Pengelola Lingkar ★"
-                : "Anggota Lingkar"}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="border-white/30 bg-white/10 text-white"
-            >
-              {state.member.nickname}
-            </Badge>
-          </div>
-          <CardTitle className="mt-2 text-2xl">{state.circle.name}</CardTitle>
-          <CardDescription className="text-white/85">
-            Perangkat Anda sudah terhubung ke Lingkar Aman Keluarga.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {state.member.role === "admin" && (
-            <Button
-              type="button"
-              variant="accent"
-              size="sm"
-              onClick={() => openInviteScreen(state.circle, state.member)}
-            >
-              <Share2 className="size-4" aria-hidden="true" />
-              <span>Undang Keluarga</span>
-            </Button>
-          )}
-          {inviteMode && (
-            <Button type="button" variant="secondary" size="sm" asChild>
-              <a href="/?tab=keluarga">
-                <Users className="size-4" aria-hidden="true" />
-                <span>Buka Peta Lingkar</span>
-              </a>
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+      <CircleMainMapScreen
+        state={circleState}
+        offline={offline}
+        locationDenied={locationDenied}
+        refreshing={refreshingState}
+        onRefresh={loadFullCircleState}
+        onSelectMember={(member: CircleMemberStateDto) =>
+          setState({ view: "S-08", memberId: member.id })
+        }
+        onOpenInvite={() => openInviteScreen(circleState.circle.name)}
+        onOpenRecommendation={(volcanoName, rec) => {
+          if (!rec) return;
+          setState({
+            view: "S-17",
+            volcanoName,
+            recommendation: rec,
+            returnTo: "S-07",
+          });
+        }}
+        onOpenPointSim={() => setState({ view: "S-19", returnTo: "S-07" })}
+      />
     </div>
   );
 }
