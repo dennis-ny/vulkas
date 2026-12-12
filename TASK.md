@@ -223,7 +223,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat server pertama kali menyala dengan DB kosong, seeding awal mengisi 69 gunung api dan rekomendasi terbaru ke database.
   - Kegagalan upstream ≥ 2 siklus berturut-turut tercatat di `sync_state` dan menandai sumber tersebut di `sources.stale_sources` tanpa mengosongkan tabel cache.
 
-### - [ ] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
+### - [x] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #70 | **Branch:** `feat/CORE-05-geohazard-risk-engine` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 8), `docs/unified_api_contract.md`
 - **Tujuan Singkat:** Menghitung profil risiko faktual untuk titik koordinat mana pun di Indonesia hanya dengan membaca cache lokal, serta mengekspos endpoint simulasi publik `GET /api/public/risk`.

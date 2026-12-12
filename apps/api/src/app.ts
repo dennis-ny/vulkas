@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
 import { createCitizenRoutes } from "./routes/citizen";
+import { createPublicRiskRoutes } from "./routes/public";
 import {
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
@@ -31,6 +32,7 @@ app.get("/api/health", (c) => {
 });
 
 
+app.route("/api/public", createPublicRiskRoutes());
 app.route("/api/citizen", createCitizenRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
