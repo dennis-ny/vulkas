@@ -1,0 +1,447 @@
+import { Lock, MapPinOff } from "lucide-react";
+import type * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { useEffect, useRef, useState } from "react";
+import {
+  type OperatorRadarPinDto,
+  type OperatorVolcanoRadarResponse,
+  VULNERABILITY_COLOR_MAP,
+} from "@/lib/operator-radar";
+import {
+  buildPrimaryRadiusGeoJson,
+  buildSectorZonesGeoJson,
+  type VolcanoExtractedZone,
+} from "@/lib/radar-map-geo";
+
+export interface OperatorRadarMapProps {
+  radarData: OperatorVolcanoRadarResponse | null;
+  pins: readonly OperatorRadarPinDto[];
+  selectedPinTag: string | null;
+  onSelectPin: (publicTag: string) => void;
+}
+
+const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru
+
+function createOsmStyle(): maplibregl.StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      osm: {
+        type: "raster",
+        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        tileSize: 256,
+        attribution: "© OpenStreetMap contributors",
+      },
+    },
+    layers: [
+      {
+        id: "osm-tiles",
+        type: "raster",
+        source: "osm",
+        minzoom: 0,
+        maxzoom: 19,
+      },
+    ],
+  };
+}
+
+function createSummitMarkerElement(
+  name: string,
+  statusLabel: string,
+): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "flex flex-col items-center pointer-events-none select-none";
+
+  const pill = document.createElement("div");
+  pill.className =
+    "mb-1 whitespace-nowrap rounded-full border border-[#0F0B2C]/20 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#0F0B2C] shadow-md";
+  pill.textContent = `G. ${name} • ${statusLabel}`;
+
+  const pin = document.createElement("div");
+  pin.className =
+    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] text-[12px] font-bold text-[#FED41E] shadow-lg";
+  pin.textContent = "▲";
+
+  wrap.appendChild(pill);
+  wrap.appendChild(pin);
+  return wrap;
+}
+
+function createCitizenPinElement(
+  pin: OperatorRadarPinDto,
+  selected: boolean,
+  onClick: () => void,
+): HTMLElement {
+  const color = VULNERABILITY_COLOR_MAP[pin.vulnerability].color;
+  const bucket = pin.emergency.effective_bucket;
+  const isPulsing = bucket === "need_help_active";
+  const isMoving = bucket === "moving_or_evacuating";
+  const isSafe = bucket === "safe_or_exited";
+  const isStaleOrUnresponsive =
+    pin.freshness === "stale" || bucket === "unresponsive";
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.title = `Warga #${pin.public_tag} (${VULNERABILITY_COLOR_MAP[pin.vulnerability].label})`;
+  btn.ariaLabel = btn.title;
+  btn.className = `relative flex size-8 cursor-pointer items-center justify-center focus:outline-none ${
+    isStaleOrUnresponsive ? "opacity-45" : "opacity-100"
+  }`;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+
+  // Lingkaran berdenyut untuk Butuh Bantuan (Aktif & Diam)
+  if (isPulsing) {
+    const pulse = document.createElement("span");
+    pulse.className = "absolute inline-flex size-8 animate-ping rounded-full";
+    pulse.style.backgroundColor = `${color}66`;
+    btn.appendChild(pulse);
+  }
+
+  // Ring terpilih
+  if (selected) {
+    const ring = document.createElement("span");
+    ring.className =
+      "absolute inline-flex size-7 rounded-full border-[2.5px] border-[#0F0B2C] bg-white/40";
+    btn.appendChild(ring);
+  }
+
+  // Titik utama dengan warna kategori kerentanan
+  const dot = document.createElement("span");
+  dot.className = `relative inline-flex size-4 rounded-full shadow-md ${
+    isStaleOrUnresponsive
+      ? "border-2 border-dashed border-[#0F0B2C]"
+      : "border-2 border-white"
+  }`;
+  dot.style.backgroundColor = color;
+  btn.appendChild(dot);
+
+  // Indikator panah gerak menjauh / mengungsi
+  if (isMoving) {
+    const arrow = document.createElement("span");
+    arrow.className =
+      "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full border border-white bg-[#0F0B2C] text-[9px] font-extrabold text-[#FED41E] shadow";
+    arrow.textContent = "↗";
+    btn.appendChild(arrow);
+  } else if (isSafe) {
+    const check = document.createElement("span");
+    check.className =
+      "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full border border-white bg-[#3C8558] text-[9px] font-extrabold text-white shadow";
+    check.textContent = "✓";
+    btn.appendChild(check);
+  }
+
+  return btn;
+}
+
+/**
+ * Peta MapLibre 2D Radar Evakuasi Operator (R-01 & R-02):
+ * - Poligon radius larangan (#F65A4B) & sektor bahaya (#F2994A)
+ * - Pin warga 4 warna (Umum #303CEC, Lansia #F65A4B, Disabilitas #F2994A, Ibu Hamil #8B5CF6)
+ * - Penanda pulse, panah gerak, sinyal lama meredup, & centang hijau
+ * - Kartu Mode Privasi Lokasi Aktif pada Level I–II tanpa darurat/drill
+ */
+export function OperatorRadarMap({
+  radarData,
+  pins,
+  selectedPinTag,
+  onSelectPin,
+}: OperatorRadarMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const mapLoadedRef = useRef(false);
+  const summitMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const pinMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const lastVolcanoCodeRef = useRef<string | null>(null);
+
+  const [mapError, setMapError] = useState(false);
+
+  const volcano = radarData?.volcano ?? null;
+  const privacyLocked = radarData?.privacy_locked ?? false;
+
+  useEffect(() => {
+    let cancelled = false;
+    const container = containerRef.current;
+    if (!container) return;
+
+    import("maplibre-gl")
+      .then((ml) => {
+        if (cancelled || !containerRef.current) return;
+        ml.setWorkerUrl(maplibreWorkerUrl);
+
+        const initialCenter: [number, number] = volcano
+          ? [volcano.lng, volcano.lat]
+          : DEFAULT_CENTER;
+
+        const map = new ml.Map({
+          container: containerRef.current,
+          style: createOsmStyle(),
+          center: initialCenter,
+          zoom: 11,
+          attributionControl: false,
+        });
+
+        map.on("load", () => {
+          if (cancelled) return;
+          mapLoadedRef.current = true;
+
+          map.addSource("operator-sector-zones", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "operator-sector-zones-fill",
+            type: "fill",
+            source: "operator-sector-zones",
+            paint: {
+              "fill-color": "#F2994A",
+              "fill-opacity": 0.22,
+            },
+          });
+          map.addLayer({
+            id: "operator-sector-zones-line",
+            type: "line",
+            source: "operator-sector-zones",
+            paint: {
+              "line-color": "#F2994A",
+              "line-width": 2,
+              "line-dasharray": [3, 2],
+            },
+          });
+
+          map.addSource("operator-primary-radius", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "operator-primary-radius-fill",
+            type: "fill",
+            source: "operator-primary-radius",
+            paint: {
+              "fill-color": "#F65A4B",
+              "fill-opacity": 0.16,
+            },
+          });
+          map.addLayer({
+            id: "operator-primary-radius-line",
+            type: "line",
+            source: "operator-primary-radius",
+            paint: {
+              "line-color": "#F65A4B",
+              "line-width": 2.5,
+            },
+          });
+        });
+
+        map.on("error", () => {
+          // Abaikan kegagalan tile OSM sementara
+        });
+
+        mapRef.current = map;
+      })
+      .catch(() => {
+        if (!cancelled) setMapError(true);
+      });
+
+    return () => {
+      cancelled = true;
+      summitMarkerRef.current?.remove();
+      summitMarkerRef.current = null;
+      for (const m of pinMarkersRef.current) m.remove();
+      pinMarkersRef.current = [];
+      mapRef.current?.remove();
+      mapRef.current = null;
+      mapLoadedRef.current = false;
+    };
+  }, []);
+
+  // Sinkronkan zona rekomendasi, marker gunung, dan titik warga
+  useEffect(() => {
+    let cancelled = false;
+
+    async function syncMap() {
+      const map = mapRef.current;
+      if (!map || !volcano) return;
+
+      const ml = await import("maplibre-gl");
+      if (cancelled || !mapRef.current) return;
+
+      const apply = () => {
+        if (cancelled || !mapRef.current) return;
+
+        const primarySource = map.getSource("operator-primary-radius") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        const sectorSource = map.getSource("operator-sector-zones") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+
+        if (primarySource && sectorSource) {
+          primarySource.setData(
+            buildPrimaryRadiusGeoJson(
+              volcano.lng,
+              volcano.lat,
+              volcano.primary_radius_km,
+            ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
+          );
+          sectorSource.setData(
+            buildSectorZonesGeoJson(
+              volcano.lng,
+              volcano.lat,
+              volcano.zones as unknown as readonly VolcanoExtractedZone[],
+            ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
+          );
+        }
+
+        // Marker puncak gunung
+        summitMarkerRef.current?.remove();
+        summitMarkerRef.current = new ml.Marker({
+          element: createSummitMarkerElement(
+            volcano.name,
+            volcano.official_status_label,
+          ),
+          anchor: "bottom",
+        })
+          .setLngLat([volcano.lng, volcano.lat])
+          .addTo(map);
+
+        // Pin warga (kosong mutlak apabila privacy_locked === true)
+        for (const m of pinMarkersRef.current) m.remove();
+        pinMarkersRef.current = [];
+
+        if (!privacyLocked) {
+          for (const pin of pins) {
+            const marker = new ml.Marker({
+              element: createCitizenPinElement(
+                pin,
+                pin.public_tag === selectedPinTag,
+                () => onSelectPin(pin.public_tag),
+              ),
+              anchor: "center",
+            })
+              .setLngLat([pin.lng, pin.lat])
+              .addTo(map);
+            pinMarkersRef.current.push(marker);
+          }
+        }
+
+        if (lastVolcanoCodeRef.current !== volcano.code) {
+          lastVolcanoCodeRef.current = volcano.code;
+          map.flyTo({
+            center: [volcano.lng, volcano.lat],
+            zoom: 11,
+            duration: 600,
+          });
+        }
+      };
+
+      if (mapLoadedRef.current) {
+        apply();
+      } else {
+        map.once("load", apply);
+      }
+    }
+
+    void syncMap();
+    return () => {
+      cancelled = true;
+    };
+  }, [volcano, privacyLocked, pins, selectedPinTag, onSelectPin]);
+
+  // Geser halus kamera bila user memilih pin dari daftar samping
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || privacyLocked || !selectedPinTag) return;
+    const found = pins.find((p) => p.public_tag === selectedPinTag);
+    if (!found) return;
+    map.easeTo({
+      center: [found.lng, found.lat],
+      duration: 450,
+    });
+  }, [selectedPinTag, privacyLocked, pins]);
+
+  return (
+    <div className="relative h-[460px] w-full overflow-hidden rounded-[24px] border border-border bg-muted shadow-card lg:h-[580px]">
+      {mapError ? (
+        <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+          <MapPinOff
+            className="size-8 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-bold text-foreground">
+            Peta OpenStreetMap tidak dapat dimuat di browser ini
+          </p>
+          <p className="max-w-sm text-xs text-muted-foreground">
+            Statistik jiwa dan daftar prioritas penjangkauan di panel kanan
+            tetap diperbarui secara real-time.
+          </p>
+        </div>
+      ) : (
+        <div ref={containerRef} className="h-full w-full" />
+      )}
+
+      {/* Kartu Mode Privasi Lokasi Aktif (R-02: Level I / II tanpa VEN 24 jam & tanpa Drill) */}
+      {radarData && privacyLocked && (
+        <div className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-[#0F0B2C]/25 p-4">
+          <div
+            data-slot="privacy-lock-card"
+            className="max-w-md rounded-[24px] border-2 border-[#0F0B2C] bg-card p-6 text-center shadow-floating"
+          >
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary text-white">
+              <Lock className="size-5" aria-hidden="true" />
+            </div>
+            <h3 className="mt-3 text-lg font-extrabold text-foreground">
+              Mode Privasi Lokasi Aktif
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              G. {radarData.volcano.name} saat ini berstatus{" "}
+              <strong className="text-foreground">
+                {radarData.volcano.official_status_label}
+              </strong>
+              . Tercatat{" "}
+              <strong className="text-foreground">
+                {radarData.summary.total_devices_24h} perangkat warga
+              </strong>{" "}
+              aktif dalam 24 jam terakhir. Demi pelindungan data pribadi, titik
+              koordinat presisi warga hanya dibuka saat gunung berstatus Level
+              III (Siaga), Level IV (Awas), terjadi letusan baru, atau selama
+              Simulasi Latihan.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Legenda Peta Ringkas (Kiri Bawah) */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[320px] rounded-2xl border border-border/80 bg-card/95 px-3 py-2 text-[10px] font-semibold text-foreground shadow-card">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2.5 rounded-full bg-[#F65A4B]" /> Lansia
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2.5 rounded-full bg-[#F2994A]" /> Disabilitas
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2.5 rounded-full bg-[#8B5CF6]" /> Ibu Hamil
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2.5 rounded-full bg-[#303CEC]" /> Umum
+          </span>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground">
+          <span>● Denyut: Butuh Bantuan</span>
+          <span>↗ Bergerak Menjauh</span>
+          <span>◌ Meredup: Sinyal &gt; 15 mnt</span>
+          <span>✓ Aman/Keluar</span>
+        </div>
+      </div>
+
+      {/* Kredit OpenStreetMap Wajib (Kanan Bawah) */}
+      <div className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-sm">
+        © OpenStreetMap contributors
+      </div>
+    </div>
+  );
+}

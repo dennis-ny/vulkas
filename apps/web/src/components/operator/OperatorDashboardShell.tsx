@@ -1,5 +1,6 @@
 import {
   ClipboardCheck,
+  LogOut,
   Mountain,
   Radar,
   Sparkles,
@@ -82,8 +83,16 @@ export interface OperatorDashboardShellProps {
   drillActive?: boolean;
   /** Nama gunung pada simulasi Drill aktif. */
   drillVolcanoName?: string;
+  /** Keterangan sisa waktu atau info Drill aktif (mis. "Sisa 08:42"). */
+  drillMeta?: string;
+  /** Apakah operator memiliki wewenang Admin untuk kontrol Simulasi Drill. */
+  canManageDrill?: boolean;
   /** Callback saat tombol Simulasi Drill ditekan. */
   onToggleDrill?: () => void;
+  /** Callback khusus tombol Hentikan Drill di pita kuning (opsional; fallback ke onToggleDrill). */
+  onStopDrill?: () => void;
+  /** Callback tombol Keluar (opsional; tampil hanya jika diisi). */
+  onLogout?: () => void;
   /** Mode sumber data untuk footer atribusi. */
   dataMode?: DataSourceMode;
   /** Waktu pembaruan data terakhir. */
@@ -172,7 +181,11 @@ export function OperatorDashboardShell({
   operatorLabel = "Pusdalops",
   drillActive,
   drillVolcanoName = "G. Semeru (SMR)",
+  drillMeta,
+  canManageDrill = true,
   onToggleDrill,
+  onStopDrill,
+  onLogout,
   dataMode = "snapshot",
   updatedAt,
 }: OperatorDashboardShellProps) {
@@ -264,18 +277,20 @@ export function OperatorDashboardShell({
             })}
           </nav>
 
-          {/* Aksi kanan: Simulasi Drill (#303CEC) & Portal Warga */}
+          {/* Aksi kanan: Simulasi Drill (#303CEC), Operator, Portal Warga, & Keluar */}
           <div className="order-2 flex items-center gap-2 lg:order-3">
-            <Button
-              type="button"
-              variant={isDrillOn ? "accent" : "primary"}
-              size="sm"
-              onClick={handleToggleDrill}
-              aria-pressed={isDrillOn}
-            >
-              <Sparkles className="size-3.5" aria-hidden="true" />
-              <span>{isDrillOn ? "Drill Aktif" : "Simulasi Drill"}</span>
-            </Button>
+            {canManageDrill && (
+              <Button
+                type="button"
+                variant={isDrillOn ? "accent" : "primary"}
+                size="sm"
+                onClick={handleToggleDrill}
+                aria-pressed={isDrillOn}
+              >
+                <Sparkles className="size-3.5" aria-hidden="true" />
+                <span>{isDrillOn ? "Drill Aktif" : "Simulasi Drill"}</span>
+              </Button>
+            )}
 
             <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 sm:inline-flex">
               <UserCheck className="size-3.5 text-accent" aria-hidden="true" />
@@ -288,6 +303,17 @@ export function OperatorDashboardShell({
             >
               Portal Warga
             </a>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/20"
+              >
+                <LogOut className="size-3.5" aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -296,7 +322,8 @@ export function OperatorDashboardShell({
       <DrillWarningRibbon
         active={isDrillOn}
         volcanoName={drillVolcanoName}
-        onStop={handleToggleDrill}
+        meta={drillMeta}
+        onStop={canManageDrill ? (onStopDrill ?? handleToggleDrill) : undefined}
       />
 
       {/* Konten Utama Dashboard */}
