@@ -1,4 +1,5 @@
 import * as maplibregl from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type {
   GeoJSONSource,
   LngLatBoundsLike,
@@ -7,6 +8,8 @@ import type {
   StyleSpecification,
 } from "maplibre-gl";
 import type { Volcano3dItem } from "@/lib/volcano3d-api";
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 export type BasemapId = "s2" | "topo" | "osm";
 
