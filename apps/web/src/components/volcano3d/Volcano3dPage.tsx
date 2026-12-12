@@ -31,11 +31,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   BASEMAPS,
-  createMap3dEngine,
   type BasemapId,
   type InspectPinKind,
-  type Map3dEngine,
-} from "./map3d-engine";
+} from "./map3d-config";
+import type { Map3dEngine } from "./map3d-engine";
 import {
   Volcano3dInspector,
   type InspectedPointState,
@@ -138,6 +137,21 @@ export function Volcano3dPage() {
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [detailReloadKey, setDetailReloadKey] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
+  const [terrainLoading, setTerrainLoading] = useState(true);
+
+  const basemapRef = useRef<BasemapId>(basemap);
+  basemapRef.current = basemap;
+  const exaggerationRef = useRef<number>(exaggeration);
+  exaggerationRef.current = exaggeration;
+  const lowGpuModeRef = useRef<boolean>(lowGpuMode);
+  lowGpuModeRef.current = lowGpuMode;
+  const wmsEnabledRef = useRef<boolean>(wmsEnabled);
+  wmsEnabledRef.current = wmsEnabled;
+  const wmsLayerInputRef = useRef<string>(wmsLayerInput);
+  wmsLayerInputRef.current = wmsLayerInput;
+  const lastAshRef = useRef<AshPlumeData | null>(null);
+  const lastInspectRef = useRef<{ lngLat: [number, number]; kind: InspectPinKind } | null>(null);
 
   const inspectPoint = useCallback(
     (lngLat: [number, number], kind: InspectPinKind) => {
@@ -150,6 +164,7 @@ export function Volcano3dPage() {
       }
       setGpsError(null);
       setPanelOpen(true);
+      lastInspectRef.current = { lngLat: [lng, lat], kind };
 
       const engine = engineRef.current;
       if (engine) {
@@ -208,6 +223,7 @@ export function Volcano3dPage() {
 
   const clearInspection = useCallback(() => {
     inspectAbortRef.current?.abort();
+    lastInspectRef.current = null;
     setInspectedPoint(null);
     engineRef.current?.clearInspect();
   }, []);
@@ -236,21 +252,46 @@ export function Volcano3dPage() {
     );
   };
 
-  // Inisialisasi MapLibre 3D Engine sekali
+  // Inisialisasi MapLibre 3D Engine secara dinamis (memisahkan chunk maplibre-gl dari render awal)
   useEffect(() => {
     const container = mapContainerRef.current;
     if (!container) return;
+    let engine: Map3dEngine | null = null;
+    let cancelled = false;
 
-    const engine = createMap3dEngine(container, {
-      onPick: (lngLat) => onPickRef.current(lngLat),
-      onSpinChange: (active) => setSpinning(active),
+    void import("./map3d-engine").then(({ createMap3dEngine }) => {
+      if (cancelled) return;
+      engine = createMap3dEngine(container, {
+        onPick: (lngLat) => onPickRef.current(lngLat),
+        onSpinChange: (active) => setSpinning(active),
+        onLoadingChange: (loading) => setTerrainLoading(loading),
+      });
+      engineRef.current = engine;
+      setEngineReady(true);
+
+      void engine.ready.then(() => {
+        if (cancelled || !engine) return;
+        if (basemapRef.current !== "osm") engine.setBasemap(basemapRef.current);
+        if (exaggerationRef.current !== 1.5) engine.setExaggeration(exaggerationRef.current);
+        if (lowGpuModeRef.current) engine.setLowGpuMode(true);
+        if (wmsEnabledRef.current) {
+          engine.setWms(wmsLayerInputRef.current, () => {
+            setWmsErrorCount((c) => c + 1);
+          });
+        }
+        if (lastAshRef.current) engine.setAsh(lastAshRef.current);
+        if (lastInspectRef.current) {
+          engine.setInspect(lastInspectRef.current.lngLat, lastInspectRef.current.kind);
+        }
+      });
     });
-    engineRef.current = engine;
 
     return () => {
+      cancelled = true;
       inspectAbortRef.current?.abort();
-      engine.destroy();
+      engine?.destroy();
       engineRef.current = null;
+      setEngineReady(false);
     };
   }, []);
 
@@ -379,7 +420,7 @@ export function Volcano3dPage() {
       });
 
     return () => ac.abort();
-  }, [selectedVolcano, detailReloadKey]);
+  }, [selectedVolcano, detailReloadKey, engineReady]);
 
   // Resize peta setelah panel samping dibuka/ditutup
   useEffect(() => {
@@ -387,7 +428,7 @@ export function Volcano3dPage() {
       engineRef.current?.resize();
     }, 60);
     return () => window.clearTimeout(id);
-  }, [panelOpen]);
+  }, [panelOpen, engineReady]);
 
   const filteredVolcanoes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -463,6 +504,7 @@ export function Volcano3dPage() {
   const handleAshChange = useMemo(
     () => (ash: AshPlumeData | null, chip: AshChipInfo | null) => {
       setAshChip(chip);
+      lastAshRef.current = ash;
       const engine = engineRef.current;
       if (!engine) return;
       void engine.ready.then(() => {
@@ -623,6 +665,18 @@ export function Volcano3dPage() {
             id="map"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
           />
+
+          {(!engineReady || terrainLoading) && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-3"
+            >
+              <div className="rounded-full border border-[#2a2456] bg-[#0f0b2c]/95 px-4 py-1.5 text-xs font-bold text-[#fed41e] shadow-[0_8px_24px_rgba(15,11,44,0.45)]">
+                Memuat medan 3D…
+              </div>
+            </div>
+          )}
 
           {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
           <div

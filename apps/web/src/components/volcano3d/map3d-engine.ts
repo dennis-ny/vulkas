@@ -21,64 +21,18 @@ import type {
   Volcano3dItem,
   Volcano3dZone,
 } from "@/lib/volcano3d-api";
+import {
+  BASEMAPS,
+  type BasemapConfig,
+  type BasemapId,
+  type InspectPinKind,
+  type Map3dCallbacks,
+} from "./map3d-config";
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
-export type BasemapId = "osm" | "topo" | "s2" | "esri";
-
-export interface BasemapConfig {
-  id: BasemapId;
-  label: string;
-  tiles: string[];
-  maxzoom: number;
-  tileSize?: number;
-  attribution: string;
-}
-
-export const BASEMAPS: readonly BasemapConfig[] = [
-  {
-    id: "osm",
-    label: "OpenStreetMap",
-    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-    maxzoom: 19,
-    attribution:
-      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
-  },
-  {
-    id: "topo",
-    label: "Topografi (OpenTopoMap)",
-    tiles: [
-      "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
-      "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
-      "https://c.tile.opentopomap.org/{z}/{x}/{y}.png",
-    ],
-    maxzoom: 17,
-    attribution:
-      'Peta: © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, SRTM',
-  },
-  {
-    id: "s2",
-    label: "Citra Sentinel-2 (EOX)",
-    tiles: [
-      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
-    ],
-    maxzoom: 13,
-    tileSize: 512,
-    attribution:
-      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
-  },
-  {
-    id: "esri",
-    label: "Citra Satelit (Esri)",
-    tiles: [
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    ],
-    maxzoom: 12,
-    tileSize: 512,
-    attribution:
-      'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-  },
-] as const;
+export { BASEMAPS };
+export type { BasemapConfig, BasemapId, InspectPinKind, Map3dCallbacks };
 
 export const DEM_SOURCE = {
   type: "raster-dem" as const,
@@ -231,8 +185,6 @@ function addLabelIcon(
   return id;
 }
 
-export type InspectPinKind = "click" | "gps";
-
 function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
   const id = `pin:${kind}`;
   if (map.hasImage(id)) return id;
@@ -272,11 +224,6 @@ function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
   const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   map.addImage(id, imgData, { pixelRatio: ratio });
   return id;
-}
-
-export interface Map3dCallbacks {
-  onPick?: (lngLat: [number, number]) => void;
-  onSpinChange?: (spinning: boolean) => void;
 }
 
 export interface Map3dEngine {
@@ -324,6 +271,17 @@ export function createMap3dEngine(
   let spinning = false;
   let destroyed = false;
   let exagRafId: number | null = null;
+  let loadingGen = 0;
+
+  function markLoadingStart() {
+    const gen = ++loadingGen;
+    callbacks.onLoadingChange?.(true);
+    map.once("idle", () => {
+      if (!destroyed && gen === loadingGen) {
+        callbacks.onLoadingChange?.(false);
+      }
+    });
+  }
 
   const initialStyle: StyleSpecification = {
     version: 8,
@@ -778,6 +736,7 @@ export function createMap3dEngine(
     }
 
     currentCrop = bounds;
+    markLoadingStart();
 
     map.addSource("dem", {
       ...DEM_SOURCE,
@@ -1161,6 +1120,7 @@ export function createMap3dEngine(
         console.log("[3d] medan siap:", Math.round(performance.now() - t0), "ms"),
       );
     }
+    markLoadingStart();
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];

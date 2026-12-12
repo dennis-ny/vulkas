@@ -15,7 +15,7 @@ import type {
   Volcano3dMeta,
 } from "@/lib/volcano3d-api";
 import { cn } from "@/lib/utils";
-import type { InspectPinKind } from "./map3d-engine";
+import type { InspectPinKind } from "./map3d-config";
 
 export interface InspectedPointState {
   lat: number;
