@@ -257,7 +257,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Request `POST` dengan header `Origin` asing ditolak `403`, token asli tidak pernah muncul di body JSON, dan pemalsuan `X-Forwarded-For` saat `TRUST_PROXY=0` tidak dapat mengakali rate limiter.
 
-### - [ ] CORE-08: Endpoint Login Operator & Manajemen Akun Pusdalops (`/api/operator/auth` & `/users`)
+### - [x] CORE-08: Endpoint Login Operator & Manajemen Akun Pusdalops (`/api/operator/auth` & `/users`)
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #73 | **Branch:** `feat/CORE-08-operator-auth-users` | **Depends on:** `SETUP-06, CORE-07`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 6, 7.1, & 7.9)
 - **Tujuan Singkat:** Mengamankan akses ke Dashboard Pusdalops dengan autentikasi operator serta pengelolaan akun oleh Admin.

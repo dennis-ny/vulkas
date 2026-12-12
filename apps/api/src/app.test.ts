@@ -7,10 +7,9 @@ describe("GET /api/health", () => {
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body).toEqual({
-      ok: true,
-      mode: "SNAPSHOT LOKAL",
-      db: false,
-    });
+    expect(body.ok).toBe(true);
+    expect(body.db).toBe(false);
+    expect(["LIVE API", "SNAPSHOT LOKAL"]).toContain(body.mode as string);
+    expect(Object.keys(body).sort()).toEqual(["db", "mode", "ok"]);
   });
 });

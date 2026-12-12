@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
+import {
+  createOperatorAuthRoutes,
+  createOperatorUsersRoutes,
+} from "./routes/operator";
 
 function resolveDataMode(): DataMode {
   const hasCredentials = Boolean(
@@ -21,5 +25,8 @@ app.get("/api/health", (c) => {
     db: false,
   });
 });
+
+app.route("/api/operator/auth", createOperatorAuthRoutes());
+app.route("/api/operator/users", createOperatorUsersRoutes());
 
 export type AppType = typeof app;
