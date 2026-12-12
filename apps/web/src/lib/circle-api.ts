@@ -4,6 +4,13 @@ import {
   normalizeNickname,
   type SourcesMetadata,
 } from "@vulkas/shared";
+import {
+  type CircleOutboxItem,
+  circleOfflineStore,
+  flushCircleOutbox,
+  type OutboxFlushResult,
+  type OutboxSendOutcome,
+} from "./circle-offline-store";
 
 export const CIRCLE_CONSENT_TEXT =
   "Lokasi saya hanya terlihat oleh anggota lingkar ini. Jejak perjalanan dihapus dalam 24 jam; saat gunung di dekat saya meningkat aktivitasnya, data disimpan lebih lama demi keselamatan.";
@@ -719,9 +726,30 @@ export type CircleCheckinPayload =
       with_member_id: string;
     };
 
+const SAFETY_STATUS_LABEL_MAP: Record<
+  "safe" | "evacuating" | "need_help",
+  string
+> = {
+  safe: "Aman",
+  evacuating: "Sedang Mengungsi",
+  need_help: "Butuh Bantuan",
+};
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 export async function submitCircleCheckin(
   payload: CircleCheckinPayload,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true; queued?: boolean } | { ok: false; message: string }> {
+  const recordedAt =
+    payload.type === "gps" ? payload.recorded_at : new Date().toISOString();
+
+  if (isBrowserOffline()) {
+    await circleOfflineStore.enqueueCheckin(payload, recordedAt);
+    return { ok: true, queued: true };
+  }
+
   try {
     const res = await fetch("/api/circles/checkin", {
       method: "POST",
@@ -741,10 +769,8 @@ export async function submitCircleCheckin(
       message: body?.message ?? "Gagal mengirim check-in. Silakan coba lagi.",
     };
   } catch {
-    return {
-      ok: false,
-      message: "Koneksi gagal saat mengirim check-in.",
-    };
+    await circleOfflineStore.enqueueCheckin(payload, recordedAt);
+    return { ok: true, queued: true };
   }
 }
 
@@ -754,6 +780,7 @@ export async function submitCircleSafetyStatus(input: {
 }): Promise<
   | {
       ok: true;
+      queued?: boolean;
       data: {
         member_id: string;
         status: "safe" | "evacuating" | "need_help";
@@ -764,6 +791,23 @@ export async function submitCircleSafetyStatus(input: {
     }
   | { ok: false; message: string }
 > {
+  const recordedAt = new Date().toISOString();
+
+  if (isBrowserOffline()) {
+    await circleOfflineStore.enqueueSafetyStatus(input, recordedAt);
+    return {
+      ok: true,
+      queued: true,
+      data: {
+        member_id: input.member_id,
+        status: input.status,
+        label: SAFETY_STATUS_LABEL_MAP[input.status],
+        reported_by: "",
+        created_at: recordedAt,
+      },
+    };
+  }
+
   try {
     const res = await fetch("/api/circles/safety-status", {
       method: "POST",
@@ -802,9 +846,17 @@ export async function submitCircleSafetyStatus(input: {
       },
     };
   } catch {
+    await circleOfflineStore.enqueueSafetyStatus(input, recordedAt);
     return {
-      ok: false,
-      message: "Koneksi gagal saat mengirim laporan kondisi.",
+      ok: true,
+      queued: true,
+      data: {
+        member_id: input.member_id,
+        status: input.status,
+        label: SAFETY_STATUS_LABEL_MAP[input.status],
+        reported_by: "",
+        created_at: recordedAt,
+      },
     };
   }
 }
@@ -814,7 +866,14 @@ export async function sendCircleLocation(input: {
   lng: number;
   accuracy_m?: number;
   recorded_at?: string;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<{ ok: true; queued?: boolean } | { ok: false; message: string }> {
+  const recorded_at = input.recorded_at ?? new Date().toISOString();
+
+  if (isBrowserOffline()) {
+    await circleOfflineStore.enqueueLocation({ ...input, recorded_at });
+    return { ok: true, queued: true };
+  }
+
   try {
     const res = await fetch("/api/circles/location", {
       method: "POST",
@@ -827,7 +886,7 @@ export async function sendCircleLocation(input: {
         lat: input.lat,
         lng: input.lng,
         accuracy_m: input.accuracy_m,
-        recorded_at: input.recorded_at ?? new Date().toISOString(),
+        recorded_at,
       }),
     });
     if (res.ok) return { ok: true };
@@ -839,11 +898,45 @@ export async function sendCircleLocation(input: {
       message: body?.message ?? "Gagal mengirim lokasi perangkat.",
     };
   } catch {
-    return {
-      ok: false,
-      message: "Koneksi gagal saat mengirim lokasi perangkat.",
-    };
+    await circleOfflineStore.enqueueLocation({ ...input, recorded_at });
+    return { ok: true, queued: true };
   }
+}
+
+async function sendOutboxItemToApi(
+  item: CircleOutboxItem,
+): Promise<OutboxSendOutcome> {
+  if (isBrowserOffline()) return "retry";
+  const endpoint =
+    item.kind === "location"
+      ? "/api/circles/location"
+      : item.kind === "checkin"
+        ? "/api/circles/checkin"
+        : "/api/circles/safety-status";
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(item.payload),
+    });
+    if (res.ok) return "sent";
+    if (res.status === 429 || res.status >= 500) return "retry";
+    return "drop";
+  } catch {
+    return "retry";
+  }
+}
+
+/**
+ * Mengirim ulang seluruh antrean outbox IndexedDB saat koneksi pulih.
+ */
+export function flushPendingCircleOutbox(): Promise<OutboxFlushResult> {
+  return flushCircleOutbox(circleOfflineStore, sendOutboxItemToApi);
 }
 
 export function formatClockHHmm(isoOrDate: string | Date = new Date()): string {

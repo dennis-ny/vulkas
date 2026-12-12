@@ -11,8 +11,14 @@ import {
   fetchCircleInvite,
   fetchCircleMe,
   fetchCircleState,
+  flushPendingCircleOutbox,
+  formatClockHHmm,
   shouldShowEmergencyReportPrompt,
 } from "@/lib/circle-api";
+import {
+  circleOfflineStore,
+  requestCirclePersistentStorage,
+} from "@/lib/circle-offline-store";
 import { detectGeolocationPermission } from "@/lib/citizen-api";
 import {
   CircleCheckinScreen,
@@ -108,11 +114,20 @@ export function CircleTabApp({
     null,
   );
   const [refreshingState, setRefreshingState] = useState(false);
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine === false : false,
+  );
+  const [lastSavedTimeStr, setLastSavedTimeStr] = useState<string | null>(null);
+  const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [locationDenied, setLocationDenied] = useState(false);
   const [dismissedEmergencyUntil, setDismissedEmergencyUntil] = useState<
     string | null
   >(null);
+
+  const syncOutboxCount = useCallback(async () => {
+    const items = await circleOfflineStore.listOutbox();
+    setPendingOutboxCount(items.length);
+  }, []);
 
   const loadFullCircleState = useCallback(async (): Promise<CircleStateResponse | null> => {
     setRefreshingState(true);
@@ -121,18 +136,30 @@ export function CircleTabApp({
       if (res.ok) {
         setCircleState(res.data);
         setOffline(false);
+        const saved = await circleOfflineStore.saveSnapshot(res.data);
+        setLastSavedTimeStr(formatClockHHmm(saved.saved_at));
+        await syncOutboxCount();
         return res.data;
       }
       if (res.status === 401) {
+        await circleOfflineStore.clearAll();
+        setPendingOutboxCount(0);
         setState({ view: "S-20" });
       } else if (res.status === 0) {
         setOffline(true);
+        const snap = await circleOfflineStore.loadSnapshot();
+        if (snap) {
+          setCircleState(snap.state);
+          setLastSavedTimeStr(formatClockHHmm(snap.saved_at));
+          await syncOutboxCount();
+          return snap.state;
+        }
       }
       return null;
     } finally {
       setRefreshingState(false);
     }
-  }, []);
+  }, [syncOutboxCount]);
 
   useEffect(() => {
     detectGeolocationPermission().then((perm) => {
@@ -158,7 +185,24 @@ export function CircleTabApp({
 
     fetchCircleMe().then(async (me) => {
       if (!active) return;
-      if (!me || me.state === "anonymous") {
+      if (!me) {
+        // Jika jaringan terputus saat membuka aplikasi, tampilkan snapshot terakhir dari IndexedDB
+        const snap = await circleOfflineStore.loadSnapshot();
+        if (snap && active) {
+          setCircleState(snap.state);
+          setLastSavedTimeStr(formatClockHHmm(snap.saved_at));
+          setOffline(true);
+          await syncOutboxCount();
+          setState({ view: "S-07" });
+          return;
+        }
+        setState(
+          urlCode ? { view: "S-04", initialCode: urlCode } : { view: "S-01" },
+        );
+        return;
+      }
+
+      if (me.state === "anonymous") {
         setState(
           urlCode ? { view: "S-04", initialCode: urlCode } : { view: "S-01" },
         );
@@ -166,6 +210,7 @@ export function CircleTabApp({
       }
 
       if (me.state === "revoked") {
+        await circleOfflineStore.clearAll();
         setState({ view: "S-20", message: me.message });
         return;
       }
@@ -183,6 +228,7 @@ export function CircleTabApp({
         return;
       }
 
+      void requestCirclePersistentStorage();
       const loaded = await loadFullCircleState();
       if (active) {
         if (
@@ -199,7 +245,54 @@ export function CircleTabApp({
     return () => {
       active = false;
     };
-  }, [inviteMode, loadFullCircleState, dismissedEmergencyUntil]);
+  }, [inviteMode, loadFullCircleState, dismissedEmergencyUntil, syncOutboxCount]);
+
+  // Kirim otomatis antrean outbox IndexedDB saat online / aplikasi kembali terlihat (Bagian 11.4)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    async function tryFlushOutbox() {
+      if (navigator.onLine === false) {
+        setOffline(true);
+        return;
+      }
+      setOffline(false);
+      const res = await flushPendingCircleOutbox();
+      setPendingOutboxCount(res.remainingCount);
+      if (res.sentCount > 0) {
+        await loadFullCircleState();
+        setState((prev) =>
+          prev.view === "S-07"
+            ? {
+                view: "S-07",
+                joinedNotice: `${res.sentCount} laporan offline berhasil dikirim.`,
+              }
+            : prev,
+        );
+      }
+    }
+
+    const handleOnline = () => {
+      void tryFlushOutbox();
+    };
+    const handleOffline = () => {
+      setOffline(true);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void tryFlushOutbox();
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [loadFullCircleState]);
 
   // Tampilkan S-18 otomatis jika polling S-07 mendeteksi Mode Darurat baru yang belum dilaporkan
   useEffect(() => {
@@ -546,7 +639,9 @@ export function CircleTabApp({
             await loadFullCircleState();
             setState({ view: "S-15", notice: notice ?? null });
           }}
-          onLeftOrDissolved={(message) => {
+          onLeftOrDissolved={async (message) => {
+            await circleOfflineStore.clearAll();
+            setPendingOutboxCount(0);
             setCircleState(null);
             setState({ view: "S-20", message });
           }}
@@ -660,6 +755,8 @@ export function CircleTabApp({
       <CircleMainMapScreen
         state={circleState}
         offline={offline}
+        lastSavedTimeStr={lastSavedTimeStr}
+        pendingOutboxCount={pendingOutboxCount}
         locationDenied={locationDenied}
         refreshing={refreshingState}
         onRefresh={loadFullCircleState}

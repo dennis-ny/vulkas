@@ -177,7 +177,11 @@ export function CircleCheckinScreen({
         setErrorMsg(res.message);
         return;
       }
-      onSuccess(`Check-in terkirim, ${formatClockHHmm()}`);
+      onSuccess(
+        res.queued
+          ? "Check-in disimpan dan akan dikirim saat sinyal kembali."
+          : `Check-in terkirim, ${formatClockHHmm()}`,
+      );
     } finally {
       setSubmittingKey(null);
     }
@@ -196,7 +200,11 @@ export function CircleCheckinScreen({
         setErrorMsg(res.message);
         return;
       }
-      onSuccess(`Check-in di ${pin.label} terkirim, ${formatClockHHmm()}`);
+      onSuccess(
+        res.queued
+          ? "Check-in disimpan dan akan dikirim saat sinyal kembali."
+          : `Check-in di ${pin.label} terkirim, ${formatClockHHmm()}`,
+      );
     } finally {
       setSubmittingKey(null);
     }
@@ -392,7 +400,11 @@ export function CircleSafetyStatusScreen({
       const clock = formatClockHHmm(res.data.created_at);
       const who =
         selectedMember.id === meId ? "" : ` (${selectedMember.nickname})`;
-      onSuccess(`Status terkirim: ${res.data.label}${who}, ${clock}`);
+      onSuccess(
+        res.queued
+          ? `Laporan kondisi (${res.data.label}${who}) disimpan dan akan dikirim saat sinyal kembali.`
+          : `Status terkirim: ${res.data.label}${who}, ${clock}`,
+      );
     } finally {
       setSubmittingStatus(null);
     }
@@ -735,7 +747,11 @@ export function CircleEmergencyReportScreen({
       });
 
       const clock = formatClockHHmm(res.data.created_at);
-      onSubmitted(`Status terkirim: ${res.data.label}, ${clock}`);
+      onSubmitted(
+        res.queued
+          ? `Laporan kondisi (${res.data.label}) disimpan dan akan dikirim saat sinyal kembali.`
+          : `Status terkirim: ${res.data.label}, ${clock}`,
+      );
     } finally {
       setSubmittingStatus(null);
     }
