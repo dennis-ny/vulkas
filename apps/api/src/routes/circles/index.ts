@@ -1,8 +1,43 @@
 export {
+  createHistoryPurgeScheduler,
   createJoinRequestCleanupScheduler,
+  HISTORY_PURGE_INTERVAL_MS,
   JOIN_REQUEST_CLEANUP_INTERVAL_MS,
+  type HistoryPurgeScheduler,
   type JoinRequestCleanupScheduler,
 } from "./cleanup";
+export {
+  CIRCLE_LOCATION_RATE_LIMIT_MS,
+  GEOHAZARD_FETCH_TIMEOUT_MS,
+  LOCATION_STALE_24H_MS,
+  RECORDED_AT_MAX_FUTURE_MS,
+  RECORDED_AT_MAX_PAST_MS,
+  registerCircleStateRoutes,
+  type RegisterCircleStateRoutesDeps,
+} from "./state-routes";
+export {
+  createMemoryCircleStateStore,
+  createPrismaCircleStateStore,
+  EMERGENCY_DURATION_DAYS,
+  EMERGENCY_LOCATION_LOOKBACK_MS,
+  EMERGENCY_RADIUS_KM,
+  HISTORY_MIN_INTERVAL_MS,
+  HISTORY_MIN_MOVE_M,
+  HISTORY_RETENTION_MS,
+  MAX_FIXED_PINS,
+  OLD_DEVICE_RECENT_MS,
+  type CircleStateSnapshot,
+  type CircleStateStore,
+  type FixedPinRecord,
+  type LastLocationRecord,
+  type MemoryCircleStateStore,
+  type MemoryLocationHistoryRow,
+  type PendingRequestStateRow,
+  type SafetyStatusRecord,
+  type TriggerEmergencyInput,
+  type UpsertLocationInput,
+  type UpsertLocationResult,
+} from "./state-store";
 export {
   ADMIN_ACTION_RATE_LIMIT,
   CODE_FAILURE_LIMIT,

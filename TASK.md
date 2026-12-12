@@ -390,7 +390,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat pindah HP disetujui pengelola lain, perangkat lama otomatis tercabut sesinya dan perangkat baru mewarisi lokasi terakhir serta status anggota tersebut.
   - Pengelola lintas lingkar yang mencoba mengakses ID objek lingkar lain menerima `404` (bukan `403`).
 
-### - [ ] CIRCLE-03: [Lingkar-API] State Peta Lingkar, Lokasi, Titik Tetap, Check-in, & Ringkasan WhatsApp
+### - [x] CIRCLE-03: [Lingkar-API] State Peta Lingkar, Lokasi, Titik Tetap, Check-in, & Ringkasan WhatsApp
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #84 | **Branch:** `feat/CIRCLE-03-circle-locations-pins-api` | **Depends on:** `CIRCLE-02`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.7–7.10, 7.12, & 10.3)
 - **Tujuan Singkat:** Menyajikan state risiko seluruh anggota dan tempat penting keluarga dari cache lokal serta mendukung check-in manual, status keselamatan, dan pembagian ringkasan teks.
