@@ -878,3 +878,167 @@ export function shouldShowEmergencyReportPrompt(
   return reportedMs < estimatedStartMs;
 }
 
+// ============================================================================
+// CIRCLE-07: Kelola Titik Tetap (S-12, S-13) & Bagikan Ringkasan WA (S-16)
+// ============================================================================
+
+export const MAX_CIRCLE_FIXED_PINS = 10;
+
+export const FIXED_PIN_LABEL_PRESETS = [
+  "Rumah",
+  "Ladang",
+  "Sekolah",
+  "Kebun",
+  "Lainnya",
+] as const;
+
+export type FixedPinLabelPreset = (typeof FIXED_PIN_LABEL_PRESETS)[number];
+
+/**
+ * Menyusun label titik tetap dari chip pilihan siap pakai atau teks kustom.
+ */
+export function composeFixedPinLabel(
+  preset: FixedPinLabelPreset,
+  customText: string,
+): string | null {
+  const cleanCustom = customText.trim();
+  if (preset === "Lainnya") {
+    return cleanCustom.length > 0 ? cleanCustom.slice(0, 40) : null;
+  }
+  if (cleanCustom.length > 0) {
+    return `${preset} – ${cleanCustom}`.slice(0, 40);
+  }
+  return preset;
+}
+
+export async function createCircleFixedPin(input: {
+  label: string;
+  lat: number;
+  lng: number;
+}): Promise<{ ok: true; pinId: string } | { ok: false; message: string }> {
+  try {
+    const res = await fetch("/api/circles/pins", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    const body = (await res.json().catch(() => null)) as {
+      pin?: { id: string };
+      message?: string;
+    } | null;
+    if (!res.ok || !body?.pin?.id) {
+      return {
+        ok: false,
+        message: body?.message ?? "Gagal menyimpan tempat. Silakan coba lagi.",
+      };
+    }
+    return { ok: true, pinId: body.pin.id };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat menyimpan tempat.",
+    };
+  }
+}
+
+export async function updateCircleFixedPin(
+  pinId: string,
+  input: { label?: string; lat?: number; lng?: number },
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`/api/circles/pins/${encodeURIComponent(pinId)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal memperbarui tempat. Silakan coba lagi.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat memperbarui tempat.",
+    };
+  }
+}
+
+export async function deleteCircleFixedPin(
+  pinId: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`/api/circles/pins/${encodeURIComponent(pinId)}`, {
+      method: "DELETE",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    return {
+      ok: false,
+      message: body?.message ?? "Gagal menghapus tempat. Silakan coba lagi.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat menghapus tempat.",
+    };
+  }
+}
+
+export interface CircleShareTextResponse {
+  text: string;
+  wa_url: string;
+}
+
+export async function fetchCircleShareText(): Promise<
+  | { ok: true; data: CircleShareTextResponse }
+  | { ok: false; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/share-text", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    const body = (await res.json().catch(() => null)) as
+      | (CircleShareTextResponse & { message?: string })
+      | null;
+    if (!res.ok || !body?.text) {
+      return {
+        ok: false,
+        message:
+          body?.message ?? "Gagal menyiapkan ringkasan kondisi keluarga.",
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        text: body.text,
+        wa_url:
+          body.wa_url ??
+          `https://wa.me/?text=${encodeURIComponent(body.text)}`,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Koneksi gagal saat mengambil ringkasan keluarga.",
+    };
+  }
+}
+

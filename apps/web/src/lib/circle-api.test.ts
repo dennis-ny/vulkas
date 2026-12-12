@@ -5,12 +5,15 @@ import {
   buildCircleBanners,
   buildWaitingWhatsappUrl,
   type CircleStateResponse,
+  composeFixedPinLabel,
   composeNickname,
   extractInviteCodeFromUrl,
+  FIXED_PIN_LABEL_PRESETS,
   formatClockHHmm,
   formatMemberAgeId,
   formatSafetyStatusLine,
   GEOHAZARD_GLOSSARY,
+  MAX_CIRCLE_FIXED_PINS,
   mapJoinError,
   shouldShowEmergencyReportPrompt,
 } from "./circle-api";
@@ -60,6 +63,7 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
       resolve(webRoot, "components/circle/CircleMainMapScreen.tsx"),
       resolve(webRoot, "components/circle/CircleDetailAndSimScreens.tsx"),
       resolve(webRoot, "components/circle/CircleCheckinAndStatusScreens.tsx"),
+      resolve(webRoot, "components/circle/CircleFixedPinsAndShareScreens.tsx"),
       resolve(webRoot, "components/circle/CircleTabApp.tsx"),
       resolve(webRoot, "pages/join.astro"),
     ];
@@ -224,5 +228,37 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
 
     // Format jam check-in HH.mm
     expect(formatClockHHmm(new Date(2026, 11, 12, 9, 5))).toBe("09.05");
+  });
+
+  it("CIRCLE-07: menyusun label titik tetap siap pakai, menegakkan batas 10 titik, & pratinjau risiko S-13 sebelum simpan", () => {
+    expect(MAX_CIRCLE_FIXED_PINS).toBe(10);
+    expect(FIXED_PIN_LABEL_PRESETS).toEqual([
+      "Rumah",
+      "Ladang",
+      "Sekolah",
+      "Kebun",
+      "Lainnya",
+    ]);
+
+    expect(composeFixedPinLabel("Rumah", "")).toBe("Rumah");
+    expect(composeFixedPinLabel("Ladang", " Utara ")).toBe("Ladang – Utara");
+    expect(composeFixedPinLabel("Lainnya", "")).toBeNull();
+    expect(composeFixedPinLabel("Lainnya", "  Posko Desa  ")).toBe(
+      "Posko Desa",
+    );
+
+    const webRoot = resolve(import.meta.dir, "..");
+    const fixedPinsSrc = readFileSync(
+      resolve(webRoot, "components/circle/CircleFixedPinsAndShareScreens.tsx"),
+      "utf8",
+    );
+    // AC: S-13 langsung memuat pratinjau risiko titik saat peta diketuk sebelum tombol Simpan ditekan
+    expect(fixedPinsSrc).toContain("fetchPublicRisk");
+    expect(fixedPinsSrc).toContain("pin-risk-preview");
+    expect(fixedPinsSrc).toContain("onMapClick={loadPointRiskPreview}");
+    // S-16: tombol Kirim ke WhatsApp & Salin Teks tanpa vonis sistem "Zona Aman"/"Zona Merah"
+    expect(fixedPinsSrc).toContain("Kirim ke WhatsApp");
+    expect(fixedPinsSrc).toContain("Salin Teks");
+    expect(/zona\s+(aman|merah)/i.test(fixedPinsSrc)).toBe(false);
   });
 });

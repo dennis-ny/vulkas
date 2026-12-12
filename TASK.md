@@ -431,7 +431,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Saat izin GPS browser mati, opsi GPS pada `S-09` nonaktif dengan penjelasan jelas sementara check-in memilih tempat tetap berjalan normal.
 
-### - [ ] CIRCLE-07: [Lingkar-UI Warga] Kelola Tempat Penting Keluarga (Titik Tetap) & Bagikan Ringkasan WA (`S-12`, `S-13`, `S-16`)
+### - [x] CIRCLE-07: [Lingkar-UI Warga] Kelola Tempat Penting Keluarga (Titik Tetap) & Bagikan Ringkasan WA (`S-12`, `S-13`, `S-16`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #88 | **Branch:** `feat/CIRCLE-07-circle-fixed-pins-share-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-12`, `S-13`, `S-16`)
 - **Tujuan Singkat:** Memungkinkan keluarga menandai lokasi aset penting (*Rumah, Ladang, Sekolah, Kebun*) dengan pratinjau risiko sebelum disimpan serta membagikan ringkasan keluarga ke WhatsApp.

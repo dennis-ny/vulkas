@@ -115,12 +115,14 @@ export function CircleCheckinScreen({
   fixedPins,
   locationDenied,
   onLocationDeniedChange,
+  onAddFixedPin,
   onBack,
   onSuccess,
 }: {
   fixedPins: CircleFixedPinItem[];
   locationDenied: boolean;
   onLocationDeniedChange?: (denied: boolean) => void;
+  onAddFixedPin?: () => void;
   onBack: () => void;
   onSuccess: (notice: string) => void;
 }) {
@@ -285,11 +287,24 @@ export function CircleCheckinScreen({
         </CardHeader>
         <CardContent>
           {fixedPins.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
-              Belum ada tempat penting tersimpan. Tambahkan tempat seperti{" "}
-              <strong className="text-foreground">Rumah</strong> atau{" "}
-              <strong className="text-foreground">Ladang</strong> agar seluruh
-              anggota keluarga bisa check-in satu ketukan.
+            <div className="space-y-3 rounded-2xl border border-dashed border-border bg-background p-4 text-sm text-muted-foreground">
+              <p>
+                Belum ada tempat penting tersimpan. Tambahkan tempat seperti{" "}
+                <strong className="text-foreground">Rumah</strong> atau{" "}
+                <strong className="text-foreground">Ladang</strong> agar seluruh
+                anggota keluarga bisa check-in satu ketukan.
+              </p>
+              {onAddFixedPin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onAddFixedPin}
+                >
+                  <Home className="size-4" aria-hidden="true" />
+                  <span>Tambahkan tempat seperti Rumah atau Ladang</span>
+                </Button>
+              )}
             </div>
           ) : (
             <div className="grid gap-2.5">
