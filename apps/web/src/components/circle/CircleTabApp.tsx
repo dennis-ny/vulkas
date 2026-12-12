@@ -37,6 +37,10 @@ import {
 } from "./CircleJoinAndWaitingScreens";
 import { CircleMainMapScreen } from "./CircleMainMapScreen";
 import {
+  CircleJoinRequestsScreen,
+  CircleSettingsScreen,
+} from "./CircleManagerScreens";
+import {
   CircleCreateScreen,
   CircleHomeScreen,
   CircleInviteScreen,
@@ -71,6 +75,8 @@ type CircleViewState =
   | { view: "S-11"; initialSelectedMemberId?: string }
   | { view: "S-12"; notice?: string | null }
   | { view: "S-13"; pinId?: string; returnTo?: "S-09" | "S-12" }
+  | { view: "S-14"; returnTo?: "S-07" | "S-15" }
+  | { view: "S-15"; notice?: string | null }
   | { view: "S-16" }
   | {
       view: "S-17";
@@ -496,6 +502,59 @@ export function CircleTabApp({
     );
   }
 
+  if (state.view === "S-14" && circleState) {
+    const returnTo = state.returnTo ?? "S-07";
+    return (
+      <CircleJoinRequestsScreen
+        requests={circleState.pending_requests ?? []}
+        myNickname={circleState.me.nickname}
+        onBack={() =>
+          setState(returnTo === "S-15" ? { view: "S-15" } : { view: "S-07" })
+        }
+        onChanged={async (notice) => {
+          await loadFullCircleState();
+          setState(
+            returnTo === "S-15"
+              ? { view: "S-15", notice }
+              : { view: "S-07", joinedNotice: notice },
+          );
+        }}
+      />
+    );
+  }
+
+  if (state.view === "S-15" && circleState) {
+    return (
+      <div className="space-y-3">
+        {state.notice && (
+          <div
+            role="status"
+            className="mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-safe/10 px-4 py-3 text-sm font-bold text-safe"
+          >
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            <span>{state.notice}</span>
+          </div>
+        )}
+        <CircleSettingsScreen
+          state={circleState}
+          onBack={() => setState({ view: "S-07" })}
+          onOpenInvite={() => openInviteScreen(circleState.circle.name)}
+          onOpenJoinRequests={() =>
+            setState({ view: "S-14", returnTo: "S-15" })
+          }
+          onRefresh={async (notice) => {
+            await loadFullCircleState();
+            setState({ view: "S-15", notice: notice ?? null });
+          }}
+          onLeftOrDissolved={(message) => {
+            setCircleState(null);
+            setState({ view: "S-20", message });
+          }}
+        />
+      </div>
+    );
+  }
+
   if (state.view === "S-10" && circleState) {
     return (
       <CircleSafetyStatusScreen
@@ -623,6 +682,8 @@ export function CircleTabApp({
         onOpenWithMember={() => setState({ view: "S-11" })}
         onOpenFixedPins={() => setState({ view: "S-12" })}
         onOpenShareSummary={() => setState({ view: "S-16" })}
+        onOpenJoinRequests={() => setState({ view: "S-14", returnTo: "S-07" })}
+        onOpenSettings={() => setState({ view: "S-15" })}
       />
     </div>
   );
