@@ -24,26 +24,25 @@ import type {
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
-export type BasemapId = "s2" | "topo" | "osm";
+export type BasemapId = "osm" | "topo" | "s2" | "esri";
 
 export interface BasemapConfig {
   id: BasemapId;
   label: string;
   tiles: string[];
   maxzoom: number;
+  tileSize?: number;
   attribution: string;
 }
 
 export const BASEMAPS: readonly BasemapConfig[] = [
   {
-    id: "s2",
-    label: "Citra Sentinel-2 (EOX)",
-    tiles: [
-      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
-    ],
-    maxzoom: 15,
+    id: "osm",
+    label: "OpenStreetMap",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    maxzoom: 19,
     attribution:
-      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
   },
   {
     id: "topo",
@@ -58,12 +57,26 @@ export const BASEMAPS: readonly BasemapConfig[] = [
       'Peta: © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, SRTM',
   },
   {
-    id: "osm",
-    label: "OpenStreetMap",
-    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-    maxzoom: 19,
+    id: "s2",
+    label: "Citra Sentinel-2 (EOX)",
+    tiles: [
+      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+    ],
+    maxzoom: 13,
+    tileSize: 512,
     attribution:
-      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
+      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
+  },
+  {
+    id: "esri",
+    label: "Citra Satelit (Esri)",
+    tiles: [
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    ],
+    maxzoom: 12,
+    tileSize: 512,
+    attribution:
+      'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
   },
 ] as const;
 
@@ -114,7 +127,7 @@ function boundsAround(
 
 function viewFor(maxExtentKm: number | null | undefined) {
   const extent = Math.max(maxExtentKm ?? 0, 1.5);
-  const zoom = clamp(13.6 - Math.log2(extent / 2), 10.8, 13.6);
+  const zoom = clamp(13.2 - Math.log2(extent / 2), 10.0, 13.0);
   return { zoom, pitch: 60, bearing: 0 };
 }
 
@@ -273,10 +286,15 @@ export interface Map3dEngine {
   getMap(): MapLibreMap;
   setBasemap(id: BasemapId): void;
   setExaggeration(value: number): void;
+  setLowGpuMode(enabled: boolean): void;
   showVolcano(
     volcano: Volcano3dItem,
     maxExtentKm?: number | null,
     zones?: Volcano3dZone[],
+  ): void;
+  updateVolcanoZones(
+    maxExtentKm: number | null | undefined,
+    zones: Volcano3dZone[],
   ): void;
   setZones(zones: Volcano3dZone[]): void;
   setAsh(ash: AshPlumeData | null): void;
@@ -294,10 +312,12 @@ export function createMap3dEngine(
   container: HTMLElement,
   callbacks: Map3dCallbacks = {},
 ): Map3dEngine {
+  const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
   let currentVolcano: Volcano3dItem | null = null;
   let currentExaggeration = 1.5;
-  let currentBasemap: BasemapId = "s2";
+  let currentBasemap: BasemapId = "osm";
   let currentCrop: [number, number, number, number] | null = null;
+  const loadedBasemaps = new Set<BasemapId>();
   let ashState: AshPlumeData | null = null;
   let currentWmsLayer: string | null = null;
   let currentWmsOnError: (() => void) | undefined;
@@ -305,10 +325,12 @@ export function createMap3dEngine(
     null;
   let spinning = false;
   let destroyed = false;
+  let exagRafId: number | null = null;
 
   const initialStyle: StyleSpecification = {
     version: 8,
     sources: {
+      "crop-mask": { type: "geojson", data: EMPTY_FC },
       zones: { type: "geojson", data: EMPTY_FC },
       "ash-corridor": { type: "geojson", data: EMPTY_FC },
       "ash-column": { type: "geojson", data: EMPTY_FC },
@@ -320,6 +342,27 @@ export function createMap3dEngine(
         id: "background",
         type: "background",
         paint: { "background-color": "#0f0b2c" },
+      },
+      {
+        id: "crop-mask-fill",
+        type: "fill",
+        source: "crop-mask",
+        filter: ["==", "$type", "Polygon"],
+        paint: {
+          "fill-color": "#0f0b2c",
+          "fill-opacity": 1,
+        },
+      },
+      {
+        id: "crop-mask-border",
+        type: "line",
+        source: "crop-mask",
+        filter: ["==", "$type", "LineString"],
+        paint: {
+          "line-color": "#4f59f2",
+          "line-width": 2,
+          "line-opacity": 0.85,
+        },
       },
       {
         id: "zones-fill",
@@ -419,11 +462,11 @@ export function createMap3dEngine(
       },
     ],
     sky: {
-      "sky-color": "#283768",
-      "horizon-color": "#8ba4c9",
-      "sky-horizon-blend": 0.6,
-      "fog-color": "#8ba4c9",
-      "fog-ground-blend": 0.95,
+      "sky-color": "#1a1545",
+      "horizon-color": "#0f0b2c",
+      "sky-horizon-blend": 0.55,
+      "fog-color": "#0f0b2c",
+      "fog-ground-blend": 0.9,
     },
   };
 
@@ -434,8 +477,12 @@ export function createMap3dEngine(
     zoom: 12,
     pitch: 60,
     maxPitch: 75,
-    minZoom: 10.5,
+    minZoom: 9.2,
     maxZoom: 15,
+    pixelRatio: defaultPixelRatio,
+    fadeDuration: 0,
+    refreshExpiredTiles: false,
+    maxTileCacheSize: 64,
     dragRotate: false,
     boxZoom: false,
     attributionControl: false,
@@ -499,6 +546,27 @@ export function createMap3dEngine(
 
   let drag: DragState | null = null;
   let suppressClick = false;
+  let dragRafId: number | null = null;
+  let pendingDx = 0;
+  let pendingDy = 0;
+
+  function flushDragFrame() {
+    dragRafId = null;
+    if (!drag || (pendingDx === 0 && pendingDy === 0)) return;
+    const dx = pendingDx;
+    const dy = pendingDy;
+    pendingDx = 0;
+    pendingDy = 0;
+
+    if (drag.mode === "orbit") {
+      map.jumpTo({
+        bearing: map.getBearing() + dx * ORBIT_DEG_PER_PX,
+        pitch: clamp(map.getPitch() - dy * TILT_DEG_PER_PX, 0, 75),
+      });
+    } else {
+      map.panBy([-dx, -dy], { duration: 0 });
+    }
+  }
 
   function glide(
     mode: "orbit" | "pan",
@@ -551,6 +619,12 @@ export function createMap3dEngine(
   }
 
   function endDrag() {
+    if (dragRafId !== null) {
+      window.cancelAnimationFrame(dragRafId);
+      dragRafId = null;
+    }
+    pendingDx = 0;
+    pendingDy = 0;
     if (!drag) return;
     drag = null;
     canvasContainer.classList.remove("dragging");
@@ -584,13 +658,11 @@ export function createMap3dEngine(
       canvasContainer.classList.add("dragging");
     }
 
-    if (drag.mode === "orbit") {
-      map.jumpTo({
-        bearing: map.getBearing() + dx * ORBIT_DEG_PER_PX,
-        pitch: clamp(map.getPitch() - dy * TILT_DEG_PER_PX, 0, 75),
-      });
-    } else {
-      map.panBy([-dx, -dy], { duration: 0 });
+    // Gabungkan semua event mousemove dalam 1 frame 60Hz agar tidak memicu jumpTo/panBy 125–1000x/detik
+    pendingDx += dx;
+    pendingDy += dy;
+    if (dragRafId === null) {
+      dragRafId = window.requestAnimationFrame(flushDragFrame);
     }
 
     const t = e.timeStamp;
@@ -660,6 +732,34 @@ export function createMap3dEngine(
     callbacks.onPick?.([e.lngLat.lng, e.lngLat.lat]);
   });
 
+  function ensureBasemapLoaded(id: BasemapId) {
+    if (!currentCrop || loadedBasemaps.has(id)) return;
+    const bm = BASEMAPS.find((b) => b.id === id);
+    if (!bm) return;
+
+    const beforeLayer = map.getLayer("wms") ? "wms" : "crop-mask-fill";
+    map.addSource(bm.id, {
+      type: "raster",
+      tiles: bm.tiles,
+      tileSize: bm.tileSize ?? 256,
+      maxzoom: bm.maxzoom,
+      attribution: bm.attribution,
+      bounds: currentCrop,
+    });
+    map.addLayer(
+      {
+        id: `base-${bm.id}`,
+        type: "raster",
+        source: bm.id,
+        layout: {
+          visibility: bm.id === currentBasemap ? "visible" : "none",
+        },
+      },
+      beforeLayer,
+    );
+    loadedBasemaps.add(id);
+  }
+
   function cropTiles(bounds: [number, number, number, number]) {
     if (
       currentCrop &&
@@ -671,11 +771,12 @@ export function createMap3dEngine(
     if (currentCrop) {
       map.setTerrain(null);
       if (map.getSource("dem")) map.removeSource("dem");
-      for (const bm of BASEMAPS) {
-        const layerId = `base-${bm.id}`;
+      for (const bmId of loadedBasemaps) {
+        const layerId = `base-${bmId}`;
         if (map.getLayer(layerId)) map.removeLayer(layerId);
-        if (map.getSource(bm.id)) map.removeSource(bm.id);
+        if (map.getSource(bmId)) map.removeSource(bmId);
       }
+      loadedBasemaps.clear();
     }
 
     currentCrop = bounds;
@@ -685,28 +786,8 @@ export function createMap3dEngine(
       bounds,
     });
 
-    const beforeLayer = map.getLayer("wms") ? "wms" : "zones-fill";
-    for (const bm of BASEMAPS) {
-      map.addSource(bm.id, {
-        type: "raster",
-        tiles: bm.tiles,
-        tileSize: 256,
-        maxzoom: bm.maxzoom,
-        attribution: bm.attribution,
-        bounds,
-      });
-      map.addLayer(
-        {
-          id: `base-${bm.id}`,
-          type: "raster",
-          source: bm.id,
-          layout: {
-            visibility: bm.id === currentBasemap ? "visible" : "none",
-          },
-        },
-        beforeLayer,
-      );
-    }
+    // Lazy-add: hanya muat basemap yang sedang aktif saat ini
+    ensureBasemapLoaded(currentBasemap);
 
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
 
@@ -742,7 +823,7 @@ export function createMap3dEngine(
       if (!Number.isFinite(z.radius_km) || z.radius_km <= 0) continue;
 
       if (z.type === "circle") {
-        const ring = circleRing(center, z.radius_km, 96).map(([lng, lat]) => [
+        const ring = circleRing(center, z.radius_km, 64).map(([lng, lat]) => [
           lng,
           lat,
         ]);
@@ -844,7 +925,7 @@ export function createMap3dEngine(
         source: "wms",
         paint: { "raster-opacity": 0.65 },
       },
-      "zones-fill",
+      "crop-mask-fill",
     );
 
     activeWmsErrorListener = (e) => {
@@ -858,16 +939,21 @@ export function createMap3dEngine(
   function setBasemap(id: BasemapId) {
     currentBasemap = id;
     if (!currentCrop) return;
-    for (const bm of BASEMAPS) {
-      const layerId = `base-${bm.id}`;
+    ensureBasemapLoaded(id);
+    for (const bmId of loadedBasemaps) {
+      const layerId = `base-${bmId}`;
       if (map.getLayer(layerId)) {
         map.setLayoutProperty(
           layerId,
           "visibility",
-          bm.id === id ? "visible" : "none",
+          bmId === id ? "visible" : "none",
         );
       }
     }
+  }
+
+  function setLowGpuMode(enabled: boolean) {
+    map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
   }
 
   function elevationAt(p: [number, number]): number | null {
@@ -1007,8 +1093,63 @@ export function createMap3dEngine(
   function setExaggeration(value: number) {
     currentExaggeration = clamp(value, 1, 2.5);
     if (!currentCrop) return;
-    map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
-    refreshAsh();
+    if (exagRafId !== null) return;
+    exagRafId = window.requestAnimationFrame(() => {
+      exagRafId = null;
+      if (destroyed || !currentCrop) return;
+      map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+      refreshAsh();
+    });
+  }
+
+  function updateCropMask(visualBounds: [number, number, number, number]) {
+    const src = map.getSource("crop-mask") as GeoJSONSource | undefined;
+    if (!src) return;
+    const [w, s, e, n] = visualBounds;
+    // Poligon dunia dengan lubang kotak presisi [w, s, e, n] + garis tepi kotak rapi
+    const worldRing = [
+      [-180, -85],
+      [180, -85],
+      [180, 85],
+      [-180, 85],
+      [-180, -85],
+    ];
+    const holeRing = [
+      [w, s],
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s],
+    ];
+    const borderLine = [
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+      [w, s],
+    ];
+
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [worldRing, holeRing],
+          },
+          properties: {},
+        },
+        {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: borderLine,
+          },
+          properties: {},
+        },
+      ],
+    });
   }
 
   function showVolcano(
@@ -1019,22 +1160,47 @@ export function createMap3dEngine(
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
-    const halfKm = clamp((maxExtentKm ?? 0) + 6, 18, 25);
-    const box = boundsAround(center, halfKm);
-    const flatBounds: [number, number, number, number] = [
-      box[0][0],
-      box[0][1],
-      box[1][0],
-      box[1][1],
+    // Kotak visual presisi (±26–30 km), sedangkan tile DEM+basemap diberi margin +2.5 km agar pinggiran 100% terisi tanpa narik ring tile berlebih
+    const visualHalfKm = clamp(Math.max(26, (maxExtentKm ?? 0) + 8), 26, 30);
+    const visualBox = boundsAround(center, visualHalfKm);
+    const tileBox = boundsAround(center, visualHalfKm + 2.5);
+    const visualFlat: [number, number, number, number] = [
+      visualBox[0][0],
+      visualBox[0][1],
+      visualBox[1][0],
+      visualBox[1][1],
+    ];
+    const tileFlat: [number, number, number, number] = [
+      tileBox[0][0],
+      tileBox[0][1],
+      tileBox[1][0],
+      tileBox[1][1],
     ];
 
     map.setMaxBounds(null);
     map.jumpTo({ center, ...viewFor(maxExtentKm) });
-    map.setMaxBounds(box as LngLatBoundsLike);
-    cropTiles(flatBounds);
+    map.setMaxBounds(visualBox as LngLatBoundsLike);
+    cropTiles(tileFlat);
+    updateCropMask(visualFlat);
     setZones(zones);
     setAsh(null);
     clearInspect();
+  }
+
+  /** Perbarui zona & zoom kamera tanpa membongkar ulang DEM/basemap saat detail gunung tiba. */
+  function updateVolcanoZones(
+    maxExtentKm: number | null | undefined,
+    zones: Volcano3dZone[],
+  ) {
+    if (!currentVolcano) return;
+    setZones(zones);
+    const target = viewFor(maxExtentKm);
+    if (Math.abs(map.getZoom() - target.zoom) > 0.25) {
+      map.jumpTo({
+        center: [currentVolcano.lng, currentVolcano.lat],
+        zoom: target.zoom,
+      });
+    }
   }
 
   function resetCamera(maxExtentKm?: number | null) {
@@ -1057,6 +1223,10 @@ export function createMap3dEngine(
 
   function destroy() {
     destroyed = true;
+    if (exagRafId !== null) {
+      window.cancelAnimationFrame(exagRafId);
+      exagRafId = null;
+    }
     stopSpin();
     endDrag();
     canvasContainer.removeEventListener("mousemove", onContainerMouseMove, true);
@@ -1075,7 +1245,9 @@ export function createMap3dEngine(
     getMap: () => map,
     setBasemap,
     setExaggeration,
+    setLowGpuMode,
     showVolcano,
+    updateVolcanoZones,
     setZones,
     setAsh,
     setInspect,

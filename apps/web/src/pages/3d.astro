@@ -9,5 +9,17 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
   description="Peta topografi 3D nyata untuk 69 gunung api aktif Indonesia berbasis MAGMA Indonesia, PVMBG."
   bodyClass="theme-3d-navy bg-background text-foreground antialiased"
 >
+  <link
+    slot="head"
+    rel="preconnect"
+    href="https://tile.openstreetmap.org"
+    crossorigin
+  />
+  <link
+    slot="head"
+    rel="preconnect"
+    href="https://s3.amazonaws.com"
+    crossorigin
+  />
   <Volcano3dPage client:only="react" />
 </BaseLayout>

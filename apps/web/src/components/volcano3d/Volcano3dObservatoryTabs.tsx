@@ -13,7 +13,7 @@ import {
   Wind,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VolcanoLevelBadge, type VolcanoLevel } from "@/components/shared";
 import {
   Badge,
@@ -106,7 +106,7 @@ export interface Volcano3dObservatoryTabsProps {
   onRetryDetail: () => void;
 }
 
-export function Volcano3dObservatoryTabs({
+export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
   volcano,
   detail,
   loadingDetail,
@@ -1002,4 +1002,4 @@ export function Volcano3dObservatoryTabs({
       )}
     </div>
   );
-}
+});
