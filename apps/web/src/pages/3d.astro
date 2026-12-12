@@ -15,11 +15,5 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
     href="https://tile.openstreetmap.org"
     crossorigin
   />
-  <link
-    slot="head"
-    rel="preconnect"
-    href="https://s3.amazonaws.com"
-    crossorigin
-  />
   <Volcano3dPage client:only="react" />
 </BaseLayout>
