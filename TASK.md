@@ -411,7 +411,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Membuka tautan `/j/K7Q2XM` langsung mengisi kode keluarga secara otomatis, dan UI sama sekali tidak memakai istilah *"akun"*, *"login"*, atau *"password"*.
 
-### - [ ] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
+### - [x] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #86 | **Branch:** `feat/CIRCLE-05-circle-map-member-detail-ui` | **Depends on:** `CIRCLE-03, CIRCLE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-07`, `S-08`, `S-17`, `S-19`, Bagian 6 & 7)
 - **Tujuan Singkat:** Menampilkan peta posisi seluruh anggota keluarga dan tempat penting beserta profil risiko resmi tiap anggota.
@@ -476,7 +476,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test AC-01 s/d AC-05 lulus: teks asli tidak berubah, `R-HASH` tahan pergantian `noticenumber`, penugasan `approved` tidak pernah tertimpa worker, dan output LLM tidak valid jatuh bersih ke aturan lokal.
 
-### - [ ] PIC-02: [PIC-API] Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edit Penugasan Operator
+### - [x] PIC-02: [PIC-API] Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edit Penugasan Operator
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #92 | **Branch:** `feat/PIC-02-pic-operator-assignments-api` | **Depends on:** `CORE-08, PIC-01`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 7.2–7.5)
 - **Tujuan Singkat:** Menyediakan API kerja harian operator Pusdalops untuk menyaring antrean rekomendasi, menyetujui usulan, mengubah pembagian PIC per poin, dan meminta usulan ulang.
@@ -595,7 +595,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memilih Gunung Semeru menampilkan lingkaran `Radius 5 km` serta sektor `TG 13 km` dan `TG 17 km` lengkap dengan label yang selalu menghadap kamera dan 0 elemen DOM Marker.
 
-### - [ ] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
+### - [x] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #103 | **Branch:** `feat/SIM-05-volcano3d-timeline-ash-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.5 & 15.6), `docs/simulasi_3d/spec-magma-3d.md` (Fitur 3)
 - **Tujuan Singkat:** Memvisualisasikan kolom abu letusan 3D yang melengkung mengikuti arah angin pada kondisi VONA terkini maupun saat memutar ulang riwayat kejadian gunung api.
@@ -606,7 +606,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memutar mode Replay memperbarui banner kejadian serta tinggi/arah lengkungan kolom abu 3D di setiap langkah, dan memilih rentang tanggal kosong membersihkan visual abu lama dari peta.
 
-### - [ ] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
+### - [x] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #104 | **Branch:** `feat/SIM-06-volcano3d-slope-inspector-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-magma-3d.md` (Fitur 4), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md` (`L-02`)
 - **Tujuan Singkat:** Memungkinkan warga atau petugas mengklik titik mana pun di lereng 3D (atau memakai GPS ponsel) untuk mengecek jarak ke kawah dan keterpaparan kawasan rawan bencana.

@@ -1,4 +1,8 @@
-import { formatCircleCode, normalizeCircleCode } from "@vulkas/shared";
+import {
+  formatCircleCode,
+  normalizeCircleCode,
+  type SourcesMetadata,
+} from "@vulkas/shared";
 
 export const CIRCLE_CONSENT_TEXT =
   "Lokasi saya hanya terlihat oleh anggota lingkar ini. Jejak perjalanan dihapus dalam 24 jam; saat gunung di dekat saya meningkat aktivitasnya, data disimpan lebih lama demi keselamatan.";
@@ -313,3 +317,382 @@ export async function submitCircleLocation(input: {
     return false;
   }
 }
+
+// ============================================================================
+// CIRCLE-05: State Lingkar (S-07/S-08/S-17), Simulasi Titik (S-19), Banner 1-6, & Glosarium
+// ============================================================================
+
+export interface CircleRiskProfileDto {
+  lat: number;
+  lng: number;
+  grid_key: string;
+  hazard_unavailable: boolean;
+  volcano: {
+    code: string;
+    name: string;
+    match: "krb" | "nearest";
+    status_level: 1 | 2 | 3 | 4;
+    status_label: string;
+    status_since: string | null;
+    distance_km: number;
+    bearing_deg: number;
+    sector_name: string;
+  } | null;
+  recommendation: {
+    source: string;
+    source_ref: string;
+    published_at: string;
+    recommendation_text: string;
+    extraction_status: string;
+  } | null;
+  exclusion: {
+    primary_radius_km: number | null;
+    inside_primary: boolean;
+    in_sector_warning: boolean;
+    sector_warnings: string[];
+    not_mappable_notes: string[];
+    unreadable: boolean;
+  };
+  geohazard: {
+    available: boolean;
+    province: string | null;
+    regency: string | null;
+    krb_level: string | null;
+    krb_volcano_name: string | null;
+    krb_remark: string | null;
+    landslide_class: string | null;
+    landslide_note: string | null;
+    earthquake_class: string | null;
+    earthquake_name: string | null;
+    tsunami: string | null;
+    volcano_advisory: string | null;
+  };
+  status_line: string;
+  status_warnings: string[];
+  status_text: string;
+}
+
+export interface CircleMemberSafetyDto {
+  status: "safe" | "evacuating" | "need_help";
+  label: string;
+  reported_by_id: string | null;
+  reported_by_nickname: string | null;
+  created_at: string;
+}
+
+export interface CircleMemberStateDto {
+  id: string;
+  nickname: string;
+  role: "admin" | "member";
+  is_me: boolean;
+  last_seen_at: string;
+  location: {
+    source: "gps" | "pin" | "with_member";
+    lat: number | null;
+    lng: number | null;
+    accuracy_m: number | null;
+    pin_id: string | null;
+    pin_label: string | null;
+    with_member_id: string | null;
+    with_member_name: string | null;
+    recorded_at: string;
+    age_ms: number | null;
+    stale_24h: boolean;
+  } | null;
+  safety_status: CircleMemberSafetyDto | null;
+  risk_profile: CircleRiskProfileDto | null;
+}
+
+export interface CirclePinStateDto {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  created_by: string | null;
+  created_at: string;
+  risk_profile: CircleRiskProfileDto | null;
+}
+
+export interface CirclePendingAdminDto {
+  id: string;
+  type: "new" | "device_change";
+  nickname: string;
+  verification_code: string;
+  device_label: string | null;
+  created_at: string;
+  old_device_active_recently: boolean;
+  old_device_last_seen_at: string | null;
+}
+
+export interface CircleStateResponse {
+  circle: {
+    id: string;
+    name: string;
+    code?: string;
+    needs_second_admin_hint: boolean;
+  };
+  me: {
+    id: string;
+    nickname: string;
+    role: "admin" | "member";
+  };
+  emergency: {
+    active: boolean;
+    until: string | null;
+    volcano_code: string | null;
+    volcano_name: string | null;
+    reason: string | null;
+    banner_text: string | null;
+  };
+  members: CircleMemberStateDto[];
+  fixed_pins: CirclePinStateDto[];
+  pending_requests?: CirclePendingAdminDto[];
+  sources: SourcesMetadata;
+}
+
+export interface PublicRiskResponse {
+  risk_profile: CircleRiskProfileDto;
+  cache: {
+    grid_key: string;
+    from_cache: boolean;
+    fetched_at: string | null;
+  };
+  sources: SourcesMetadata;
+}
+
+export async function fetchCircleState(): Promise<
+  | { ok: true; data: CircleStateResponse }
+  | { ok: false; status: number; message: string }
+> {
+  try {
+    const res = await fetch("/api/circles/state", {
+      method: "GET",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as {
+        message?: string;
+      } | null;
+      return {
+        ok: false,
+        status: res.status,
+        message: body?.message ?? "Gagal memuat data lingkar keluarga.",
+      };
+    }
+    return { ok: true, data: (await res.json()) as CircleStateResponse };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      message: "Koneksi terputus saat memuat data lingkar.",
+    };
+  }
+}
+
+export async function fetchPublicRisk(
+  lat: number,
+  lng: number,
+): Promise<
+  { ok: true; data: PublicRiskResponse } | { ok: false; message: string }
+> {
+  try {
+    const qs = new URLSearchParams({
+      lat: lat.toFixed(5),
+      lng: lng.toFixed(5),
+    });
+    const res = await fetch(`/api/public/risk?${qs.toString()}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    const body = (await res.json().catch(() => null)) as
+      | (PublicRiskResponse & { message?: string })
+      | null;
+    if (!res.ok || !body?.risk_profile) {
+      return {
+        ok: false,
+        message:
+          body?.message ??
+          "Data bahaya untuk titik ini belum tersedia. Coba lagi nanti.",
+      };
+    }
+    return { ok: true, data: body };
+  } catch {
+    return {
+      ok: false,
+      message: "Tidak dapat terhubung ke server untuk mengecek titik ini.",
+    };
+  }
+}
+
+export interface CircleBannerItem {
+  priority: 1 | 2 | 3 | 4 | 5 | 6;
+  tone: "danger" | "warning" | "info";
+  text: string;
+  actionLabel?: string;
+  actionId?:
+    | "report_safety"
+    | "checkin"
+    | "pending_requests"
+    | "add_admin"
+    | "install_pwa";
+}
+
+/**
+ * Menyusun daftar banner S-07 terurut sesuai prioritas 1..6
+ * (Bagian 6 docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md).
+ */
+export function buildCircleBanners(input: {
+  emergencyActive: boolean;
+  emergencyVolcanoName?: string | null;
+  offline: boolean;
+  lastSavedTimeStr?: string | null;
+  locationDenied: boolean;
+  pendingCount: number;
+  isAdmin: boolean;
+  needsSecondAdminHint: boolean;
+  showInstallHint: boolean;
+}): CircleBannerItem[] {
+  const banners: CircleBannerItem[] = [];
+
+  if (input.emergencyActive) {
+    banners.push({
+      priority: 1,
+      tone: "danger",
+      text: `Aktivitas G. ${input.emergencyVolcanoName ?? "terdekat"} meningkat. Laporkan kondisi Anda.`,
+      actionLabel: "Lapor Kondisi",
+      actionId: "report_safety",
+    });
+  }
+
+  if (input.offline) {
+    banners.push({
+      priority: 2,
+      tone: "warning",
+      text: input.lastSavedTimeStr
+        ? `Mode offline — data per ${input.lastSavedTimeStr}.`
+        : "Mode offline — menampilkan data terakhir tersimpan.",
+    });
+  }
+
+  if (input.locationDenied) {
+    banners.push({
+      priority: 3,
+      tone: "warning",
+      text: "Lokasi tidak dibagikan. Anda tetap bisa check-in dengan memilih tempat.",
+      actionLabel: "Check-in",
+      actionId: "checkin",
+    });
+  }
+
+  if (input.isAdmin && input.pendingCount > 0) {
+    banners.push({
+      priority: 4,
+      tone: "info",
+      text: `Ada ${input.pendingCount} permintaan bergabung.`,
+      actionLabel: "Lihat",
+      actionId: "pending_requests",
+    });
+  }
+
+  if (input.isAdmin && input.needsSecondAdminHint) {
+    banners.push({
+      priority: 5,
+      tone: "info",
+      text: "Tambahkan satu pengelola lagi agar lingkar tetap bisa dikelola jika HP Anda hilang.",
+      actionLabel: "Tambah Pengelola",
+      actionId: "add_admin",
+    });
+  }
+
+  if (input.showInstallHint) {
+    banners.push({
+      priority: 6,
+      tone: "info",
+      text: "Pasang aplikasi di layar utama agar data tetap tersimpan dan bisa dibuka tanpa sinyal.",
+      actionLabel: "Pasang",
+      actionId: "install_pwa",
+    });
+  }
+
+  return banners;
+}
+
+export function formatMemberAgeId(ageMs: number | null): string {
+  if (ageMs === null || !Number.isFinite(ageMs)) return "belum diketahui";
+  const sec = Math.max(0, Math.floor(ageMs / 1000));
+  if (sec < 60) return "baru saja";
+  const mins = Math.floor(sec / 60);
+  if (mins < 60) return `${mins} menit lalu`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours / 24);
+  return `${days} hari lalu`;
+}
+
+export function formatWibClock(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+      hour12: false,
+    }).format(d);
+  } catch {
+    return iso.slice(11, 16);
+  }
+}
+
+/**
+ * Format laporan keselamatan manusia (Bagian 7):
+ * "{Aman/Sedang Mengungsi/Butuh Bantuan} — dilaporkan {pelapor}, {jam}"
+ * Satu-satunya tempat kata "Aman" boleh tampil di layar peta & daftar anggota.
+ */
+export function formatSafetyStatusLine(safety: CircleMemberSafetyDto): string {
+  const reporter = safety.reported_by_nickname ?? "anggota";
+  const clock = formatWibClock(safety.created_at);
+  return `${safety.label} — dilaporkan ${reporter}, ${clock}`;
+}
+
+export interface GlossaryEntry {
+  key: string;
+  term: string;
+  summary: string;
+}
+
+/** Glosarium ketuk istilah kebencanaan untuk layar S-08 (Detail Anggota). */
+export const GEOHAZARD_GLOSSARY: readonly GlossaryEntry[] = [
+  {
+    key: "krb",
+    term: "KRB (Kawasan Rawan Bencana)",
+    summary:
+      "Peta zonasi resmi PVMBG yang membagi lereng gunung api menjadi KRB III (paling dekat kawah/sumber erupsi), KRB II, dan KRB I berdasarkan riwayat sebaran ancaman letusan.",
+  },
+  {
+    key: "awan_panas",
+    term: "Awan Panas",
+    summary:
+      "Aliran cepat campuran gas vulkanik, abu, dan batuan bersuhu sangat tinggi yang meluncur menuruni lereng dan lembah sungai dari kawah.",
+  },
+  {
+    key: "lahar",
+    term: "Lahar",
+    summary:
+      "Aliran material vulkanik (abu, pasir, kerikil, batu) bercampur air hujan yang mengalir deras mengikuti alur sungai berhulu di puncak gunung api.",
+  },
+  {
+    key: "radius_larangan",
+    term: "Radius Larangan Resmi",
+    summary:
+      "Jarak melingkar atau sektor tertentu dari kawah/puncak yang ditetapkan dalam rekomendasi resmi PVMBG agar tidak dimasuki masyarakat.",
+  },
+  {
+    key: "gerakan_tanah",
+    term: "Kerentanan Gerakan Tanah",
+    summary:
+      "Tingkat potensi terjadinya longsor (Rendah, Menengah, Tinggi) pada suatu wilayah berdasarkan peta kerentanan Badan Geologi.",
+  },
+] as const;
+

@@ -24,6 +24,13 @@ export interface Volcano3dItem {
   has_vona: boolean;
 }
 
+export interface AshPlumeData {
+  above_summit_m: number;
+  asl_m: number | null;
+  directions: string[];
+  bearings: number[];
+}
+
 export interface Volcano3dZone {
   type: "circle" | "sector";
   radius_km: number;
@@ -32,31 +39,69 @@ export interface Volcano3dZone {
   snippet: string | null;
 }
 
+export interface Volcano3dVarEvent {
+  type: "VAR";
+  id: string;
+  time_utc: string;
+  time_label: string;
+  report_date: string;
+  level_at_time: string | null;
+  author: string | null;
+  visual: string;
+  visual_other?: string;
+  climatology: string;
+  seismic: string[];
+  rekomendasi: string;
+  photo: string | null;
+  photo_kind?: string;
+  ash: AshPlumeData | null;
+  ash_source?: string;
+  share_url?: string | null;
+}
+
+export interface Volcano3dVenEvent {
+  type: "VEN";
+  id: string;
+  time_utc: string;
+  time_label: string;
+  level_at_time: string | null;
+  author: string | null;
+  visual: string;
+  instrumental: string;
+  rekomendasi: string;
+  photo: string | null;
+  photo_kind?: string;
+  ash: AshPlumeData | null;
+  ash_source?: string;
+  share_url?: string | null;
+}
+
+export interface Volcano3dVonaEvent {
+  type: "VONA";
+  id: string;
+  notice_number?: string | null;
+  time_utc: string;
+  time_label: string;
+  aviation_color: string | null;
+  previous_color?: string | null;
+  summary: string;
+  description: string;
+  ash_note?: string;
+  remarks?: string;
+  ash: AshPlumeData | null;
+  ash_source?: string;
+  share_url?: string | null;
+}
+
+export type Volcano3dHistoryEvent =
+  | Volcano3dVarEvent
+  | Volcano3dVenEvent
+  | Volcano3dVonaEvent;
+
 export interface Volcano3dDetail {
   volcano: Volcano3dItem;
-  var_latest: {
-    type: "VAR";
-    id: string;
-    time_utc: string;
-    time_label: string;
-    report_date: string;
-    level_at_time: string | null;
-    author: string | null;
-    visual: string;
-    climatology: string;
-    seismic: string[];
-    rekomendasi: string;
-    photo: string | null;
-  } | null;
-  vona_latest: {
-    type: "VONA";
-    id: string;
-    time_utc: string;
-    time_label: string;
-    aviation_color: string | null;
-    summary: string;
-    description: string;
-  } | null;
+  var_latest: Volcano3dVarEvent | null;
+  vona_latest: Volcano3dVonaEvent | null;
   rekomendasi: {
     text: string;
     report_date: string | null;
@@ -67,6 +112,43 @@ export interface Volcano3dDetail {
     max_extent_km: number | null;
     hazards: string[];
   };
+}
+
+export interface Volcano3dHistoryData {
+  volcano_code: string;
+  start_date: string | null;
+  end_date: string | null;
+  counts: Array<{ type: "VAR" | "VEN" | "VONA"; shown: number; total: number }>;
+  events: Volcano3dHistoryEvent[];
+  warnings: string[];
+}
+
+export interface Volcano3dLocationData {
+  provinsi?: string | null;
+  kab_kota?: string | null;
+  volcano?: {
+    namobj?: string | null;
+    indga?: number | string | null;
+    remark?: string | null;
+  } | null;
+  volcano_advisory?: {
+    namobj?: string | null;
+    remark?: string | null;
+    kelas?: string | null;
+  } | null;
+  ground_movement?: {
+    unsur?: string | null;
+    keterangan?: string | null;
+  } | null;
+  earthquake?: {
+    kelas?: string | null;
+    namobj?: string | null;
+  } | null;
+  tsunami?: {
+    kelas?: string | null;
+    namobj?: string | null;
+    keterangan?: string | null;
+  } | null;
 }
 
 export interface Volcano3dStatus {
@@ -116,6 +198,36 @@ export function fetchVolcano3dList(signal?: AbortSignal) {
 export function fetchVolcano3dDetail(code: string, signal?: AbortSignal) {
   return fetchJson<{ data: Volcano3dDetail; meta: Volcano3dMeta }>(
     `/api/volcano3d/volcano/${encodeURIComponent(code)}`,
+    signal,
+  );
+}
+
+export function fetchVolcano3dHistory(
+  code: string,
+  range: { startDate?: string; endDate?: string } = {},
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams();
+  if (range.startDate?.trim()) params.set("start_date", range.startDate.trim());
+  if (range.endDate?.trim()) params.set("end_date", range.endDate.trim());
+  const qs = params.toString();
+  return fetchJson<{ data: Volcano3dHistoryData; meta: Volcano3dMeta }>(
+    `/api/volcano3d/history/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`,
+    signal,
+  );
+}
+
+export function fetchVolcano3dLocation(
+  lat: number,
+  lng: number,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    lat: lat.toFixed(5),
+    lng: lng.toFixed(5),
+  });
+  return fetchJson<{ data: Volcano3dLocationData; meta: Volcano3dMeta }>(
+    `/api/volcano3d/location?${params.toString()}`,
     signal,
   );
 }

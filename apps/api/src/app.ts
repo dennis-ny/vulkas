@@ -13,10 +13,13 @@ import {
 } from "./routes/citizen";
 import {
   createOperatorAgenciesRoutes,
+  createOperatorAssignmentsRoutes,
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
   createOperatorExportRoutes,
+  createOperatorProposalsRoutes,
   createOperatorRadarRoutes,
+  createOperatorRecommendationsRoutes,
   createOperatorSystemStatusRoutes,
   createOperatorUsersRoutes,
   createOperatorWorkloadRoutes,
@@ -70,6 +73,9 @@ app.route("/api/circles", createCircleRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
+app.route("/api/operator/recommendations", createOperatorRecommendationsRoutes());
+app.route("/api/operator/assignments", createOperatorAssignmentsRoutes());
+app.route("/api/operator/proposals", createOperatorProposalsRoutes());
 app.route("/api/operator/workload", createOperatorWorkloadRoutes());
 app.route("/api/operator/agencies", createOperatorAgenciesRoutes());
 app.route("/api/operator/system-status", createOperatorSystemStatusRoutes());

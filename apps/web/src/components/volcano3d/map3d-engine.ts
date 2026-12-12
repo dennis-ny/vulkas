@@ -2,6 +2,7 @@ import {
   circleRing,
   destination,
   DIR_SHORT,
+  meanBearing,
   sectorRing,
   type CompassDirection,
 } from "@vulkas/shared";
@@ -15,7 +16,11 @@ import type {
   MapMouseEvent,
   StyleSpecification,
 } from "maplibre-gl";
-import type { Volcano3dItem, Volcano3dZone } from "@/lib/volcano3d-api";
+import type {
+  AshPlumeData,
+  Volcano3dItem,
+  Volcano3dZone,
+} from "@/lib/volcano3d-api";
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
@@ -215,6 +220,49 @@ function addLabelIcon(
   return id;
 }
 
+export type InspectPinKind = "click" | "gps";
+
+function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
+  const id = `pin:${kind}`;
+  if (map.hasImage(id)) return id;
+
+  const color = kind === "gps" ? "#be4bdb" : "#4dabf7";
+  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const width = 24;
+  const height = 32;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return id;
+
+  ctx.scale(ratio, ratio);
+  ctx.shadowColor = "rgba(0,0,0,0.7)";
+  ctx.shadowBlur = 4;
+
+  ctx.beginPath();
+  ctx.moveTo(12, 30);
+  ctx.arc(12, 11, 9, 0.75 * Math.PI, 0.25 * Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(12, 11, 3, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  map.addImage(id, imgData, { pixelRatio: ratio });
+  return id;
+}
+
 export interface Map3dCallbacks {
   onPick?: (lngLat: [number, number]) => void;
   onSpinChange?: (spinning: boolean) => void;
@@ -231,6 +279,9 @@ export interface Map3dEngine {
     zones?: Volcano3dZone[],
   ): void;
   setZones(zones: Volcano3dZone[]): void;
+  setAsh(ash: AshPlumeData | null): void;
+  setInspect(lngLat: [number, number], kind: InspectPinKind): void;
+  clearInspect(): void;
   setWms(layerName: string | null, onError?: () => void): void;
   resetCamera(maxExtentKm?: number | null): void;
   toggleSpin(): boolean;
@@ -247,6 +298,7 @@ export function createMap3dEngine(
   let currentExaggeration = 1.5;
   let currentBasemap: BasemapId = "s2";
   let currentCrop: [number, number, number, number] | null = null;
+  let ashState: AshPlumeData | null = null;
   let currentWmsLayer: string | null = null;
   let currentWmsOnError: (() => void) | undefined;
   let activeWmsErrorListener: ((e: MapLibreErrorEvent & { sourceId?: string }) => void) | null =
@@ -818,10 +870,145 @@ export function createMap3dEngine(
     }
   }
 
+  function elevationAt(p: [number, number]): number | null {
+    try {
+      const val = map.queryTerrainElevation(p);
+      return typeof val === "number" && Number.isFinite(val) && val > 0
+        ? val
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function refreshAsh() {
+    const colSrc = map.getSource("ash-column") as GeoJSONSource | undefined;
+    const corSrc = map.getSource("ash-corridor") as GeoJSONSource | undefined;
+    if (!colSrc || !corSrc) return;
+
+    if (!ashState || !currentVolcano || ashState.above_summit_m <= 0) {
+      colSrc.setData(EMPTY_FC);
+      corSrc.setData(EMPTY_FC);
+      return;
+    }
+
+    const center: [number, number] = [currentVolcano.lng, currentVolcano.lat];
+    const h = ashState.above_summit_m;
+    const wind = meanBearing(ashState.bearings);
+    const segments = 7;
+    const maxDriftM = wind
+      ? Math.min(5000, Math.max(400, h * 2.2)) * Math.max(0.35, wind.strength)
+      : 0;
+    const rBase = 110;
+    const rTop = Math.min(1600, Math.max(260, h * 0.45));
+    const craterElev = elevationAt(center);
+
+    const colFeatures: Array<{
+      type: "Feature";
+      geometry: { type: "Polygon"; coordinates: number[][][] };
+      properties: { base: number; top: number; color: string };
+    }> = [];
+
+    for (let i = 0; i < segments; i++) {
+      const f0 = i / segments;
+      const f1 = (i + 1) / segments;
+      const fm = (f0 + f1) / 2;
+      const c: [number, number] = wind
+        ? [
+            ...destination(
+              center,
+              (maxDriftM * fm ** 1.8) / 1000,
+              wind.bearing,
+            ),
+          ]
+        : center;
+      const cElev = elevationAt(c);
+      const lift =
+        craterElev !== null && cElev !== null ? craterElev - cElev : 0;
+      const shade = Math.round(70 + 120 * fm);
+      const base = Math.max(0, h * f0 * currentExaggeration + lift);
+      const top = Math.max(1, h * f1 * currentExaggeration + lift);
+      const radiusKm = (rBase + (rTop - rBase) * fm) / 1000;
+      const ring = circleRing(c, radiusKm, 24).map(([lng, lat]) => [lng, lat]);
+
+      colFeatures.push({
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: [ring] },
+        properties: {
+          base,
+          top,
+          color: `rgb(${shade}, ${shade - 6}, ${shade - 12})`,
+        },
+      });
+    }
+
+    const corridorKm = Math.min(16, Math.max(3, (h / 1000) * 6));
+    const corFeatures = ashState.bearings.map((b) => {
+      const ring = sectorRing(center, corridorKm, b - 15, b + 15, 3).map(
+        ([lng, lat]) => [lng, lat],
+      );
+      return {
+        type: "Feature" as const,
+        geometry: { type: "Polygon" as const, coordinates: [ring] },
+        properties: {},
+      };
+    });
+
+    colSrc.setData({ type: "FeatureCollection", features: colFeatures });
+    corSrc.setData({ type: "FeatureCollection", features: corFeatures });
+  }
+
+  function setAsh(ash: AshPlumeData | null) {
+    ashState = ash && ash.above_summit_m > 0 ? ash : null;
+    refreshAsh();
+    if (ashState) {
+      map.once("idle", refreshAsh);
+    }
+  }
+
+  function setInspect(lngLat: [number, number], kind: InspectPinKind) {
+    const src = map.getSource("inspect") as GeoJSONSource | undefined;
+    if (!src || !currentVolcano) return;
+
+    const center: [number, number] = [currentVolcano.lng, currentVolcano.lat];
+    const iconId = addPinIcon(map, kind);
+
+    src.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: [center, lngLat],
+          },
+          properties: {},
+        },
+        {
+          type: "Feature",
+          geometry: {
+            type: "Point",
+            coordinates: lngLat,
+          },
+          properties: {
+            icon: iconId,
+            anchor: "bottom",
+          },
+        },
+      ],
+    });
+  }
+
+  function clearInspect() {
+    const src = map.getSource("inspect") as GeoJSONSource | undefined;
+    src?.setData(EMPTY_FC);
+  }
+
   function setExaggeration(value: number) {
     currentExaggeration = clamp(value, 1, 2.5);
     if (!currentCrop) return;
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+    refreshAsh();
   }
 
   function showVolcano(
@@ -846,6 +1033,8 @@ export function createMap3dEngine(
     map.setMaxBounds(box as LngLatBoundsLike);
     cropTiles(flatBounds);
     setZones(zones);
+    setAsh(null);
+    clearInspect();
   }
 
   function resetCamera(maxExtentKm?: number | null) {
@@ -888,6 +1077,9 @@ export function createMap3dEngine(
     setExaggeration,
     showVolcano,
     setZones,
+    setAsh,
+    setInspect,
+    clearInspect,
     setWms,
     resetCamera,
     toggleSpin,

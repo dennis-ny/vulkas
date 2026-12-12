@@ -56,6 +56,38 @@ export {
 } from "./radar-store";
 export { createOperatorUsersRoutes } from "./users";
 export {
+  createOperatorAssignmentsRoutes,
+  createOperatorProposalsRoutes,
+  createOperatorRecommendationsRoutes,
+  RECOMMENDATION_ID_RE,
+  type OperatorPicRoutesOptions,
+} from "./pic";
+export {
+  createMemoryOperatorPicStore,
+  createPrismaOperatorPicStore,
+  PIC_DISCLAIMER,
+  PIC_PAGE_SIZE,
+  type ApproveBulkItemInput,
+  type ApproveBulkResult,
+  type AssignmentMutationError,
+  type AssignmentMutationResult,
+  type ExtraActionEntry,
+  type MemoryOperatorPicStore,
+  type OperatorPicStore,
+  type PicAgencyRow,
+  type PicAssignmentRow,
+  type PicAuditRow,
+  type PicOperatorActor,
+  type PicRecommendationRow,
+  type RecommendationDetailResult,
+  type RecommendationListItem,
+  type RecommendationListParams,
+  type RecommendationListResult,
+  type RecommendationQueueFilter,
+  type RequestProposalsResult,
+  type UpdateAssignmentInput,
+} from "./pic-store";
+export {
   createOperatorAgenciesRoutes,
   createOperatorExportRoutes,
   createOperatorSystemStatusRoutes,

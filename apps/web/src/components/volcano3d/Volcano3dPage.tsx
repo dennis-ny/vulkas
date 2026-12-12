@@ -1,7 +1,9 @@
+import { INDONESIA_BOUNDS } from "@vulkas/shared";
 import {
   Compass,
   Database,
   Loader2,
+  MapPin,
   Mountain,
   PanelRightClose,
   PanelRightOpen,
@@ -10,7 +12,7 @@ import {
   RotateCw,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AttributionFooter,
   VolcanoLevelBadge,
@@ -21,6 +23,8 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/compo
 import {
   fetchVolcano3dDetail,
   fetchVolcano3dList,
+  fetchVolcano3dLocation,
+  type AshPlumeData,
   type Volcano3dDetail,
   type Volcano3dItem,
   type Volcano3dMeta,
@@ -30,8 +34,18 @@ import {
   BASEMAPS,
   createMap3dEngine,
   type BasemapId,
+  type InspectPinKind,
   type Map3dEngine,
 } from "./map3d-engine";
+import {
+  Volcano3dInspector,
+  type InspectedPointState,
+} from "./Volcano3dInspector";
+import {
+  Volcano3dTimeline,
+  type AshChipInfo,
+  type TimelineMode,
+} from "./Volcano3dTimeline";
 
 const LEVEL_GROUPS: readonly { level: VolcanoLevel; label: string }[] = [
   { level: 4, label: "Level IV — Awas" },
@@ -40,19 +54,60 @@ const LEVEL_GROUPS: readonly { level: VolcanoLevel; label: string }[] = [
   { level: 1, label: "Level I — Normal" },
 ];
 
-function readQueryParams(): { code: string | null; embed: boolean } {
-  if (typeof window === "undefined") return { code: null, embed: false };
+function isInIndonesia(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= INDONESIA_BOUNDS.minLat &&
+    lat <= INDONESIA_BOUNDS.maxLat &&
+    lng >= INDONESIA_BOUNDS.minLng &&
+    lng <= INDONESIA_BOUNDS.maxLng
+  );
+}
+
+function readQueryParams(): {
+  code: string | null;
+  embed: boolean;
+  mode: TimelineMode;
+  lat: number | null;
+  lng: number | null;
+} {
+  if (typeof window === "undefined") {
+    return { code: null, embed: false, mode: "live", lat: null, lng: null };
+  }
   const params = new URLSearchParams(window.location.search);
   const rawCode = params.get("code")?.trim().toUpperCase() || null;
   const embed = params.get("embed") === "1";
-  return { code: rawCode, embed };
+  const mode: TimelineMode =
+    params.get("mode") === "replay" ? "replay" : "live";
+  const rawLat = params.get("lat");
+  const rawLng = params.get("lng");
+  const parsedLat = rawLat !== null ? Number(rawLat) : Number.NaN;
+  const parsedLng = rawLng !== null ? Number(rawLng) : Number.NaN;
+  const validCoords = isInIndonesia(parsedLat, parsedLng);
+  return {
+    code: rawCode,
+    embed,
+    mode,
+    lat: validCoords ? parsedLat : null,
+    lng: validCoords ? parsedLng : null,
+  };
 }
 
 export function Volcano3dPage() {
-  const { code: initialCode, embed } = useMemo(readQueryParams, []);
+  const {
+    code: initialCode,
+    embed,
+    mode: initialTimelineMode,
+    lat: initialLat,
+    lng: initialLng,
+  } = useMemo(readQueryParams, []);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<Map3dEngine | null>(null);
+  const inspectAbortRef = useRef<AbortController | null>(null);
+  const initialCoordsAppliedRef = useRef(false);
+  const onPickRef = useRef<(lngLat: [number, number]) => void>(() => {});
 
   const [volcanoes, setVolcanoes] = useState<Volcano3dItem[]>([]);
   const [selectedCode, setSelectedCode] = useState<string>(initialCode ?? "SMR");
@@ -73,6 +128,108 @@ export function Volcano3dPage() {
     "stakeholder_pvmbg:Jabar_Zonasi",
   );
   const [wmsErrorCount, setWmsErrorCount] = useState(0);
+  const [ashChip, setAshChip] = useState<AshChipInfo | null>(null);
+  const [inspectedPoint, setInspectedPoint] =
+    useState<InspectedPointState | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+
+  const inspectPoint = useCallback(
+    (lngLat: [number, number], kind: InspectPinKind) => {
+      const [lng, lat] = lngLat;
+      if (!isInIndonesia(lat, lng)) {
+        setGpsError(
+          "Koordinat berada di luar wilayah Indonesia (lat -11.5..6.5, lng 94.5..141.5).",
+        );
+        return;
+      }
+      setGpsError(null);
+      setPanelOpen(true);
+
+      const engine = engineRef.current;
+      if (engine) {
+        void engine.ready.then(() => {
+          engine.setInspect([lng, lat], kind);
+        });
+      }
+
+      inspectAbortRef.current?.abort();
+      const ac = new AbortController();
+      inspectAbortRef.current = ac;
+
+      setInspectedPoint({
+        lat,
+        lng,
+        kind,
+        loading: true,
+        data: null,
+        meta: null,
+        error: null,
+      });
+
+      fetchVolcano3dLocation(lat, lng, ac.signal)
+        .then((res) => {
+          if (ac.signal.aborted) return;
+          setInspectedPoint({
+            lat,
+            lng,
+            kind,
+            loading: false,
+            data: res.data,
+            meta: res.meta,
+            error: null,
+          });
+        })
+        .catch((err) => {
+          if (ac.signal.aborted) return;
+          setInspectedPoint({
+            lat,
+            lng,
+            kind,
+            loading: false,
+            data: null,
+            meta: null,
+            error:
+              err instanceof Error
+                ? err.message
+                : "Gagal memeriksa profil kebencanaan titik ini.",
+          });
+        });
+    },
+    [],
+  );
+
+  onPickRef.current = (lngLat) => inspectPoint(lngLat, "click");
+
+  const clearInspection = useCallback(() => {
+    inspectAbortRef.current?.abort();
+    setInspectedPoint(null);
+    engineRef.current?.clearInspect();
+  }, []);
+
+  const handleUseGps = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGpsError("Perangkat atau browser tidak mendukung geolokasi GPS.");
+      return;
+    }
+    setGpsError(null);
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsLoading(false);
+        inspectPoint([pos.coords.longitude, pos.coords.latitude], "gps");
+      },
+      (err) => {
+        setGpsLoading(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError("Izin lokasi GPS ditolak oleh browser.");
+        } else {
+          setGpsError("Gagal memperoleh posisi GPS saat ini.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  };
 
   // Inisialisasi MapLibre 3D Engine sekali
   useEffect(() => {
@@ -80,11 +237,13 @@ export function Volcano3dPage() {
     if (!container) return;
 
     const engine = createMap3dEngine(container, {
+      onPick: (lngLat) => onPickRef.current(lngLat),
       onSpinChange: (active) => setSpinning(active),
     });
     engineRef.current = engine;
 
     return () => {
+      inspectAbortRef.current?.abort();
       engine.destroy();
       engineRef.current = null;
     };
@@ -128,6 +287,7 @@ export function Volcano3dPage() {
     if (!selectedVolcano) return;
     const ac = new AbortController();
     setLoadingDetail(true);
+    setInspectedPoint(null);
 
     // Segera lompat ke gunung terpilih agar responsif
     const engine = engineRef.current;
@@ -159,6 +319,14 @@ export function Volcano3dPage() {
                 res.data.rekomendasi.max_extent_km,
                 res.data.rekomendasi.zones,
               );
+              if (
+                !initialCoordsAppliedRef.current &&
+                initialLat !== null &&
+                initialLng !== null
+              ) {
+                initialCoordsAppliedRef.current = true;
+                inspectPoint([initialLng, initialLat], "click");
+              }
             }
           });
         }
@@ -247,6 +415,18 @@ export function Volcano3dPage() {
     setWmsEnabled(true);
     applyWms(true, wmsLayerInput);
   };
+
+  const handleAshChange = useMemo(
+    () => (ash: AshPlumeData | null, chip: AshChipInfo | null) => {
+      setAshChip(chip);
+      const engine = engineRef.current;
+      if (!engine) return;
+      void engine.ready.then(() => {
+        engine.setAsh(ash);
+      });
+    },
+    [],
+  );
 
   const dataMode: DataSourceMode =
     meta?.mode === "LIVE API" ? "live" : "snapshot";
@@ -491,8 +671,33 @@ export function Volcano3dPage() {
               {" · "}
               <span className="whitespace-nowrap">Klik kanan: geser</span>
               {" · "}
-              <span className="whitespace-nowrap">Scroll: zoom</span>
+              <span className="whitespace-nowrap">Klik lereng: inspeksi titik</span>
             </p>
+
+            {/* Tombol Lokasi GPS Saya */}
+            <div className="flex flex-col gap-1">
+              <Button
+                id="btn-gps"
+                type="button"
+                size="sm"
+                variant="accent"
+                disabled={gpsLoading}
+                onClick={handleUseGps}
+                className="h-8 w-full px-2.5 text-[11px]"
+              >
+                {gpsLoading ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <MapPin className="size-3.5" aria-hidden="true" />
+                )}
+                <span>Lokasi GPS Saya</span>
+              </Button>
+              {gpsError && (
+                <p className="text-[10px] font-semibold text-[#f65a4b]">
+                  {gpsError}
+                </p>
+              )}
+            </div>
 
             {/* Overlay WMS MAGMA (lipat) */}
             <details className="border-t border-[#2a2456] pt-2">
@@ -554,7 +759,7 @@ export function Volcano3dPage() {
               </div>
             </details>
 
-            {/* Legenda Zona Bahaya */}
+            {/* Legenda Zona Bahaya & Abu */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#2a2456] pt-2 text-[11px] text-[#b6b3cc]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block size-2.5 rounded-full bg-[#f65a4b]" />
@@ -564,8 +769,43 @@ export function Volcano3dPage() {
                 <span className="inline-block size-2.5 rounded-full bg-[#f2994a]" />
                 <span>Sektor bahaya</span>
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-full bg-[#7a7169]" />
+                <span>Abu</span>
+              </span>
             </div>
+
+            {/* Ash Chip + Disclaimer Wajib */}
+            {ashChip && (
+              <div
+                id="ash-chip"
+                aria-live="polite"
+                className="rounded-2xl border border-[#fed41e]/40 bg-[#18133d] p-2.5 text-[11px]"
+              >
+                <p className="font-extrabold text-[#fed41e]">
+                  Kolom Abu ±{" "}
+                  {ashChip.ash.above_summit_m.toLocaleString("id-ID")} m
+                </p>
+                <p className="mt-0.5 text-[10px] text-[#e7ecf2]">
+                  {ashChip.contextLabel}
+                  {ashChip.ash.directions.length > 0
+                    ? ` · arah ${ashChip.ash.directions.join(", ")}`
+                    : ""}
+                </p>
+                <p className="mt-1 text-[10px] italic text-[#b6b3cc]">
+                  Koridor = indikasi arah, bukan prakiraan sebaran.
+                </p>
+              </div>
+            )}
           </div>
+
+          {/* Panel Timeline Bawah (Terkini Live vs Replay Riwayat Asli) */}
+          <Volcano3dTimeline
+            volcanoCode={selectedCode}
+            detail={detail}
+            initialMode={initialTimelineMode}
+            onAshChange={handleAshChange}
+          />
         </section>
 
         {/* Panel Samping Informasi Gunung (bisa dilipat) */}
@@ -582,6 +822,15 @@ export function Volcano3dPage() {
               >
                 {errorMsg}
               </div>
+            )}
+
+            {selectedVolcano && inspectedPoint && (
+              <Volcano3dInspector
+                volcano={selectedVolcano}
+                detail={detail}
+                point={inspectedPoint}
+                onClose={clearInspection}
+              />
             )}
 
             {selectedVolcano ? (
