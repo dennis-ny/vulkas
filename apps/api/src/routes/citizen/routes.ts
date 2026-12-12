@@ -19,6 +19,7 @@ import {
   readSessionCookie,
   setSessionCookie,
 } from "../../middleware";
+import { readVapidConfigFromEnv, type VapidConfig } from "../../push";
 import { evaluateEmergencyMobility } from "./mobility";
 import {
   buildCitizenRiskProfile,
@@ -65,6 +66,44 @@ const emergencyResponseBodySchema = z
   })
   .strict();
 
+const pushEndpointSchema = z
+  .string()
+  .trim()
+  .min(1, "endpoint Web Push wajib diisi.")
+  .max(2048, "endpoint Web Push terlalu panjang.")
+  .refine(
+    (val) => {
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "endpoint Web Push harus berupa URL HTTPS yang valid." },
+  );
+
+const pushSubscribeBodySchema = z
+  .object({
+    endpoint: pushEndpointSchema,
+    expirationTime: z.number().finite().nullable().optional(),
+    keys: z
+      .object({
+        p256dh: z
+          .string()
+          .trim()
+          .min(16, "keys.p256dh tidak valid.")
+          .max(512, "keys.p256dh terlalu panjang."),
+        auth: z
+          .string()
+          .trim()
+          .min(8, "keys.auth tidak valid.")
+          .max(256, "keys.auth terlalu panjang."),
+      })
+      .strict(),
+  })
+  .strict();
+
 export function generatePublicTag(): string {
   const bytes = randomBytes(4);
   let tag = "";
@@ -86,6 +125,9 @@ function serializeDevice(device: CitizenDeviceRecord) {
     sector_name: device.sectorName,
     inside_primary_zone: device.insidePrimaryZone,
     in_sector_warning: device.inSectorWarning,
+    push_subscribed: Boolean(
+      device.pushEndpoint && device.pushP256dh && device.pushAuth,
+    ),
     location_updated_at: device.locationUpdatedAt
       ? device.locationUpdatedAt.toISOString()
       : null,
@@ -98,6 +140,7 @@ export interface CitizenRoutesOptions {
   now?: () => number;
   locationRateLimitMs?: number;
   riskBuilder?: typeof buildCitizenRiskProfile;
+  vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
   onPinUpdated?: (event: {
     volcanoCode: string;
     deviceId: string;
@@ -126,6 +169,31 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
       staleSources,
     });
   }
+
+  function resolveVapidConfig(): VapidConfig | null {
+    if (typeof options.vapidConfig === "function") {
+      return options.vapidConfig();
+    }
+    if (options.vapidConfig !== undefined) {
+      return options.vapidConfig;
+    }
+    return readVapidConfigFromEnv();
+  }
+
+  async function resolveAuthenticatedDevice(
+    rawToken: string | null,
+  ): Promise<CitizenDeviceRecord | null> {
+    if (!rawToken) return null;
+    return store.findDeviceByTokenHash(hashSessionToken(rawToken));
+  }
+
+  router.get("/push-key", (c) => {
+    const config = resolveVapidConfig();
+    return c.json({
+      enabled: config !== null,
+      public_key: config?.publicKey ?? null,
+    });
+  });
 
   router.get("/me", async (c) => {
     const rawToken = readSessionCookie(c, "citizen", isProd);
@@ -498,6 +566,83 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
       });
     },
   );
+
+  router.post(
+    "/push-subscribe",
+    zValidator("json", pushSubscribeBodySchema, (result, c) => {
+      if (!result.success) {
+        const msg =
+          result.error.issues[0]?.message ??
+          "Data langganan Web Push (VAPID) tidak valid.";
+        return c.json({ error: "VALIDATION_ERROR", message: msg }, 400);
+      }
+    }),
+    async (c) => {
+      const device = await resolveAuthenticatedDevice(
+        readSessionCookie(c, "citizen", isProd),
+      );
+      if (!device) {
+        return c.json(
+          {
+            error: "UNAUTHORIZED",
+            message:
+              "Perangkat belum terdaftar atau sesi warga tidak valid.",
+          },
+          401,
+        );
+      }
+
+      const body = c.req.valid("json");
+      const nowDate = new Date(now());
+      const updated = await store.savePushSubscription(
+        device.id,
+        {
+          endpoint: body.endpoint,
+          p256dh: body.keys.p256dh,
+          auth: body.keys.auth,
+        },
+        nowDate,
+      );
+      if (!updated) {
+        return c.json(
+          {
+            error: "UNAUTHORIZED",
+            message: "Perangkat tidak ditemukan.",
+          },
+          401,
+        );
+      }
+
+      return c.json({
+        subscribed: true,
+        vapid_enabled: resolveVapidConfig() !== null,
+        device: serializeDevice(updated),
+        sources: await loadSources(nowDate),
+      });
+    },
+  );
+
+  router.delete("/push-subscribe", async (c) => {
+    const device = await resolveAuthenticatedDevice(
+      readSessionCookie(c, "citizen", isProd),
+    );
+    if (!device) {
+      return c.json(
+        {
+          error: "UNAUTHORIZED",
+          message: "Perangkat belum terdaftar atau sesi warga tidak valid.",
+        },
+        401,
+      );
+    }
+
+    await store.clearPushSubscription(device.id);
+    const nowDate = new Date(now());
+    return c.json({
+      subscribed: false,
+      sources: await loadSources(nowDate),
+    });
+  });
 
   router.delete("/data", async (c) => {
     const rawToken = readSessionCookie(c, "citizen", isProd);

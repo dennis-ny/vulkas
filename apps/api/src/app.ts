@@ -1,7 +1,14 @@
 import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
-import { createCitizenRoutes } from "./routes/citizen";
+import {
+  createDrillEmergencyPushHandler,
+  createEmergencyPushSender,
+} from "./push";
+import {
+  createCitizenRoutes,
+  createPrismaCitizenStore,
+} from "./routes/citizen";
 import {
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
@@ -29,10 +36,20 @@ app.get("/api/health", (c) => {
   });
 });
 
-app.route("/api/citizen", createCitizenRoutes());
+const citizenStore = createPrismaCitizenStore();
+const emergencyPushSender = createEmergencyPushSender({ store: citizenStore });
+
+app.route("/api/citizen", createCitizenRoutes({ store: citizenStore }));
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
-app.route("/api/operator/drills", createOperatorDrillsRoutes());
+app.route(
+  "/api/operator/drills",
+  createOperatorDrillsRoutes({
+    onEmergencyAlert: createDrillEmergencyPushHandler(emergencyPushSender, {
+      async: true,
+    }),
+  }),
+);
 
 export type AppType = typeof app;

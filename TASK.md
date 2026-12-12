@@ -310,7 +310,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pemanggilan radar pada gunung Level II tanpa drill terbukti mengembalikan `pins: []`, dan segera mengembalikan daftar titik warga begitu Admin menyalakan Drill dengan `official_status` gunung tetap utuh.
 
-### - [ ] RADAR-04: [Radar-API] Integrasi Web Push Notification Darurat Berbasis VAPID
+### - [x] RADAR-04: [Radar-API] Integrasi Web Push Notification Darurat Berbasis VAPID
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #77 | **Branch:** `feat/RADAR-04-vapid-web-push` | **Depends on:** `RADAR-03`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 2 & 5.1)
 - **Tujuan Singkat:** Mengirim notifikasi darurat latar belakang berstandar terbuka Web Push (VAPID) ke ponsel warga sekitar gunung ketika status naik ke Level IV atau saat Simulasi Drill dimulai.

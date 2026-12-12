@@ -31,5 +31,6 @@ export {
   type CitizenStore,
   type MemoryCitizenStore,
   type MemoryDrillRecord,
+  type PushSubscriberRecord,
   type VolcanoCacheRecord,
 } from "./store";
