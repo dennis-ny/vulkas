@@ -7,13 +7,17 @@
     "dev": "bun run --watch src/index.ts",
     "start": "bun run src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "prisma:validate": "prisma validate",
+    "prisma:generate": "prisma generate"
   },
   "dependencies": {
     "@vulkas/shared": "workspace:*",
+    "@prisma/client": "^6.8.2",
     "hono": "^4.7.10"
   },
   "devDependencies": {
-    "@types/bun": "^1.2.12"
+    "@types/bun": "^1.2.12",
+    "prisma": "^6.8.2"
   }
 }
