@@ -616,7 +616,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Membuka `/3d?code=SMR&lat=-8.18&lng=112.98` atau mengklik lereng langsung memasang pin, menarik garis ke kawah, dan menampilkan jarak beserta profil geohazard titik tersebut.
 
-### - [ ] SIM-07: [3D-UI] Empat Tab Panel Samping Pos Pengamatan (*Info, CCTV, Seismik, & Cuaca Puncak*)
+### - [x] SIM-07: [3D-UI] Empat Tab Panel Samping Pos Pengamatan (*Info, CCTV, Seismik, & Cuaca Puncak*)
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #105 | **Branch:** `feat/SIM-07-volcano3d-observatory-tabs-ui` | **Depends on:** `SIM-02, SIM-03`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-magma-3d.md` (Fitur 5), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md` (`L-01`, `L-04`..`L-07`)
 - **Tujuan Singkat:** Menyajikan seluruh data pos pengamatan gunung api (teks rekomendasi original, kamera visual/thermal, rekaman gempa helicorder, dan curah hujan/angin puncak) dalam satu panel samping yang ringkas.

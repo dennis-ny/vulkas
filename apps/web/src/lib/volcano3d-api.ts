@@ -151,6 +151,48 @@ export interface Volcano3dLocationData {
   } | null;
 }
 
+export interface Volcano3dVisualCamera {
+  id: string;
+  station: string;
+  sensor: string;
+  captured_at: string | null;
+  image: string | null;
+}
+
+export interface Volcano3dHelicorderStation {
+  scnl: string;
+  station: string;
+  channel: string;
+  network: string;
+  location: string;
+  image: string | null;
+}
+
+export interface Volcano3dWeatherHourly {
+  time: string;
+  precipitation: number | null;
+  precipitation_probability: number | null;
+  wind_speed_700hPa: number | null;
+  wind_direction_700hPa: number | null;
+  geopotential_height_700hPa: number | null;
+}
+
+export interface Volcano3dWeatherData {
+  timezone: string;
+  elevation: number | null;
+  current: {
+    temperature_2m?: number;
+    relative_humidity_2m?: number;
+    precipitation?: number;
+    rain?: number;
+    weather_code?: number;
+    wind_speed_10m?: number;
+    wind_direction_10m?: number;
+    wind_gusts_10m?: number;
+  };
+  hourly: Volcano3dWeatherHourly[];
+}
+
 export interface Volcano3dStatus {
   source: string;
   disclaimer: string;
@@ -230,4 +272,35 @@ export function fetchVolcano3dLocation(
     `/api/volcano3d/location?${params.toString()}`,
     signal,
   );
+}
+
+export function fetchVolcano3dVisual(code: string, signal?: AbortSignal) {
+  return fetchJson<{
+    data: { total: number; cameras: Volcano3dVisualCamera[] };
+    meta: Volcano3dMeta;
+  }>(`/api/volcano3d/visual/${encodeURIComponent(code)}`, signal);
+}
+
+export function fetchVolcano3dHelicorder(code: string, signal?: AbortSignal) {
+  return fetchJson<{
+    data: { total: number; stations: Volcano3dHelicorderStation[] };
+    meta: Volcano3dMeta;
+  }>(`/api/volcano3d/helicorder/${encodeURIComponent(code)}`, signal);
+}
+
+export function fetchVolcano3dHelicorderDetail(
+  scnl: string,
+  signal?: AbortSignal,
+) {
+  return fetchJson<{
+    data: Volcano3dHelicorderStation;
+    meta: Volcano3dMeta;
+  }>(`/api/volcano3d/helicorder-detail/${encodeURIComponent(scnl)}`, signal);
+}
+
+export function fetchVolcano3dWeather(code: string, signal?: AbortSignal) {
+  return fetchJson<{
+    data: Volcano3dWeatherData;
+    meta: Volcano3dMeta;
+  }>(`/api/volcano3d/weather/${encodeURIComponent(code)}`, signal);
 }
