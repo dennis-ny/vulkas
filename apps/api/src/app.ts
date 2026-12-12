@@ -12,15 +12,22 @@ import {
   createPrismaCitizenStore,
 } from "./routes/citizen";
 import {
+  createOperatorAgenciesRoutes,
   createOperatorAssignmentsRoutes,
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
+  createOperatorExportRoutes,
   createOperatorProposalsRoutes,
   createOperatorRadarRoutes,
   createOperatorRecommendationsRoutes,
+  createOperatorSystemStatusRoutes,
   createOperatorUsersRoutes,
+  createOperatorWorkloadRoutes,
 } from "./routes/operator";
-import { createPublicRiskRoutes } from "./routes/public";
+import {
+  createPublicRecommendationsRoutes,
+  createPublicRiskRoutes,
+} from "./routes/public";
 import { createVolcano3dRoutes } from "./volcano3d";
 
 function resolveDataMode(): DataMode {
@@ -51,6 +58,7 @@ const drillPushHandler = createDrillEmergencyPushHandler(emergencyPushSender, {
 const sseHub = getSseBroadcastHub();
 
 app.route("/api/public", createPublicRiskRoutes());
+app.route("/api/public/recommendations", createPublicRecommendationsRoutes());
 app.route(
   "/api/citizen",
   createCitizenRoutes({
@@ -68,6 +76,10 @@ app.route("/api/operator/radar", createOperatorRadarRoutes());
 app.route("/api/operator/recommendations", createOperatorRecommendationsRoutes());
 app.route("/api/operator/assignments", createOperatorAssignmentsRoutes());
 app.route("/api/operator/proposals", createOperatorProposalsRoutes());
+app.route("/api/operator/workload", createOperatorWorkloadRoutes());
+app.route("/api/operator/agencies", createOperatorAgenciesRoutes());
+app.route("/api/operator/system-status", createOperatorSystemStatusRoutes());
+app.route("/api/operator", createOperatorExportRoutes());
 app.route(
   "/api/operator/drills",
   createOperatorDrillsRoutes({

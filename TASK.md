@@ -486,7 +486,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Dua penyimpanan yang memakai `version` lama ditolak dengan `409 VERSION_CONFLICT` beserta informasi siapa yang baru saja mengubahnya, dan seluruh aksi tercatat di `audit_logs`.
 
-### - [ ] PIC-03: [PIC-API] Endpoint Beban Kerja, Kelola Instansi, Status Sistem, Ekspor CSV/WA, & Feed Publik
+### - [x] PIC-03: [PIC-API] Endpoint Beban Kerja, Kelola Instansi, Status Sistem, Ekspor CSV/WA, & Feed Publik
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #93 | **Branch:** `feat/PIC-03-pic-export-agencies-public-api` | **Depends on:** `PIC-02`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 7.6–7.8, 7.10, & 7.11)
 - **Tujuan Singkat:** Melengkapi fitur manajemen kapasitas instansi, ekspor laporan rapat Pusdalops, serta API halaman rekomendasi publik untuk masyarakat.
