@@ -451,7 +451,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Seluruh aksi berisiko memiliki dialog konfirmasi yang jelas, dan pengelola terakhir yang menekan *Keluar* saat masih ada anggota lain diarahkan untuk menunjuk pengelola baru lebih dulu.
 
-### - [ ] CIRCLE-09: [Lingkar-UI Warga] Penyimpanan Snapshot Offline & Antrean Outbox di IndexedDB
+### - [x] CIRCLE-09: [Lingkar-UI Warga] Penyimpanan Snapshot Offline & Antrean Outbox di IndexedDB
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #90 | **Branch:** `feat/CIRCLE-09-circle-offline-indexeddb` | **Depends on:** `CIRCLE-06`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4)
 - **Tujuan Singkat:** Menjaga agar anggota keluarga di lereng gunung yang kehilangan sinyal tetap bisa membuka data terakhir peta keluarga dan menyimpan laporan kondisi/check-in untuk dikirim saat sinyal pulih.

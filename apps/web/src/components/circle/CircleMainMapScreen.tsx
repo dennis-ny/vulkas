@@ -41,6 +41,8 @@ import { CircleMapCanvas } from "./CircleMapCanvas";
 export interface CircleMainMapScreenProps {
   state: CircleStateResponse;
   offline: boolean;
+  lastSavedTimeStr?: string | null;
+  pendingOutboxCount?: number;
   locationDenied: boolean;
   refreshing?: boolean;
   onRefresh: () => void;
@@ -68,6 +70,8 @@ export interface CircleMainMapScreenProps {
 export function CircleMainMapScreen({
   state,
   offline,
+  lastSavedTimeStr = null,
+  pendingOutboxCount = 0,
   locationDenied,
   refreshing = false,
   onRefresh,
@@ -119,6 +123,7 @@ export function CircleMainMapScreen({
     emergencyActive: state.emergency.active,
     emergencyVolcanoName: state.emergency.volcano_name,
     offline,
+    lastSavedTimeStr,
     locationDenied,
     pendingCount: state.pending_requests?.length ?? 0,
     isAdmin: state.me.role === "admin",
@@ -140,6 +145,11 @@ export function CircleMainMapScreen({
             <Badge variant="secondary">
               {state.members.length} anggota
             </Badge>
+            {pendingOutboxCount > 0 && (
+              <Badge variant="warning-soft">
+                {pendingOutboxCount} menunggu sinyal
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             Perangkat Anda: <strong className="text-foreground">{state.me.nickname}</strong>
