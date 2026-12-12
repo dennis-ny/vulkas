@@ -9,7 +9,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -353,6 +353,7 @@ export function CitizenMyRiskView({
       : null;
 
   const vulnOption = getVulnerabilityOption(vulnerability);
+  const hasFamilyMembers = (circleState?.members?.length ?? 0) > 0;
   const gpsUpdatedAt = device?.location_updated_at ?? null;
   const reportedStatus: SafetyStatus | null =
     activeEmergency?.my_state?.reported_status ?? null;
@@ -406,7 +407,7 @@ export function CitizenMyRiskView({
     <div data-screen="W-02" className="relative">
       {/* Banner pengingat izin lokasi non-blocking bila GPS ditolak / dilewati */}
       {locationNotice && (
-        <Card className="relative z-20 mb-3 border-warning/40 bg-warning/95 shadow-md">
+        <Card className="relative z-20 mb-3 border-warning/40 bg-warning/95 shadow-md md:mx-auto md:max-w-lg">
           <Button
             type="button"
             variant="ghost"
@@ -452,16 +453,21 @@ export function CitizenMyRiskView({
         onRefreshGps={handleManualRefreshGps}
       />
 
-      {/* Draggable Blue Bottom Sheet (bisa ditarik naik-turun) */}
+      {/* Draggable Blue Bottom Sheet (Mobile) / Panel Samping Kiri 400px (Desktop) */}
       <section
         aria-label="Ringkasan Risiko dan Anggota Keluarga"
-        style={{ height: `${sheetHeightPct}dvh` }}
+        style={
+          { "--risk-sheet-height": `${sheetHeightPct}dvh` } as CSSProperties
+        }
         className={cn(
-          "fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-5xl flex-col rounded-t-[28px] bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)]",
+          "fixed inset-x-0 bottom-0 z-20 flex h-[var(--risk-sheet-height)] flex-col rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)]",
+          hasFamilyMembers
+            ? "md:inset-x-auto md:bottom-4 md:left-4 md:top-[76px] md:!h-auto md:w-[400px] md:rounded-[28px] md:border md:border-white/20"
+            : "md:inset-x-auto md:bottom-auto md:left-4 md:top-[76px] md:!h-auto md:max-h-[calc(100dvh-6rem)] md:w-[400px] md:rounded-[28px] md:border md:border-white/20",
           !isDraggingSheet && "transition-[height] duration-200 ease-out",
         )}
       >
-        {/* Area Handle Geser Naik-Turun */}
+        {/* Area Handle Geser Naik-Turun (hanya tampil di mobile) */}
         <div
           role="slider"
           tabIndex={0}
@@ -473,7 +479,7 @@ export function CitizenMyRiskView({
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerEnd}
           onPointerCancel={handleSheetPointerEnd}
-          className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center gap-1 pt-3 pb-2 active:cursor-grabbing"
+          className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center gap-1 pt-3 pb-2 active:cursor-grabbing md:hidden"
         >
           <div
             aria-hidden="true"
@@ -482,10 +488,11 @@ export function CitizenMyRiskView({
 
         </div>
 
-        {/* Konten Sheet: hanya bisa di-scroll saat sheet terbuka penuh */}
+        {/* Konten Sheet: hanya bisa di-scroll saat sheet terbuka penuh di mobile, selalu scrollable di desktop */}
         <div
           className={cn(
-            "flex flex-1 flex-col gap-4 px-4 pb-24",
+            "flex min-h-0 flex-1 flex-col gap-4 px-4 md:overflow-y-auto md:pt-4",
+            hasFamilyMembers ? "pb-24" : "pb-24 md:pb-4",
             sheetHeightPct >= 75 && !isDraggingSheet
               ? "overflow-y-auto"
               : "overflow-hidden",
@@ -693,7 +700,14 @@ export function CitizenMyRiskView({
             </div>
 
             <div className="flex flex-col gap-2.5">
-              {circleState.members.map((member) => {
+              {circleState.members.length === 0 ? (
+                <Card className="rounded-[18px] border border-dashed border-border bg-card text-foreground shadow-none">
+                  <CardContent className="p-4 text-center text-sm font-medium text-muted-foreground">
+                    Belum ada data anggota keluarga di lingkar ini.
+                  </CardContent>
+                </Card>
+              ) : (
+                circleState.members.map((member) => {
                 const isStale = Boolean(member.location?.stale_24h);
                 const ageLabel = member.location
                   ? formatMemberAgeId(member.location.age_ms)
@@ -792,12 +806,12 @@ export function CitizenMyRiskView({
                     </CardContent>
                   </Card>
                 );
-              })}
+              })
+              )}
             </div>
           </div>
         ) : (
-          !circleLoading &&
-          onOpenFamilyTab && (
+          !circleLoading && (
             <Card
               data-slot="risk-family-cta"
               className="rounded-[18px] border-none bg-card text-foreground shadow-none"
@@ -809,23 +823,26 @@ export function CitizenMyRiskView({
                   </div>
                   <div>
                     <p className="text-[15px] font-bold text-ink">
-                      Pantau Anggota Keluarga di Peta Ini
+                      Belum ada anggota keluarga
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Gabung atau buat Lingkar Keluarga dengan kode 6 karakter.
+                      Gabung atau buat Lingkar Keluarga dengan kode 6 karakter
+                      untuk memantau anggota keluarga di peta ini.
                     </p>
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="accent"
-                  className="shrink-0"
-                  onClick={onOpenFamilyTab}
-                >
-                  <span>Buka</span>
-                  <ChevronRight className="size-3.5" aria-hidden="true" />
-                </Button>
+                {onOpenFamilyTab && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    className="shrink-0"
+                    onClick={onOpenFamilyTab}
+                  >
+                    <span>Buka</span>
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )

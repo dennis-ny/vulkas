@@ -10,7 +10,7 @@ import {
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui";
 import type { CircleMemberStateDto } from "@/lib/circle-api";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
@@ -443,13 +443,7 @@ export function CitizenMyRiskMap({
       )}
 
       {/* Floating Top Bar: Kategori & Status GPS (kiri) + Ikon User Dashboard Operator (kanan) */}
-      <div
-        className={
-          fullScreen
-            ? "pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto flex max-w-5xl items-center justify-between gap-2"
-            : "pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2"
-        }
-      >
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -493,12 +487,14 @@ export function CitizenMyRiskMap({
       <div
         style={
           fullScreen
-            ? { bottom: `calc(${bottomOffsetPct}dvh + 48px)` }
+            ? ({
+                "--risk-gps-bottom": `calc(${bottomOffsetPct}dvh + 48px)`,
+              } as CSSProperties)
             : undefined
         }
         className={
           fullScreen
-            ? `pointer-events-none absolute inset-x-3 z-15 mx-auto flex max-w-5xl justify-end${
+            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-gps-bottom)] z-15 flex justify-end md:bottom-36 md:left-[424px] md:right-4${
                 disableBottomTransition
                   ? ""
                   : " transition-[bottom] duration-200 ease-out"
@@ -525,12 +521,14 @@ export function CitizenMyRiskMap({
       <div
         style={
           fullScreen
-            ? { bottom: `calc(${bottomOffsetPct}dvh + 10px)` }
+            ? ({
+                "--risk-legend-bottom": `calc(${bottomOffsetPct}dvh + 10px)`,
+              } as CSSProperties)
             : undefined
         }
         className={
           fullScreen
-            ? `pointer-events-none absolute inset-x-3 z-15 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2${
+            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-legend-bottom)] z-15 flex flex-wrap items-center justify-between gap-2 md:bottom-24 md:left-[424px] md:right-4 md:flex-col-reverse md:items-end${
                 disableBottomTransition
                   ? ""
                   : " transition-[bottom] duration-200 ease-out"
