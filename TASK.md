@@ -246,7 +246,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Event broadcast untuk gunung `SMR` diterima seketika (< 1 detik) hanya oleh klien warga di kawasan `SMR` dan oleh seluruh klien operator yang terhubung.
 
-### - [ ] CORE-07: Middleware Keamanan Global, Resolusi 3 Cookie Sesi, CSRF, & Rate Limiter
+### - [x] CORE-07: Middleware Keamanan Global, Resolusi 3 Cookie Sesi, CSRF, & Rate Limiter
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #72 | **Branch:** `feat/CORE-07-security-session-middleware` | **Depends on:** `SETUP-05`
 - **Referensi Dokumen:** `docs/unified_api_contract.md` (Bagian 1.1 & 1.2), `docs/tech_stack_dan_container.md` (Bagian 3.4)
 - **Tujuan Singkat:** Menegakkan lapisan keamanan aplikasi (bobot 7% penilaian lomba) melalui cookie HttpOnly terpisah, proteksi CSRF Origin, security headers, dan pembatas laju per IP.

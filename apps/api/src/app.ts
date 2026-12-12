@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
+import { csrfOriginGuard, securityHeaders } from "./middleware";
 
 function resolveDataMode(): DataMode {
   const hasCredentials = Boolean(
@@ -9,6 +10,9 @@ function resolveDataMode(): DataMode {
 }
 
 export const app = new Hono();
+
+app.use("*", securityHeaders());
+app.use("/api/*", csrfOriginGuard());
 
 app.get("/api/health", (c) => {
   return c.json({
