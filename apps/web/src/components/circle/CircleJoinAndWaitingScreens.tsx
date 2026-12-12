@@ -45,11 +45,14 @@ import { NicknamePresetPicker } from "./NicknamePresetPicker";
 export function CircleJoinScreen({
   initialCode = "",
   onBack,
-  onSubmitted,
+  onJoined,
 }: {
   initialCode?: string;
   onBack?: () => void;
-  onSubmitted: (request: CirclePendingRequestDto) => void;
+  onJoined: (data: {
+    circle: { id: string; name: string };
+    member: { id: string; nickname: string; role: "admin" | "member" };
+  }) => void;
 }) {
   const [code, setCode] = useState(initialCode);
   const [preset, setPreset] = useState<NicknamePreset>("Ibu");
@@ -87,7 +90,7 @@ export function CircleJoinScreen({
         setErrorInfo(mapJoinError(res.error, res.message, composedNickname));
         return;
       }
-      onSubmitted(res.request);
+      onJoined({ circle: res.circle, member: res.member });
     } finally {
       setSubmitting(false);
     }
@@ -116,7 +119,8 @@ export function CircleJoinScreen({
             Gabung Lingkar Keluarga
           </h2>
           <p className="text-xs text-muted-foreground">
-            Masukkan kode keluarga 6 karakter lalu tunggu persetujuan pengelola.
+            Masukkan kode keluarga 6 karakter untuk langsung bergabung ke
+            lingkar.
           </p>
         </div>
       </div>
@@ -308,10 +312,10 @@ export function CircleJoinScreen({
             {submitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Mengirim Permintaan...</span>
+                <span>Bergabung...</span>
               </>
             ) : (
-              <span>Kirim Permintaan</span>
+              <span>Gabung Lingkar</span>
             )}
           </Button>
         </CardContent>
