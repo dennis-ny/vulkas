@@ -1,0 +1,35 @@
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root * /srv
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+	}
+
+	# Reverse proxy seluruh API & SSE stream tanpa buffering/kompresi
+	handle /api/* {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	# Rewrite tautan undangan Lingkar Keluarga (/j/:code -> /join/index.html)
+	handle /j/* {
+		encode zstd gzip
+		rewrite * /join/index.html
+		file_server
+	}
+
+	# Sajikan build statis Astro (/, /operator, /3d, aset)
+	handle {
+		encode zstd gzip
+		try_files {path} {path}/index.html =404
+		file_server
+	}
+}

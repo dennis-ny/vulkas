@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+
+FROM docker.io/oven/bun:1-slim AS base
+
+# Prisma membutuhkan OpenSSL & CA certificates di atas Debian glibc (oven/bun:1-slim)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+FROM base AS deps
+
+COPY package.json bun.lock tsconfig.base.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/api/package.json ./apps/api/
+COPY apps/web/package.json ./apps/web/
+
+RUN bun install --frozen-lockfile \
+    && mkdir -p /app/packages/shared/node_modules /app/apps/api/node_modules /app/apps/web/node_modules
+
+FROM deps AS dev
+
+COPY packages/shared ./packages/shared
+COPY apps/api ./apps/api
+
+WORKDIR /app/apps/api
+
+ENV NODE_ENV=development
+ENV PORT=3000
+
+EXPOSE 3000
+
+CMD ["bun", "run", "--watch", "src/index.ts"]
+
+FROM deps AS prod
+
+COPY packages/shared ./packages/shared
+COPY apps/api ./apps/api
+COPY ["docs/MAGMA - OPEN API v2 (Public).postman_collection.json", "./docs/MAGMA - OPEN API v2 (Public).postman_collection.json"]
+
+RUN chown -R bun:bun /app
+
+WORKDIR /app/apps/api
+USER bun
+
+ENV NODE_ENV=production
+ENV PORT=3000
+
+EXPOSE 3000
+
+CMD ["sh", "-c", "if [ -f prisma/schema.prisma ]; then bunx prisma migrate deploy; fi && exec bun run src/index.ts"]

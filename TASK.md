@@ -83,7 +83,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 0 — Setup Fondasi Monorepo, Container, Database, & Design System (`P0`)
 
-### - [ ] SETUP-01: Inisialisasi Struktur Monorepo Workspace & File Konfigurasi Dasar
+### - [x] SETUP-01: Inisialisasi Struktur Monorepo Workspace & File Konfigurasi Dasar
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #58 | **Branch:** `chore/SETUP-01-monorepo-skeleton` | **Depends on:** `-`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 2 & 4.3)
 - **Tujuan Singkat:** Menyiapkan kerangka dasar folder monorepo (`apps/api`, `apps/web`, `packages/shared`) beserta template `.env.example` yang aman tanpa nilai rahasia.
@@ -95,7 +95,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Struktur folder `apps/api`, `apps/web`, dan `packages/shared` terbentuk rapi tanpa ada satu pun kredensial/secret di dalam kode.
   - `.env.example` memuat seluruh variabel konfigurasi database, MAGMA API, AI adapter, dan VAPID dengan nilai kosong/placeholder aman.
 
-### - [ ] SETUP-02: Setup Container Development (`compose.yaml`) untuk Podman & Docker
+### - [x] SETUP-02: Setup Container Development (`compose.yaml`) untuk Podman & Docker
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #59 | **Branch:** `chore/SETUP-02-dev-containers` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 3.3 & 4.1)
 - **Tujuan Singkat:** Memastikan seluruh anggota tim bisa menyalakan server frontend dan backend secara *hot-reload* menggunakan Podman atau Docker tanpa menginstal `bun` di mesin host.
@@ -107,7 +107,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Perintah `podman compose up -d --build` (maupun `docker compose`) berhasil menjalankan service `api` dan `web` tanpa error permission.
   - Akses `http://localhost:4321/api/health` berhasil mengembalikan JSON status sehat dari container `api` dalam satu origin.
 
-### - [ ] SETUP-03: Setup Container Production (`compose.prod.yaml`) & Gateway Caddy Siap Cloudflare Tunnel
+### - [x] SETUP-03: Setup Container Production (`compose.prod.yaml`) & Gateway Caddy Siap Cloudflare Tunnel
 - **Epic:** `epic:setup` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #60 | **Branch:** `chore/SETUP-03-prod-caddy-gateway` | **Depends on:** `SETUP-02`
 - **Referensi Dokumen:** `docs/tech_stack_dan_container.md` (Bagian 3.4 & 4.2)
 - **Tujuan Singkat:** Menyiapkan paket container produksi 1-origin menggunakan Caddy 2 yang menyajikan static build Astro sekaligus meneruskan `/api/*` & streaming SSE ke Hono di belakang Cloudflare Tunnel.
@@ -118,7 +118,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - `podman compose -f compose.prod.yaml build` berhasil mengompilasi Astro dan membangun image `gateway` serta `api`.
   - Rute `/`, `/api/health`, dan rewrite `/j/K7Q2XM` berjalan mulus melalui port gateway produksi.
 
-### - [ ] SETUP-04: Paket Shared Geometri Bola, Generator Kode, & Validasi Dasar (`packages/shared`)
+### - [x] SETUP-04: Paket Shared Geometri Bola, Generator Kode, & Validasi Dasar (`packages/shared`)
 - **Epic:** `epic:setup` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #61 | **Branch:** `feat/SETUP-04-shared-geo-validators` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 8.2 & 12), `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 7 & 15.4)
 - **Tujuan Singkat:** Menyediakan fungsi matematika geospasial dan validator Zod bersama yang dipakai seragam oleh backend maupun frontend.
@@ -129,7 +129,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test di container (`bun test`) lulus untuk minimal 5 pasangan koordinat Haversine, batas sudut sektor 45°, normalisasi nama, dan penolakan koordinat di luar Indonesia.
 
-### - [ ] SETUP-05: Implementasi Skema Database Prisma Terpadu & Migrasi Awal ke Neon
+### - [x] SETUP-05: Implementasi Skema Database Prisma Terpadu & Migrasi Awal ke Neon
 - **Epic:** `epic:setup` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #62 | **Branch:** `feat/SETUP-05-unified-prisma-schema` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/unified_database_schema.md`
 - **Tujuan Singkat:** Mengunci seluruh tabel database dari ke-4 pilar fitur di `apps/api/prisma/schema.prisma` agar tidak terjadi konflik migrasi saat tim bekerja paralel.
@@ -140,7 +140,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - `bunx prisma validate` dan `bunx prisma generate` di dalam container `api` berhasil tanpa peringatan error.
   - Seluruh model (Shared MAGMA, Radar Evakuasi, Lingkar Keluarga, dan Disposisi PIC) siap diakses secara *type-safe* dari TypeScript.
 
-### - [ ] SETUP-06: Seed Daftar 9 Instansi PIC Bawaan & CLI Pembuat Akun Admin Pertama
+### - [x] SETUP-06: Seed Daftar 9 Instansi PIC Bawaan & CLI Pembuat Akun Admin Pertama
 - **Epic:** `epic:setup` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #63 | **Branch:** `feat/SETUP-06-seed-agencies-admin-cli` | **Depends on:** `SETUP-05`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 5 & 6.1), `docs/rekomendasi/pic-dispatch-stitch-prompts.md` (Bagian S-07)
 - **Tujuan Singkat:** Mengisi data awal 9 instansi penanggung jawab bencana beserta kata kunci mandatnya, serta menyediakan perintah aman untuk membuat akun Admin Pusdalops pertama.
@@ -151,7 +151,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Menjalankan seed mengisi tepat 9 instansi aktif lengkap dengan mandat, kapasitas, dan daftar kata kunci.
   - Akun Admin pertama berhasil dibuat lewat container dan tersimpan dalam bentuk hash aman di tabel `operators`.
 
-### - [ ] SETUP-07: Setup Tailwind, `shadcn/ui`, & Override Penuh ke Design System **VULKAS**
+### - [x] SETUP-07: Setup Tailwind, `shadcn/ui`, & Override Penuh ke Design System **VULKAS**
 - **Epic:** `epic:setup` | **Owner:** `Dev-D` | **Priority:** `P0` | **Issue:** #64 | **Branch:** `feat/SETUP-07-shadcn-design-system` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/tech_stack_dan_container.md` (Bagian 3.1)
 - **Tujuan Singkat:** Memasang fondasi komponen React `shadcn/ui` di Astro dengan tampilan yang 100% mengikuti identitas visual *Modern Editorial Utility* **VULKAS** (bukan gaya abu-abu bawaan `shadcn`).
@@ -162,7 +162,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Build `apps/web` sukses di dalam container dan seluruh komponen dasar tampil dengan tipografi, radius kapsul, serta warna kontras tinggi sesuai Design System.
 
-### - [ ] SETUP-08: Komponen Shell Navigasi 2 Portal, Badge Level Resmi, & Footer Atribusi Wajib
+### - [x] SETUP-08: Komponen Shell Navigasi 2 Portal, Badge Level Resmi, & Footer Atribusi Wajib
 - **Epic:** `epic:setup` | **Owner:** `Dev-D` | **Priority:** `P0` | **Issue:** #65 | **Branch:** `feat/SETUP-08-portal-shells-attribution` | **Depends on:** `SETUP-07`
 - **Referensi Dokumen:** `docs/brief_ekosistem_aplikasi.md` (Bagian 2 & 4), `docs/design_system_magma_geohazard_google_stitch.md`
 - **Tujuan Singkat:** Membuat kerangka halaman bersama untuk Portal Warga (`/`) dan Dashboard Pusdalops (`/operator`) lengkap dengan komponen atribusi wajib anti-diskualifikasi.
@@ -177,7 +177,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 1 — Core Shared Backend Services (`P0`)
 
-### - [ ] CORE-01: Klien HTTP Resmi MAGMA & DB-Persisted Token Lock (Maks. 1x Login/Jam)
+### - [x] CORE-01: Klien HTTP Resmi MAGMA & DB-Persisted Token Lock (Maks. 1x Login/Jam)
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #66 | **Branch:** `feat/CORE-01-magma-auth-client` | **Depends on:** `SETUP-04, SETUP-05`
 - **Referensi Dokumen:** `docs/Peraturan_MAGMA_API_Hack_2026.pdf` (Hal. 6–7), `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 9)
 - **Tujuan Singkat:** Membangun satu-satunya pintu komunikasi ke server API MAGMA dengan pengunci login 1x/jam yang tersimpan di database agar aman dari blokir `429` walau container di-restart.
@@ -190,7 +190,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Uji unit/integrasi membuktikan 10 request paralel saat cold-start hanya memanggil endpoint login tepat 1 kali, dan respons `401` di dalam masa < 1 jam tidak memicu login ulang.
   - Tidak ada string `secret_key` atau nilai token Bearer di output log pada skenario sukses maupun gagal.
 
-### - [ ] CORE-02: Indeks Mode Snapshot Lokal dari Koleksi Postman & Helper Blok `sources`
+### - [x] CORE-02: Indeks Mode Snapshot Lokal dari Koleksi Postman & Helper Blok `sources`
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #67 | **Branch:** `feat/CORE-02-postman-snapshot-fallback` | **Depends on:** `SETUP-01`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 10 & 11)
 - **Tujuan Singkat:** Memastikan aplikasi tetap berjalan 100% menggunakan contoh data resmi dari koleksi Postman apabila kredensial `.env` kosong atau server MAGMA sedang gangguan.
@@ -200,7 +200,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Saat `MAGMA_APP_ID` dikosongkan, fungsi pembacaan data gunung dan rekomendasi otomatis mengembalikan data dari koleksi Postman dengan `sources.mode === "SNAPSHOT LOKAL"`.
 
-### - [ ] CORE-03: Parser Heuristik Ekstraksi Zona Rekomendasi & Thin OpenAI-Compatible LLM Adapter
+### - [x] CORE-03: Parser Heuristik Ekstraksi Zona Rekomendasi & Thin OpenAI-Compatible LLM Adapter
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #68 | **Branch:** `feat/CORE-03-rekomendasi-extractor-llm` | **Depends on:** `SETUP-04, SETUP-05`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 13), `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 8.3 & 8.4)
 - **Tujuan Singkat:** Mengekstrak radius lingkaran larangan, busur sektor bahaya, dan jenis ancaman dari teks rekomendasi bebas MAGMA, serta menyediakan adapter HTTP tipis ke API AI Cloud / Ollama lokal.
@@ -211,7 +211,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Unit test ekstraksi teks rekomendasi Semeru menghasilkan radius utama `5 km` serta sektor tenggara `13 km` dan `17 km` (tanpa salah memasukkan sempadan `500 m`).
   - Saat `LLM_BASE_URL` kosong atau AI mengembalikan JSON rusak / HTTP `429`, sistem jatuh mulus ke parser lokal tanpa melempar error ke pengguna.
 
-### - [ ] CORE-04: Background Worker Sinkronisasi Berkala MAGMA & Deteksi Kenaikan Aktivitas
+### - [x] CORE-04: Background Worker Sinkronisasi Berkala MAGMA & Deteksi Kenaikan Aktivitas
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #69 | **Branch:** `feat/CORE-04-magma-sync-worker` | **Depends on:** `CORE-02, CORE-03`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 10), `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 10)
 - **Tujuan Singkat:** Menjalankan jadwal sinkronisasi latar belakang yang mengisi tabel database dari MAGMA secara hemat kuota (<10% batas harian) dengan jeda aman antar-panggilan.
@@ -223,7 +223,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat server pertama kali menyala dengan DB kosong, seeding awal mengisi 69 gunung api dan rekomendasi terbaru ke database.
   - Kegagalan upstream ≥ 2 siklus berturut-turut tercatat di `sync_state` dan menandai sumber tersebut di `sources.stale_sources` tanpa mengosongkan tabel cache.
 
-### - [ ] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
+### - [x] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #70 | **Branch:** `feat/CORE-05-geohazard-risk-engine` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 8), `docs/unified_api_contract.md`
 - **Tujuan Singkat:** Menghitung profil risiko faktual untuk titik koordinat mana pun di Indonesia hanya dengan membaca cache lokal, serta mengekspos endpoint simulasi publik `GET /api/public/risk`.
@@ -236,7 +236,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Unit test semua variasi kalimat status baku lulus dan terverifikasi bebas kata vonis terlarang.
   - `GET /api/public/risk` mengembalikan profil risiko lengkap beserta blok atribusi `sources`.
 
-### - [ ] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
+### - [x] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #71 | **Branch:** `feat/CORE-06-sse-broadcast-hub` | **Depends on:** `SETUP-02`
 - **Referensi Dokumen:** `docs/unified_api_contract.md` (Bagian 2.F), `docs/tech_stack_dan_container.md` (Bagian 3.4)
 - **Tujuan Singkat:** Menyediakan saluran push satu arah yang ringan untuk memicu alarm darurat Level IV di HP warga dan memperbarui titik peta di layar operator secara instan.
@@ -246,7 +246,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Event broadcast untuk gunung `SMR` diterima seketika (< 1 detik) hanya oleh klien warga di kawasan `SMR` dan oleh seluruh klien operator yang terhubung.
 
-### - [ ] CORE-07: Middleware Keamanan Global, Resolusi 3 Cookie Sesi, CSRF, & Rate Limiter
+### - [x] CORE-07: Middleware Keamanan Global, Resolusi 3 Cookie Sesi, CSRF, & Rate Limiter
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #72 | **Branch:** `feat/CORE-07-security-session-middleware` | **Depends on:** `SETUP-05`
 - **Referensi Dokumen:** `docs/unified_api_contract.md` (Bagian 1.1 & 1.2), `docs/tech_stack_dan_container.md` (Bagian 3.4)
 - **Tujuan Singkat:** Menegakkan lapisan keamanan aplikasi (bobot 7% penilaian lomba) melalui cookie HttpOnly terpisah, proteksi CSRF Origin, security headers, dan pembatas laju per IP.
@@ -257,7 +257,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Request `POST` dengan header `Origin` asing ditolak `403`, token asli tidak pernah muncul di body JSON, dan pemalsuan `X-Forwarded-For` saat `TRUST_PROXY=0` tidak dapat mengakali rate limiter.
 
-### - [ ] CORE-08: Endpoint Login Operator & Manajemen Akun Pusdalops (`/api/operator/auth` & `/users`)
+### - [x] CORE-08: Endpoint Login Operator & Manajemen Akun Pusdalops (`/api/operator/auth` & `/users`)
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #73 | **Branch:** `feat/CORE-08-operator-auth-users` | **Depends on:** `SETUP-06, CORE-07`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 6, 7.1, & 7.9)
 - **Tujuan Singkat:** Mengamankan akses ke Dashboard Pusdalops dengan autentikasi operator serta pengelolaan akun oleh Admin.
@@ -276,7 +276,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🔴 JALUR A — Pilar 1: Radar Evakuasi & Peringatan Darurat Level IV
 
-### - [ ] RADAR-01: [Radar-API] Profil Kerentanan Perangkat Warga & Deteksi Kawasan Gunung (`/api/citizen/*`)
+### - [x] RADAR-01: [Radar-API] Profil Kerentanan Perangkat Warga & Deteksi Kawasan Gunung (`/api/citizen/*`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #74 | **Branch:** `feat/RADAR-01-citizen-profile-location-api` | **Depends on:** `CORE-05, CORE-07`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 3 & 5.1)
 - **Tujuan Singkat:** Memungkinkan perangkat warga menyimpan kategori kerentanan pribadinya tanpa login dan mendeteksi otomatis kawasan gunung api tempat ia berada.
@@ -286,7 +286,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga baru dapat menyimpan kategori kerentanan & mengirim koordinat tanpa akun, lalu menerima informasi jarak faktual ke gunung terdekat beserta blok `sources`.
 
-### - [ ] RADAR-02: [Radar-API] Respons Kondisi Darurat Warga & Mesin Anti-Status-Basi (`evaluateEmergencyMobility`)
+### - [x] RADAR-02: [Radar-API] Respons Kondisi Darurat Warga & Mesin Anti-Status-Basi (`evaluateEmergencyMobility`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #75 | **Branch:** `feat/RADAR-02-emergency-mobility-engine` | **Depends on:** `CORE-06, RADAR-01`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 4.2, 4.3, & 5.1)
 - **Tujuan Singkat:** Menangani laporan kondisi darurat warga sekaligus mencegah petugas menyambangi titik *"Butuh Bantuan"* yang ternyata warganya sudah bergerak mengungsi atau keluar zona bahaya.
@@ -299,7 +299,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test untuk skenario warga diam, bergerak menjauh 450 m, otomatis keluar radius 5 km, dan sinyal kedaluwarsa > 15 menit lulus seluruhnya.
 
-### - [ ] RADAR-03: [Radar-API] Endpoint Radar Operator, Kunci Privasi Level I–II, & Kontrol Simulasi Drill
+### - [x] RADAR-03: [Radar-API] Endpoint Radar Operator, Kunci Privasi Level I–II, & Kontrol Simulasi Drill
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #76 | **Branch:** `feat/RADAR-03-operator-radar-drills-api` | **Depends on:** `CORE-08, RADAR-02`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 2 & 5.2)
 - **Tujuan Singkat:** Menyediakan data peta sebaran titik warga bagi operator Pusdalops dengan penegakan kunci privasi di sisi server serta fitur Admin untuk memicu Simulasi Latihan Level IV.
@@ -310,7 +310,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pemanggilan radar pada gunung Level II tanpa drill terbukti mengembalikan `pins: []`, dan segera mengembalikan daftar titik warga begitu Admin menyalakan Drill dengan `official_status` gunung tetap utuh.
 
-### - [ ] RADAR-04: [Radar-API] Integrasi Web Push Notification Darurat Berbasis VAPID
+### - [x] RADAR-04: [Radar-API] Integrasi Web Push Notification Darurat Berbasis VAPID
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #77 | **Branch:** `feat/RADAR-04-vapid-web-push` | **Depends on:** `RADAR-03`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 2 & 5.1)
 - **Tujuan Singkat:** Mengirim notifikasi darurat latar belakang berstandar terbuka Web Push (VAPID) ke ponsel warga sekitar gunung ketika status naik ke Level IV atau saat Simulasi Drill dimulai.
@@ -320,7 +320,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Perangkat yang berlangganan Web Push di kawasan gunung sasaran menerima payload notifikasi dengan `requireInteraction: true` saat Drill Level IV dipicu.
 
-### - [ ] RADAR-05: [Radar-UI Warga] Layar Orientasi Izin Lokasi & Pilihan Kategori Kerentanan (`W-01` & `W-05`)
+### - [x] RADAR-05: [Radar-UI Warga] Layar Orientasi Izin Lokasi & Pilihan Kategori Kerentanan (`W-01` & `W-05`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #78 | **Branch:** `feat/RADAR-05-citizen-onboarding-profile-ui` | **Depends on:** `SETUP-08, RADAR-01`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-01`, `W-05`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
 - **Tujuan Singkat:** Membuat layar pengantar ramah-lansia tanpa pendaftaran akun untuk meminta izin lokasi dan memilih kategori kerentanan pribadi dalam satu ketukan.
@@ -330,7 +330,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga dapat masuk ke aplikasi dalam < 10 detik tanpa kolom email/password, dan aplikasi tetap berjalan tanpa memblokir layar walaupun izin GPS ditolak.
 
-### - [ ] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
+### - [x] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #79 | **Branch:** `feat/RADAR-06-citizen-my-risk-map-ui` | **Depends on:** `RADAR-05`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-02`), `docs/design_system_magma_geohazard_google_stitch.md`
 - **Tujuan Singkat:** Menampilkan posisi GPS warga terhadap gunung api terdekat, lingkaran radius larangan, dan sektor bahaya di atas peta OpenStreetMap bergaya bersih.
@@ -341,7 +341,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Peta menampilkan atribusi `© OpenStreetMap contributors` & footer atribusi MAGMA, serta seluruh teks risiko menampilkan fakta terukur tanpa vonis *"Zona Aman"*.
 
-### - [ ] RADAR-07: [Radar-UI Warga] Layar Alarm Darurat Penuh Level IV, Sirene, & Konfirmasi Anti-Basi (`W-03` & `W-04`)
+### - [x] RADAR-07: [Radar-UI Warga] Layar Alarm Darurat Penuh Level IV, Sirene, & Konfirmasi Anti-Basi (`W-03` & `W-04`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #80 | **Branch:** `feat/RADAR-07-citizen-emergency-alarm-ui` | **Depends on:** `RADAR-02, RADAR-06`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-03`, `W-04`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
 - **Tujuan Singkat:** Mengambil alih layar ponsel warga secara penuh dengan sirene & getar ketika gunung masuk Level IV (atau Simulasi Drill), serta memunculkan konfirmasi ulang otomatis saat warga terdeteksi keluar radius bahaya.
@@ -353,7 +353,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Begitu Drill Level IV dipicu operator, HP warga yang sedang membuka aplikasi langsung menampilkan layar `W-03` & membunyikan sirene dalam hitungan detik, dan menekan satu tombol kondisi langsung menghentikan sirene serta mengirim titik GPS.
 
-### - [ ] RADAR-08: [Radar-UI Operator] Tab *Radar Evakuasi* di Dashboard Pusdalops & Modal Simulasi Drill (`R-01`..`R-03`)
+### - [x] RADAR-08: [Radar-UI Operator] Tab *Radar Evakuasi* di Dashboard Pusdalops & Modal Simulasi Drill (`R-01`..`R-03`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #81 | **Branch:** `feat/RADAR-08-operator-radar-dashboard-ui` | **Depends on:** `SETUP-08, RADAR-03`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`..`R-03`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
 - **Tujuan Singkat:** Menampilkan peta pemantauan *real-time* titik warga berdasarkan warna kategori kerentanan, kesegaran sinyal GPS, filter cepat, dan statistik jiwa bagi petugas Pusdalops.
@@ -369,7 +369,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟢 JALUR B — Pilar 2: Lingkar Aman Keluarga
 
-### - [ ] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP
+### - [x] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #82 | **Branch:** `feat/CIRCLE-01-circle-create-join-api` | **Depends on:** `CORE-05, CORE-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.1–7.4 & 7.6)
 - **Tujuan Singkat:** Memungkinkan keluarga membuat grup privat berkode 6 karakter dan mengajukan bergabung (anggota baru maupun pindah HP) menggunakan angka verifikasi 2 digit tanpa membocorkan daftar anggota.
@@ -379,7 +379,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Calon anggota tidak pernah menerima daftar nama anggota di respons API mana pun, dan seluruh kode error validasi bergabung lulus uji integrasi.
 
-### - [ ] CIRCLE-02: [Lingkar-API] Persetujuan Pengelola, Pencabutan Sesi HP Lama, & Administrasi Lingkar
+### - [x] CIRCLE-02: [Lingkar-API] Persetujuan Pengelola, Pencabutan Sesi HP Lama, & Administrasi Lingkar
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #83 | **Branch:** `feat/CIRCLE-02-circle-approval-admin-api` | **Depends on:** `CIRCLE-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.5 & 7.11)
 - **Tujuan Singkat:** Menangani transaksi persetujuan bergabung/ganti HP secara aman serta pengelolaan anggota, pengelola tambahan, dan kode keluarga.
@@ -390,7 +390,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat pindah HP disetujui pengelola lain, perangkat lama otomatis tercabut sesinya dan perangkat baru mewarisi lokasi terakhir serta status anggota tersebut.
   - Pengelola lintas lingkar yang mencoba mengakses ID objek lingkar lain menerima `404` (bukan `403`).
 
-### - [ ] CIRCLE-03: [Lingkar-API] State Peta Lingkar, Lokasi, Titik Tetap, Check-in, & Ringkasan WhatsApp
+### - [x] CIRCLE-03: [Lingkar-API] State Peta Lingkar, Lokasi, Titik Tetap, Check-in, & Ringkasan WhatsApp
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #84 | **Branch:** `feat/CIRCLE-03-circle-locations-pins-api` | **Depends on:** `CIRCLE-02`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 7.7–7.10, 7.12, & 10.3)
 - **Tujuan Singkat:** Menyajikan state risiko seluruh anggota dan tempat penting keluarga dari cache lokal serta mendukung check-in manual, status keselamatan, dan pembagian ringkasan teks.
@@ -401,7 +401,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Kiriman outbox lama dengan `recorded_at` lebih tua tidak menimpa posisi baru, `GET /api/circles/state` tidak memanggil HTTP eksternal, dan teks WhatsApp bebas koordinat mentah.
 
-### - [ ] CIRCLE-04: [Lingkar-UI Warga] Alur Buat/Gabung Lingkar, Rute `/j/:code`, & Layar Tunggu Verifikasi (`S-01`..`S-06`, `S-20`)
+### - [x] CIRCLE-04: [Lingkar-UI Warga] Alur Buat/Gabung Lingkar, Rute `/j/:code`, & Layar Tunggu Verifikasi (`S-01`..`S-06`, `S-20`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #85 | **Branch:** `feat/CIRCLE-04-circle-onboarding-join-ui` | **Depends on:** `SETUP-08, CIRCLE-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-01`..`S-06`, `S-20`), `docs/lingkar_keluarga/stitch-prompts-lingkar-aman-keluarga.md`
 - **Tujuan Singkat:** Membangun alur masuk ke Lingkar Keluarga dengan pilihan nama panggilan siap ketuk dan verifikasi angka 2 digit lewat WhatsApp.
@@ -411,7 +411,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Membuka tautan `/j/K7Q2XM` langsung mengisi kode keluarga secara otomatis, dan UI sama sekali tidak memakai istilah *"akun"*, *"login"*, atau *"password"*.
 
-### - [ ] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
+### - [x] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #86 | **Branch:** `feat/CIRCLE-05-circle-map-member-detail-ui` | **Depends on:** `CIRCLE-03, CIRCLE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-07`, `S-08`, `S-17`, `S-19`, Bagian 6 & 7)
 - **Tujuan Singkat:** Menampilkan peta posisi seluruh anggota keluarga dan tempat penting beserta profil risiko resmi tiap anggota.
@@ -421,7 +421,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Kata *"Aman"* di layar peta maupun daftar anggota hanya pernah muncul sebagai status laporan manusia beserta nama pelapor dan jamnya.
 
-### - [ ] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
+### - [x] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #87 | **Branch:** `feat/CIRCLE-06-circle-checkin-status-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-09`, `S-10`, `S-11`, `S-18`)
 - **Tujuan Singkat:** Memudahkan warga (termasuk yang menolak izin GPS atau mendampingi lansia) memperbarui posisi dan kondisi keselamatan keluarganya hanya dengan ketukan tombol.
@@ -431,7 +431,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Saat izin GPS browser mati, opsi GPS pada `S-09` nonaktif dengan penjelasan jelas sementara check-in memilih tempat tetap berjalan normal.
 
-### - [ ] CIRCLE-07: [Lingkar-UI Warga] Kelola Tempat Penting Keluarga (Titik Tetap) & Bagikan Ringkasan WA (`S-12`, `S-13`, `S-16`)
+### - [x] CIRCLE-07: [Lingkar-UI Warga] Kelola Tempat Penting Keluarga (Titik Tetap) & Bagikan Ringkasan WA (`S-12`, `S-13`, `S-16`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #88 | **Branch:** `feat/CIRCLE-07-circle-fixed-pins-share-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-12`, `S-13`, `S-16`)
 - **Tujuan Singkat:** Memungkinkan keluarga menandai lokasi aset penting (*Rumah, Ladang, Sekolah, Kebun*) dengan pratinjau risiko sebelum disimpan serta membagikan ringkasan keluarga ke WhatsApp.
@@ -441,7 +441,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Mengetuk titik di peta pada `S-13` langsung menampilkan kartu pratinjau profil risiko titik tersebut sebelum tombol *Simpan* ditekan.
 
-### - [ ] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
+### - [x] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #89 | **Branch:** `feat/CIRCLE-08-circle-manager-settings-ui` | **Depends on:** `CIRCLE-02, CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-14`, `S-15`)
 - **Tujuan Singkat:** Menyediakan antarmuka satu-keputusan bagi Pengelola Lingkar untuk memverifikasi permintaan anggota baru/pindah HP serta mengelola keamanan kode keluarga.
@@ -451,7 +451,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Seluruh aksi berisiko memiliki dialog konfirmasi yang jelas, dan pengelola terakhir yang menekan *Keluar* saat masih ada anggota lain diarahkan untuk menunjuk pengelola baru lebih dulu.
 
-### - [ ] CIRCLE-09: [Lingkar-UI Warga] Penyimpanan Snapshot Offline & Antrean Outbox di IndexedDB
+### - [x] CIRCLE-09: [Lingkar-UI Warga] Penyimpanan Snapshot Offline & Antrean Outbox di IndexedDB
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #90 | **Branch:** `feat/CIRCLE-09-circle-offline-indexeddb` | **Depends on:** `CIRCLE-06`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4)
 - **Tujuan Singkat:** Menjaga agar anggota keluarga di lereng gunung yang kehilangan sinyal tetap bisa membuka data terakhir peta keluarga dan menyimpan laporan kondisi/check-in untuk dikirim saat sinyal pulih.
@@ -465,7 +465,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟠 JALUR C — Pilar 3: Disposisi Rekomendasi & Pembagian PIC
 
-### - [ ] PIC-01: [PIC-API] Parser Poin Rekomendasi Lintas Domain & Mesin Usulan PIC (Aturan Lokal + AI Batch)
+### - [x] PIC-01: [PIC-API] Parser Poin Rekomendasi Lintas Domain & Mesin Usulan PIC (Aturan Lokal + AI Batch)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #91 | **Branch:** `feat/PIC-01-pic-assignment-engine` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 8 & 10.1 `R-CHANGE`)
 - **Tujuan Singkat:** Mengubah laporan `VAR`, `VEN`, `Gerakan Tanah`, dan `Gempa Bumi` menjadi butir-butir poin rekomendasi bernomor tanpa mengubah teks asli, lalu membuat usulan PIC Utama & PIC per poin secara otomatis.
@@ -476,7 +476,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Unit test AC-01 s/d AC-05 lulus: teks asli tidak berubah, `R-HASH` tahan pergantian `noticenumber`, penugasan `approved` tidak pernah tertimpa worker, dan output LLM tidak valid jatuh bersih ke aturan lokal.
 
-### - [ ] PIC-02: [PIC-API] Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edit Penugasan Operator
+### - [x] PIC-02: [PIC-API] Endpoint Antrean Rekomendasi, Detail Audit, Persetujuan, & Edit Penugasan Operator
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #92 | **Branch:** `feat/PIC-02-pic-operator-assignments-api` | **Depends on:** `CORE-08, PIC-01`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 7.2–7.5)
 - **Tujuan Singkat:** Menyediakan API kerja harian operator Pusdalops untuk menyaring antrean rekomendasi, menyetujui usulan, mengubah pembagian PIC per poin, dan meminta usulan ulang.
@@ -486,7 +486,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Dua penyimpanan yang memakai `version` lama ditolak dengan `409 VERSION_CONFLICT` beserta informasi siapa yang baru saja mengubahnya, dan seluruh aksi tercatat di `audit_logs`.
 
-### - [ ] PIC-03: [PIC-API] Endpoint Beban Kerja, Kelola Instansi, Status Sistem, Ekspor CSV/WA, & Feed Publik
+### - [x] PIC-03: [PIC-API] Endpoint Beban Kerja, Kelola Instansi, Status Sistem, Ekspor CSV/WA, & Feed Publik
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #93 | **Branch:** `feat/PIC-03-pic-export-agencies-public-api` | **Depends on:** `PIC-02`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 7.6–7.8, 7.10, & 7.11)
 - **Tujuan Singkat:** Melengkapi fitur manajemen kapasitas instansi, ekspor laporan rapat Pusdalops, serta API halaman rekomendasi publik untuk masyarakat.
@@ -497,7 +497,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Sel `=SUM(A1)` pada ekspor CSV ter-escape menjadi `'=SUM(A1)`, dan respons endpoint publik terbukti bersih dari seluruh field internal operator.
 
-### - [ ] PIC-04: [PIC-UI Operator] Halaman Login Pusdalops & Dasbor Antrean Rekomendasi (`S-01` & `S-02`)
+### - [x] PIC-04: [PIC-UI Operator] Halaman Login Pusdalops & Dasbor Antrean Rekomendasi (`S-01` & `S-02`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #94 | **Branch:** `feat/PIC-04-operator-login-pic-queue-ui` | **Depends on:** `SETUP-08, CORE-08, PIC-02`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-01`, `S-02`, Bagian 6), `docs/rekomendasi/pic-dispatch-stitch-prompts.md`
 - **Tujuan Singkat:** Membangun pintu masuk login operator (`/operator/masuk`) serta tampilan daftar antrean rekomendasi & ringkasan kerja di tab *Disposisi Rekomendasi & PIC*.
@@ -508,7 +508,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pengguna yang belum login saat membuka `/operator` otomatis diarahkan ke `/operator/masuk`, dan seluruh tampilan memakai palet Design System **VULKAS**.
 
-### - [ ] PIC-05: [PIC-UI Operator] Tampilan Detail 2-Kolom (Data Resmi Utuh vs Penugasan Per Poin) (`S-03`)
+### - [x] PIC-05: [PIC-UI Operator] Tampilan Detail 2-Kolom (Data Resmi Utuh vs Penugasan Per Poin) (`S-03`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #95 | **Branch:** `feat/PIC-05-operator-pic-detail-ui` | **Depends on:** `PIC-04`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-03`), `docs/rekomendasi/pic-dispatch-stitch-prompts.md`
 - **Tujuan Singkat:** Menyajikan teks rekomendasi resmi PVMBG secara utuh berdampingan dengan pembagian instansi penanggung jawab per poin untuk ditinjau dan disetujui operator.
@@ -518,7 +518,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Teks rekomendasi resmi selalu dirender sebagai teks aman (anti-XSS, bukan `innerHTML` mentah) dan tampil lengkap tanpa pemotongan kalimat.
 
-### - [ ] PIC-06: [PIC-UI Operator] Form Ubah Penugasan, Modal Usulan Ulang, & Modal Ekspor/WA (`S-04`, `S-05`, `S-09`)
+### - [x] PIC-06: [PIC-UI Operator] Form Ubah Penugasan, Modal Usulan Ulang, & Modal Ekspor/WA (`S-04`, `S-05`, `S-09`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #96 | **Branch:** `feat/PIC-06-operator-pic-edit-export-ui` | **Depends on:** `PIC-03, PIC-05`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-04`, `S-05`, `S-09`)
 - **Tujuan Singkat:** Memungkinkan operator mengoreksi pembagian PIC secara manual, meminta pembuatan usulan ulang, dan mengekspor ringkasan koordinasi ke WhatsApp/CSV/JSON.
@@ -553,7 +553,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)
 
-### - [ ] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA
+### - [x] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #99 | **Branch:** `feat/SIM-01-volcano3d-core-history-api` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 11, 12, & 14)
 - **Tujuan Singkat:** Menyediakan API cepat ber-cache untuk daftar 69 gunung api aktif, ekstraksi poligon zona bahaya gunung terpilih, serta gabungan kronologi kejadian untuk mode Replay 3D.
@@ -563,7 +563,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Respons `/api/volcano3d/volcano/SMR` memuat teks rekomendasi utuh + zona lingkaran/sektor, dan `/history/SMR` mengembalikan urutan waktu naik beserta parameter tinggi/arah kolom abu yang akurat.
 
-### - [ ] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
+### - [x] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #100 | **Branch:** `feat/SIM-02-volcano3d-observatory-api` | **Depends on:** `CORE-02, CORE-05`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 7, 11.2, & 14)
 - **Tujuan Singkat:** Melengkapi backend halaman 3D dengan data kamera visual/thermal, rekaman seismograf, cuaca puncak untuk konteks lahar hujan, dan tile peta zonasi WMS MAGMA.
@@ -573,7 +573,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Input path/query yang tidak valid (`smr` huruf kecil, `../`, `bbox` rusak, workspace asing) ditolak dengan HTTP `400`, dan seluruh respons menyertakan metadata sumber yang sesuai.
 
-### - [ ] SIM-03: [3D-UI] Kanvas MapLibre 3D Terrain, Crop Per Gunung, Basemap Switcher, & Kontrol Kamera
+### - [x] SIM-03: [3D-UI] Kanvas MapLibre 3D Terrain, Crop Per Gunung, Basemap Switcher, & Kontrol Kamera
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #101 | **Branch:** `feat/SIM-03-volcano3d-terrain-camera-ui` | **Depends on:** `SETUP-08, SIM-01`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.1, 15.2, & 15.5), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md`
 - **Tujuan Singkat:** Membangun kanvas topografi 3D nyata yang mulus dan hemat GPU untuk 69 gunung api dengan tema Dark Midnight Navy **VULKAS**.
@@ -584,7 +584,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pindah antar-gunung langsung melompat ke kotak *crop* gunung tujuan dengan kontur 3D yang mulus tanpa error konsol WebGL dan tanpa membebani CPU/GPU saat diam.
 
-### - [ ] SIM-04: [3D-UI] Visualisasi Poligon Radius Larangan, Sektor Bahaya, Label GPU, & Overlay WMS
+### - [x] SIM-04: [3D-UI] Visualisasi Poligon Radius Larangan, Sektor Bahaya, Label GPU, & Overlay WMS
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #102 | **Branch:** `feat/SIM-04-volcano3d-hazard-zones-wms-ui` | **Depends on:** `SIM-02, SIM-03`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.5)
 - **Tujuan Singkat:** Menggambar lingkaran radius larangan dan busur sektor bahaya hasil ekstraksi rekomendasi tepat menempel di atas kontur lereng 3D tanpa menurunkan FPS.
@@ -595,7 +595,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memilih Gunung Semeru menampilkan lingkaran `Radius 5 km` serta sektor `TG 13 km` dan `TG 17 km` lengkap dengan label yang selalu menghadap kamera dan 0 elemen DOM Marker.
 
-### - [ ] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
+### - [x] SIM-05: [3D-UI] Dual-Mode Timeline (`Terkini` vs `Replay Riwayat`) & Ekstrusi Kolom Abu 3D
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #103 | **Branch:** `feat/SIM-05-volcano3d-timeline-ash-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.5 & 15.6), `docs/simulasi_3d/spec-magma-3d.md` (Fitur 3)
 - **Tujuan Singkat:** Memvisualisasikan kolom abu letusan 3D yang melengkung mengikuti arah angin pada kondisi VONA terkini maupun saat memutar ulang riwayat kejadian gunung api.
@@ -606,7 +606,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Memutar mode Replay memperbarui banner kejadian serta tinggi/arah lengkungan kolom abu 3D di setiap langkah, dan memilih rentang tanggal kosong membersihkan visual abu lama dari peta.
 
-### - [ ] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
+### - [x] SIM-06: [3D-UI] Inspektor Titik Lereng 3D & Integrasi Pin Lokasi GPS Saya
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #104 | **Branch:** `feat/SIM-06-volcano3d-slope-inspector-ui` | **Depends on:** `SIM-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-magma-3d.md` (Fitur 4), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md` (`L-02`)
 - **Tujuan Singkat:** Memungkinkan warga atau petugas mengklik titik mana pun di lereng 3D (atau memakai GPS ponsel) untuk mengecek jarak ke kawah dan keterpaparan kawasan rawan bencana.
@@ -616,7 +616,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Membuka `/3d?code=SMR&lat=-8.18&lng=112.98` atau mengklik lereng langsung memasang pin, menarik garis ke kawah, dan menampilkan jarak beserta profil geohazard titik tersebut.
 
-### - [ ] SIM-07: [3D-UI] Empat Tab Panel Samping Pos Pengamatan (*Info, CCTV, Seismik, & Cuaca Puncak*)
+### - [x] SIM-07: [3D-UI] Empat Tab Panel Samping Pos Pengamatan (*Info, CCTV, Seismik, & Cuaca Puncak*)
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #105 | **Branch:** `feat/SIM-07-volcano3d-observatory-tabs-ui` | **Depends on:** `SIM-02, SIM-03`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-magma-3d.md` (Fitur 5), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md` (`L-01`, `L-04`..`L-07`)
 - **Tujuan Singkat:** Menyajikan seluruh data pos pengamatan gunung api (teks rekomendasi original, kamera visual/thermal, rekaman gempa helicorder, dan curah hujan/angin puncak) dalam satu panel samping yang ringkas.
@@ -628,22 +628,16 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Keempat tab memuat data dengan caching klien per gunung, memiliki state loading/error dengan tombol *Coba lagi*, dan setiap blok menampilkan baris atribusi sumbernya.
 
-### - [ ] SIM-08: [3D-UI] Mode Ringkas `?embed=1` & Integrasi Pintasan Lintas Portal (Warga & Operator)
-- **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #106 | **Branch:** `feat/SIM-08-volcano3d-portal-embed` | **Depends on:** `RADAR-06, RADAR-08, SIM-06, SIM-07`
-- **Referensi Dokumen:** `docs/brief_ekosistem_aplikasi.md` (Bagian 2), `docs/simulasi_3d/spec-magma-3d.md` (Bagian 1)
-- **Tujuan Singkat:** Menghubungkan halaman Simulasi 3D secara mulus ke dalam tab *Peta 3D* Portal Warga dan tab *Pantauan 3D* / pintasan gunung dari *Radar Evakuasi* Dashboard Operator.
-- **Rincian Pekerjaan:**
-  - Pastikan mode `?embed=1` di `/3d` merapatkan topbar dan melipat panel samping secara default (tetap bisa dibuka lewat tombol *Panel*) serta memiliki tombol *Buka Layar Penuh ↗*.
-  - Sambungkan tab **Peta 3D** di Portal Warga (`/`) agar otomatis meneruskan gunung terdekat & koordinat GPS warga (`?code=...&lat=...&lng=...&embed=1`), dan sambungkan tab **Pantauan 3D** + tombol *Buka Kontur 3D* di Radar Evakuasi Operator (`/operator`) agar langsung membuka gunung yang sedang dipantau petugas.
-- **Kriteria Selesai (Acceptance Criteria):**
-  - Mengklik *Buka Kontur 3D* saat memantau G. Semeru di Radar Evakuasi langsung menampilkan lereng 3D G. Semeru tanpa kehilangan konteks gunung aktif.
+### - [x] SIM-08: [3D-UI] Tautan Ringan ke Halaman Simulasi 3D Edukasi Standalone (`/3d`)
+- **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #106 | **Branch:** `chore/SIM-08-standalone-3d-link` | **Depends on:** `SIM-07`
+- **Catatan Revisi Scope:** Simulasi 3D dipertahankan sebagai halaman edukasi standalone (`/3d`, selesai pada `SIM-01`..`SIM-07`) **tanpa** embed iframe WebGL maupun sinkronisasi state lintas fitur agar Portal Warga (`/`) dan Dashboard Operator (`/operator`) tetap ringan. Tab *Peta 3D* & *Pantauan 3D* cukup menyediakan tombol tautan langsung ke `/3d`.
 
 ---
 
 ## Fase 3 — Integrasi Akhir, PWA, Audit Keamanan (7%), & Pengumpulan (`P2`)
 
 ### - [ ] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
-- **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-08`
+- **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4), `docs/radar_evakuasi/radar-evakuasi-technical-spec.md`
 - **Tujuan Singkat:** Menjadikan aplikasi warga dapat di-install ke layar utama ponsel sebagai PWA penuh dengan dukungan Web Push dan cache aset statis yang aman.
 - **Rincian Pekerjaan:**
@@ -701,7 +695,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 ## Fase 4 — Fitur Tambahan / Stretch Goals (`P3` — Opsional)
 *HANYA dikerjakan apabila seluruh task `SETUP-01` s/d `FINAL-05` sudah selesai (`[x]`) dan stabil di branch `dev`.*
 
-### - [ ] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
+### - [x] PLUS-01: [Stretch-3D] Overlay Titik Kepatuhan Warga (Khusus Operator) & Desa Terdekat di Lereng 3D
 - **Epic:** `epic:stretch` | **Owner:** `Dev-D` | **Priority:** `P3` | **Issue:** #112 | **Branch:** `feat/PLUS-01-stretch-3d-citizens-villages` | **Depends on:** `SIM-08`
 - **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 1)
 - **Tujuan Singkat:** Menampilkan posisi warga yang masih bertahan di zona larangan vs warga yang sudah bergerak mengungsi beserta titik desa terdekat langsung di atas kontur lereng 3D khusus bagi sesi Operator.
@@ -710,14 +704,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Pengunjung `/3d` publik tidak pernah menerima data titik warga, sedangkan operator yang login dapat melihat sebaran warga & desa terdekat di lereng 3D tanpa penurunan FPS.
 
-### - [ ] PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi
-- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Branch:** `feat/PLUS-02-stretch-family-vulnerable-proxy` | **Depends on:** `RADAR-08, CIRCLE-08`
-- **Referensi Dokumen:** `docs/fitur_tambahan.md` (Bagian 2)
-- **Tujuan Singkat:** Memungkinkan keluarga melaporkan keberadaan anggota rentan yang tidak memegang smartphone (mis. Kakek Lansia di Rumah) agar ikut terpetakan di Radar Evakuasi saat darurat.
-- **Rincian Pekerjaan:**
-  - Tambahkan opsi kategori kerentanan anggota tanpa HP di Lingkar Keluarga beserta kotak persetujuan eksplisit untuk meneruskan posisinya (titik tetap / pendampingan) ke Radar Evakuasi saat Mode Darurat dengan label pembeda *"Dilaporkan Keluarga (Tanpa Perangkat)"*.
-- **Kriteria Selesai (Acceptance Criteria):**
-  - Titik perwakilan hanya muncul di Radar Operator jika ada persetujuan keluarga & gunung sedang mode darurat/drill, serta dibedakan jelas dari titik perangkat GPS langsung.
+### - [x] ~~PLUS-02: [Stretch-Lingkar] Perwakilan Anggota Keluarga Rentan Tanpa HP ke Peta Radar Evakuasi~~ *(Dieliminasi)*
+- **Epic:** `epic:stretch` | **Owner:** `Dev-B` | **Priority:** `P3` | **Issue:** #113 | **Status:** Dieliminasi sesuai keputusan tim (tidak dipakai pada rilis hackathon; tetap menjadi ide pengembangan lanjutan di `docs/fitur_tambahan.md`).
 
 ### - [ ] PLUS-03: [Stretch-Radar] Pin Posko Pengungsian & Ekspor Koordinat Klaster Prioritas SAR
 - **Epic:** `epic:stretch` | **Owner:** `Dev-A` | **Priority:** `P3` | **Issue:** #114 | **Branch:** `feat/PLUS-03-stretch-shelter-pins-sar-export` | **Depends on:** `RADAR-08`

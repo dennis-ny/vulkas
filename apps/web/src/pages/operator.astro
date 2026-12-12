@@ -1,0 +1,14 @@
+---
+import { OperatorPortalApp } from "@/components/operator";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+const builtAt = new Date().toISOString();
+---
+
+<BaseLayout title="Dashboard Pusdalops — VULKAS">
+  <OperatorPortalApp
+    client:load
+    initialUpdatedAt={builtAt}
+    initialDataMode="snapshot"
+  />
+</BaseLayout>

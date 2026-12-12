@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+:root {
+  /* ─── Brand & Surface Tokens (Portal Warga & Dashboard Operator) ──────── */
+  --background: #f6f6fa;
+  --foreground: #0f0b2c;
+
+  --card: #ffffff;
+  --card-foreground: #0f0b2c;
+
+  --popover: #ffffff;
+  --popover-foreground: #0f0b2c;
+
+  --primary: #303cec;
+  --primary-foreground: #ffffff;
+
+  --secondary: #d8dbfd;
+  --secondary-foreground: #0f0b2c;
+
+  --accent: #fed41e;
+  --accent-foreground: #0f0b2c;
+
+  --muted: #ececf4;
+  --muted-foreground: #6e6b85;
+
+  --ink: #0f0b2c;
+  --tint-blue: #d8dbfd;
+  --surface-floating: rgba(255, 255, 255, 0.94);
+
+  /* ─── Semantic Geohazard Status Tokens (Level I–IV Resmi PVMBG) ───────── */
+  --destructive: #f65a4b;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: rgba(246, 90, 75, 0.15);
+
+  --alert: #f2994a;
+  --alert-foreground: #0f0b2c;
+  --alert-soft: rgba(242, 153, 74, 0.18);
+
+  --warning: #fed41e;
+  --warning-foreground: #0f0b2c;
+  --warning-soft: rgba(254, 212, 30, 0.22);
+
+  --safe: #3c8558;
+  --safe-foreground: #ffffff;
+  --safe-soft: rgba(60, 133, 88, 0.15);
+
+  /* ─── Vulnerability Pin Tokens (Radar Evakuasi Pusdalops) ─────────────── */
+  --pin-general: #303cec;
+  --pin-elderly: #f65a4b;
+  --pin-disability: #f2994a;
+  --pin-pregnant: #8b5cf6;
+
+  /* ─── Borders, Inputs, Radius & Elevation ─────────────────────────────── */
+  --border: #e2e0ec;
+  --input: #d8dbfd;
+  --ring: #303cec;
+
+  --radius-card: 24px;
+  --radius-sheet: 28px;
+  --radius-item: 16px;
+  --radius-icon: 10px;
+  --radius-pill: 9999px;
+
+  --shadow-floating: 0px 8px 24px rgba(15, 11, 44, 0.12);
+}
+
+/* ─── Varian Dark Midnight Navy — Khusus Kanvas WebGL /3d ─────────────────
+   Dilarang memakai backdrop-filter: blur demi menjaga FPS WebGL. */
+.theme-3d-navy {
+  color-scheme: dark;
+  --background: #0f0b2c;
+  --foreground: #ffffff;
+
+  --card: #18133d;
+  --card-foreground: #ffffff;
+
+  --popover: #18133d;
+  --popover-foreground: #ffffff;
+
+  --secondary: #2a2456;
+  --secondary-foreground: #ffffff;
+
+  --muted: #1e194a;
+  --muted-foreground: #b6b3cc;
+
+  --surface-floating: rgba(15, 11, 44, 0.92);
+  --border: #2a2456;
+  --input: #2a2456;
+}
+
+.theme-3d-navy,
+.theme-3d-navy * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.maplibregl-canvas-container.dragging {
+  cursor: grabbing !important;
+}
+
+.maplibregl-ctrl-top-right {
+  max-width: calc(100% - 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-alert: var(--alert);
+  --color-alert-foreground: var(--alert-foreground);
+  --color-alert-soft: var(--alert-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-safe: var(--safe);
+  --color-safe-foreground: var(--safe-foreground);
+  --color-safe-soft: var(--safe-soft);
+  --color-ink: var(--ink);
+  --color-tint-blue: var(--tint-blue);
+  --color-pin-general: var(--pin-general);
+  --color-pin-elderly: var(--pin-elderly);
+  --color-pin-disability: var(--pin-disability);
+  --color-pin-pregnant: var(--pin-pregnant);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-card: var(--radius-card);
+  --radius-sheet: var(--radius-sheet);
+  --radius-item: var(--radius-item);
+  --radius-icon: var(--radius-icon);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-floating: var(--shadow-floating);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+}
