@@ -107,6 +107,9 @@ export function Volcano3dPage() {
   const engineRef = useRef<Map3dEngine | null>(null);
   const inspectAbortRef = useRef<AbortController | null>(null);
   const initialCoordsAppliedRef = useRef(false);
+  const detailCacheRef = useRef(
+    new Map<string, { data: Volcano3dDetail; meta: Volcano3dMeta }>(),
+  );
   const onPickRef = useRef<(lngLat: [number, number]) => void>(() => {});
 
   const [volcanoes, setVolcanoes] = useState<Volcano3dItem[]>([]);
@@ -120,6 +123,7 @@ export function Volcano3dPage() {
 
   const [basemap, setBasemap] = useState<BasemapId>("s2");
   const [exaggeration, setExaggeration] = useState<number>(1.5);
+  const [lowGpuMode, setLowGpuMode] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [panelOpen, setPanelOpen] = useState(!embed);
 
@@ -290,15 +294,7 @@ export function Volcano3dPage() {
     setLoadingDetail(true);
     setInspectedPoint(null);
 
-    // Segera lompat ke gunung terpilih agar responsif
     const engine = engineRef.current;
-    if (engine) {
-      void engine.ready.then(() => {
-        if (!ac.signal.aborted) {
-          engine.showVolcano(selectedVolcano, null);
-        }
-      });
-    }
 
     // Sinkronkan ?code= pada URL
     if (typeof window !== "undefined") {
@@ -307,27 +303,65 @@ export function Volcano3dPage() {
       window.history.replaceState({}, "", url);
     }
 
+    const applyInitialCoordsIfNeeded = () => {
+      if (
+        !initialCoordsAppliedRef.current &&
+        initialLat !== null &&
+        initialLng !== null
+      ) {
+        initialCoordsAppliedRef.current = true;
+        inspectPoint([initialLng, initialLat], "click");
+      }
+    };
+
+    // Gunakan cache klien bila gunung sudah pernah dimuat (0ms instan, tanpa bongkar tile ganda)
+    const cached =
+      detailReloadKey === 0
+        ? detailCacheRef.current.get(selectedVolcano.code)
+        : undefined;
+    if (cached) {
+      setDetail(cached.data);
+      setMeta(cached.meta);
+      setErrorMsg(null);
+      setLoadingDetail(false);
+      if (engine) {
+        void engine.ready.then(() => {
+          if (!ac.signal.aborted) {
+            engine.showVolcano(
+              cached.data.volcano,
+              cached.data.rekomendasi.max_extent_km,
+              cached.data.rekomendasi.zones,
+            );
+            applyInitialCoordsIfNeeded();
+          }
+        });
+      }
+      return () => ac.abort();
+    }
+
+    // Lompat sekali saja ke kotak crop seragam 23 km; saat detail tiba cukup update zona tanpa bongkar DEM
+    if (engine) {
+      void engine.ready.then(() => {
+        if (!ac.signal.aborted) {
+          engine.showVolcano(selectedVolcano, null);
+        }
+      });
+    }
+
     fetchVolcano3dDetail(selectedVolcano.code, ac.signal)
       .then((res) => {
+        detailCacheRef.current.set(selectedVolcano.code, res);
         setDetail(res.data);
         setMeta(res.meta);
         setErrorMsg(null);
         if (engine) {
           void engine.ready.then(() => {
             if (!ac.signal.aborted) {
-              engine.showVolcano(
-                res.data.volcano,
+              engine.updateVolcanoZones(
                 res.data.rekomendasi.max_extent_km,
                 res.data.rekomendasi.zones,
               );
-              if (
-                !initialCoordsAppliedRef.current &&
-                initialLat !== null &&
-                initialLng !== null
-              ) {
-                initialCoordsAppliedRef.current = true;
-                inspectPoint([initialLng, initialLat], "click");
-              }
+              applyInitialCoordsIfNeeded();
             }
           });
         }
@@ -383,6 +417,15 @@ export function Volcano3dPage() {
     setExaggeration(value);
     engineRef.current?.setExaggeration(value);
   };
+
+  const handleLowGpuToggle = (checked: boolean) => {
+    setLowGpuMode(checked);
+    engineRef.current?.setLowGpuMode(checked);
+  };
+
+  const handleRetryDetail = useCallback(() => {
+    setDetailReloadKey((k) => k + 1);
+  }, []);
 
   const handleToggleSpin = () => {
     engineRef.current?.toggleSpin();
@@ -647,11 +690,8 @@ export function Volcano3dPage() {
                 onClick={handleToggleSpin}
                 className="h-8 px-2.5 text-[11px]"
               >
-                <RotateCw
-                  className={cn("size-3.5", spinning && "animate-spin")}
-                  aria-hidden="true"
-                />
-                <span>Putar 360°</span>
+                <RotateCw className="size-3.5" aria-hidden="true" />
+                <span>{spinning ? "Hentikan" : "Putar 360°"}</span>
               </Button>
 
               <Button
@@ -666,6 +706,18 @@ export function Volcano3dPage() {
                 <span>Reset</span>
               </Button>
             </div>
+
+            {/* Mode Hemat GPU (1x pixel ratio) */}
+            <label className="inline-flex cursor-pointer items-center justify-between gap-2 border-t border-[#2a2456] pt-2 text-[11px] font-semibold text-[#e7ecf2]">
+              <span>Mode Hemat GPU (1x)</span>
+              <input
+                id="low-gpu-toggle"
+                type="checkbox"
+                checked={lowGpuMode}
+                onChange={(e) => handleLowGpuToggle(e.target.checked)}
+                className="size-3.5 cursor-pointer accent-[#fed41e]"
+              />
+            </label>
 
             <p className="border-t border-[#2a2456] pt-2 text-[11px] leading-relaxed text-[#b6b3cc]">
               <span className="whitespace-nowrap">Seret: putar &amp; miringkan</span>
@@ -839,7 +891,7 @@ export function Volcano3dPage() {
                 volcano={selectedVolcano}
                 detail={detail}
                 loadingDetail={loadingDetail}
-                onRetryDetail={() => setDetailReloadKey((k) => k + 1)}
+                onRetryDetail={handleRetryDetail}
               />
             ) : (
               <p className="text-xs text-[#b6b3cc]">

@@ -6,7 +6,7 @@ import {
   OFFICIAL_ATTRIBUTION,
 } from "@vulkas/shared";
 import { Loader2, MapPin, Navigation, X } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import type {
   Volcano3dDetail,
@@ -47,7 +47,7 @@ function fmtRadius(r: number): string {
     : `${r.toFixed(1).replace(".", ",")} km`;
 }
 
-export function Volcano3dInspector({
+export const Volcano3dInspector = memo(function Volcano3dInspector({
   volcano,
   detail,
   point,
@@ -277,4 +277,4 @@ export function Volcano3dInspector({
       </CardContent>
     </Card>
   );
-}
+});

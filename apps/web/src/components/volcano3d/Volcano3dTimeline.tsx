@@ -8,7 +8,7 @@ import {
   Play,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button } from "@/components/ui";
 import {
   fetchVolcano3dHistory,
@@ -63,7 +63,7 @@ function isWithinDays(isoUtc: string, maxDays: number): boolean {
   return Date.now() - ts <= maxDays * 24 * 60 * 60 * 1000;
 }
 
-export function Volcano3dTimeline({
+export const Volcano3dTimeline = memo(function Volcano3dTimeline({
   volcanoCode,
   detail,
   initialMode = "live",
@@ -623,4 +623,4 @@ export function Volcano3dTimeline({
       )}
     </>
   );
-}
+});
