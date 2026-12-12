@@ -1,0 +1,29 @@
+# Overlay produksi untuk server dengan Traefik + Cloudflare Tunnel (network eksternal `proxy`).
+# Jalankan bersama compose.prod.yaml (dan opsional --profile vpn bila ISP diblokir ESDM):
+#   docker compose -f compose.prod.yaml -f compose.traefik.yaml --profile vpn up -d --build
+
+services:
+  vpn:
+    container_name: vulkas_vpn
+    networks: [default]
+
+  api:
+    container_name: vulkas_api
+    networks: [default]
+
+  gateway:
+    container_name: vulkas_gateway
+    ports: !reset []
+    networks: [proxy, default]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.vulkas.rule=Host(`${APP_DOMAIN:-vulkas.web.id}`)
+      - traefik.http.routers.vulkas.entrypoints=web
+      - traefik.http.services.vulkas.loadbalancer.server.port=8080
+      - traefik.http.services.vulkas.loadbalancer.responseforwarding.flushinterval=100ms
+
+networks:
+  default: {}
+  proxy:
+    external: true

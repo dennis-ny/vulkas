@@ -103,12 +103,38 @@ docker compose -f compose.prod.yaml exec api bun src/scripts/create-admin.ts
 
 ---
 
-## 6. Publikasi HTTPS via Cloudflare Tunnel
+## 6. Publikasi HTTPS via Traefik + Cloudflare Tunnel (`vulkas.web.id`)
 
-Arahkan Cloudflare Tunnel (Named Tunnel dengan domain kustom, atau Quick Tunnel untuk uji coba) ke `http://127.0.0.1:8080`:
+### A. Server dengan Traefik + Network Eksternal `proxy` (seperti `colab`)
+
+Gunakan file overlay `compose.traefik.yaml` bersama `compose.prod.yaml`. Pastikan di `.env`:
+```env
+NODE_ENV=production
+APP_DOMAIN="vulkas.web.id"
+APP_ORIGIN="https://vulkas.web.id"
+TRUST_PROXY=1
+MAGMA_HTTP_PROXY="http://vpn:8888"
+VPN_WIREGUARD_PRIVATE_KEY="ISI_PRIVATE_KEY_WIREGUARD_PROTONVPN"
+VPN_COUNTRIES="Singapore"
+```
+
+Jalankan stack dari folder `~/apps/vulkas`:
+```bash
+docker compose -f compose.prod.yaml -f compose.traefik.yaml --profile vpn up -d --build
+```
+
+Untuk perintah Prisma/seed/admin, sertakan kedua file compose:
+```bash
+docker compose -f compose.prod.yaml -f compose.traefik.yaml exec api bunx prisma migrate deploy
+docker compose -f compose.prod.yaml -f compose.traefik.yaml exec api bun src/scripts/seed.ts
+docker compose -f compose.prod.yaml -f compose.traefik.yaml exec api bun src/scripts/create-admin.ts
+```
+
+### B. Server Standalone Tanpa Traefik (Langsung Cloudflare Tunnel)
+
+Arahkan Cloudflare Tunnel ke `http://127.0.0.1:8080`:
 
 ```bash
-# Contoh Named Tunnel (disarankan untuk production & PWA permanen):
 cloudflared tunnel run <NAMA_TUNNEL>
 ```
 
