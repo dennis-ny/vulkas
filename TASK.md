@@ -411,7 +411,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Membuka tautan `/j/K7Q2XM` langsung mengisi kode keluarga secara otomatis, dan UI sama sekali tidak memakai istilah *"akun"*, *"login"*, atau *"password"*.
 
-### - [ ] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
+### - [x] CIRCLE-05: [Lingkar-UI Warga] Peta Lingkar Bersama, Daftar Anggota, Detail Risiko, & Cek Titik (`S-07`, `S-08`, `S-17`, `S-19`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #86 | **Branch:** `feat/CIRCLE-05-circle-map-member-detail-ui` | **Depends on:** `CIRCLE-03, CIRCLE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-07`, `S-08`, `S-17`, `S-19`, Bagian 6 & 7)
 - **Tujuan Singkat:** Menampilkan peta posisi seluruh anggota keluarga dan tempat penting beserta profil risiko resmi tiap anggota.
