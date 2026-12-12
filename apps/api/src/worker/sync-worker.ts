@@ -3,7 +3,9 @@ import {
   type DataMode,
   type SourcesMetadata,
 } from "@vulkas/shared";
+import type { LlmClient } from "../llm";
 import {
+  formatStatusSince,
   loadPostmanEndpointList,
   mapEarthquakeToRecommendation,
   mapGroundMovementToRecommendation,
@@ -14,6 +16,9 @@ import {
 } from "./mappers";
 import {
   createPrismaSyncStorage,
+  type ProposalProcessSummary,
+  type PurgeRetentionSummary,
+  type RefreshCurrentSummary,
   type SyncJobName,
   type SyncStateRecord,
   type SyncStorage,
@@ -27,6 +32,12 @@ export const SYNC_INTERVALS_MS: Readonly<Record<SyncJobName, number>> = {
   ground_movement: 30 * 60_000, // 30 menit
   earthquake: 10 * 60_000, // 10 menit
 };
+
+export const PIC_INTERVALS_MS = {
+  process_proposals: 60_000, // J6: 1 menit
+  refresh_current: 60 * 60_000, // J7: 60 menit
+  purge: 24 * 60 * 60_000, // J8: 24 jam
+} as const;
 
 export const DEFAULT_MIN_CALL_DELAY_MS = 3_500;
 export const DEFAULT_STALE_FAIL_THRESHOLD = 2;
@@ -97,6 +108,7 @@ export interface SyncWorkerOptions {
   storage?: SyncStorage;
   provider?: SyncDataProvider;
   extractor?: RecommendationExtractor;
+  llmClient?: LlmClient | null;
   minCallDelayMs?: number;
   staleFailThreshold?: number;
   now?: () => number;
@@ -113,6 +125,9 @@ export interface MagmaSyncWorker {
   syncVONA(): Promise<SyncJobResult>;
   syncGroundMovement(): Promise<SyncJobResult>;
   syncEarthquake(): Promise<SyncJobResult>;
+  processProposals(): Promise<ProposalProcessSummary>;
+  refreshCurrentFlags(): Promise<RefreshCurrentSummary>;
+  purgeRetention(): Promise<PurgeRetentionSummary>;
   runJob(job: SyncJobName): Promise<SyncJobResult>;
   seedIfEmpty(): Promise<{ seeded: boolean; results: SyncJobResult[] }>;
   getStaleSources(): Promise<SyncJobName[]>;
@@ -186,6 +201,7 @@ export function createMagmaSyncWorker(
   const storage = options.storage ?? createPrismaSyncStorage();
   const provider = options.provider ?? createPostmanSyncDataProvider();
   const extractor = options.extractor;
+  const llmClient = options.llmClient;
   const minCallDelayMs = Math.max(
     0,
     options.minCallDelayMs ?? DEFAULT_MIN_CALL_DELAY_MS,
@@ -202,6 +218,9 @@ export function createMagmaSyncWorker(
       : "SNAPSHOT LOKAL");
 
   const runningJobs = new Set<SyncJobName>();
+  let runningProposals = false;
+  let runningRefreshCurrent = false;
+  let runningPurge = false;
   const listeners = new Set<SyncEventListener>();
   const timers: ReturnType<typeof setInterval>[] = [];
 
@@ -346,6 +365,12 @@ export function createMagmaSyncWorker(
 
         const prevLevel = previousLevels.get(mapped.code);
         await storage.upsertVolcano(mapped);
+        if (mapped.statusSince) {
+          await storage.updateVarOfficialStatusSince?.(
+            mapped.code,
+            formatStatusSince(mapped.statusSince),
+          );
+        }
         processed += 1;
 
         if (
@@ -408,7 +433,19 @@ export function createMagmaSyncWorker(
           fetchedAt,
         });
 
+        const statusSince = await storage.getVolcanoStatusSince?.(
+          mapped.volcanoCode,
+        );
+        if (statusSince && !mapped.recommendation.officialStatusSince) {
+          mapped.recommendation.officialStatusSince = statusSince;
+        }
+
         await storage.upsertRecommendation(mapped.recommendation);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.recommendation.id,
+          mapped.recommendation.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
@@ -432,6 +469,11 @@ export function createMagmaSyncWorker(
 
         const alreadySeen = await storage.hasSeenEvent("VEN", mapped.id);
         await storage.upsertRecommendation(mapped.recommendation);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.recommendation.id,
+          mapped.recommendation.contentHash,
+          fetchedAt,
+        );
         processed += 1;
 
         if (!alreadySeen) {
@@ -540,6 +582,11 @@ export function createMagmaSyncWorker(
         const mapped = mapGroundMovementToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
         await storage.upsertRecommendation(mapped);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.id,
+          mapped.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
@@ -559,11 +606,71 @@ export function createMagmaSyncWorker(
         const mapped = mapEarthquakeToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
         await storage.upsertRecommendation(mapped);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.id,
+          mapped.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
       return { processed, eventsEmitted: 0 };
     });
+  }
+
+  async function processProposals(): Promise<ProposalProcessSummary> {
+    if (runningProposals || !storage.processProposalQueue) {
+      return { queuedBackfill: 0, processed: 0, proposed: 0, skipped: 0 };
+    }
+    runningProposals = true;
+    try {
+      return await storage.processProposalQueue({
+        limit: 30,
+        llmClient,
+        nowDate: new Date(now()),
+      });
+    } catch (err) {
+      logger.warn(
+        `[worker] job processProposals gagal: ${sanitizeErrorMessage(err)}`,
+      );
+      return { queuedBackfill: 0, processed: 0, proposed: 0, skipped: 0 };
+    } finally {
+      runningProposals = false;
+    }
+  }
+
+  async function refreshCurrentFlags(): Promise<RefreshCurrentSummary> {
+    if (runningRefreshCurrent || !storage.refreshCurrentFlags) {
+      return { activated: 0, archived: 0 };
+    }
+    runningRefreshCurrent = true;
+    try {
+      return await storage.refreshCurrentFlags(new Date(now()));
+    } catch (err) {
+      logger.warn(
+        `[worker] job refreshCurrentFlags gagal: ${sanitizeErrorMessage(err)}`,
+      );
+      return { activated: 0, archived: 0 };
+    } finally {
+      runningRefreshCurrent = false;
+    }
+  }
+
+  async function purgeRetention(): Promise<PurgeRetentionSummary> {
+    if (runningPurge || !storage.purgeRetention) {
+      return { sessions: 0, recommendations: 0, auditLogs: 0, llmUsage: 0 };
+    }
+    runningPurge = true;
+    try {
+      return await storage.purgeRetention(new Date(now()));
+    } catch (err) {
+      logger.warn(
+        `[worker] job purgeRetention gagal: ${sanitizeErrorMessage(err)}`,
+      );
+      return { sessions: 0, recommendations: 0, auditLogs: 0, llmUsage: 0 };
+    } finally {
+      runningPurge = false;
+    }
   }
 
   async function runJob(job: SyncJobName): Promise<SyncJobResult> {
@@ -641,6 +748,7 @@ export function createMagmaSyncWorker(
   async function start(): Promise<void> {
     stop();
     await seedIfEmpty();
+    await processProposals();
 
     const jobs: SyncJobName[] = [
       "volcano_list",
@@ -654,6 +762,21 @@ export function createMagmaSyncWorker(
       const handle = setInterval(() => {
         void runJob(job);
       }, SYNC_INTERVALS_MS[job]);
+      if (typeof handle.unref === "function") {
+        handle.unref();
+      }
+      timers.push(handle);
+    }
+
+    const maintenanceJobs: Array<[() => Promise<unknown>, number]> = [
+      [processProposals, PIC_INTERVALS_MS.process_proposals],
+      [refreshCurrentFlags, PIC_INTERVALS_MS.refresh_current],
+      [purgeRetention, PIC_INTERVALS_MS.purge],
+    ];
+    for (const [fn, intervalMs] of maintenanceJobs) {
+      const handle = setInterval(() => {
+        void fn();
+      }, intervalMs);
       if (typeof handle.unref === "function") {
         handle.unref();
       }
@@ -676,6 +799,9 @@ export function createMagmaSyncWorker(
     syncVONA,
     syncGroundMovement,
     syncEarthquake,
+    processProposals,
+    refreshCurrentFlags,
+    purgeRetention,
     runJob,
     seedIfEmpty,
     getStaleSources,
