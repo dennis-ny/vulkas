@@ -68,6 +68,12 @@ export function Volcano3dPage() {
   const [spinning, setSpinning] = useState(false);
   const [panelOpen, setPanelOpen] = useState(!embed);
 
+  const [wmsEnabled, setWmsEnabled] = useState(false);
+  const [wmsLayerInput, setWmsLayerInput] = useState(
+    "stakeholder_pvmbg:Jabar_Zonasi",
+  );
+  const [wmsErrorCount, setWmsErrorCount] = useState(0);
+
   // Inisialisasi MapLibre 3D Engine sekali
   useEffect(() => {
     const container = mapContainerRef.current;
@@ -151,6 +157,7 @@ export function Volcano3dPage() {
               engine.showVolcano(
                 res.data.volcano,
                 res.data.rekomendasi.max_extent_km,
+                res.data.rekomendasi.zones,
               );
             }
           });
@@ -214,6 +221,31 @@ export function Volcano3dPage() {
 
   const handleResetCamera = () => {
     engineRef.current?.resetCamera(detail?.rekomendasi.max_extent_km);
+  };
+
+  const applyWms = (enabled: boolean, layerName: string) => {
+    setWmsErrorCount(0);
+    const engine = engineRef.current;
+    if (!engine) return;
+    void engine.ready.then(() => {
+      if (!enabled) {
+        engine.setWms(null);
+      } else {
+        engine.setWms(layerName, () => {
+          setWmsErrorCount((c) => c + 1);
+        });
+      }
+    });
+  };
+
+  const handleWmsToggle = (checked: boolean) => {
+    setWmsEnabled(checked);
+    applyWms(checked, wmsLayerInput);
+  };
+
+  const handleWmsApply = () => {
+    setWmsEnabled(true);
+    applyWms(true, wmsLayerInput);
   };
 
   const dataMode: DataSourceMode =
@@ -461,6 +493,78 @@ export function Volcano3dPage() {
               {" · "}
               <span className="whitespace-nowrap">Scroll: zoom</span>
             </p>
+
+            {/* Overlay WMS MAGMA (lipat) */}
+            <details className="border-t border-[#2a2456] pt-2">
+              <summary className="cursor-pointer select-none text-[11px] font-bold uppercase tracking-wider text-[#b6b3cc] hover:text-white">
+                Overlay WMS MAGMA
+              </summary>
+              <div className="mt-2 flex flex-col gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-white">
+                  <input
+                    id="wms-toggle"
+                    type="checkbox"
+                    checked={wmsEnabled}
+                    onChange={(e) => handleWmsToggle(e.target.checked)}
+                    className="size-3.5 cursor-pointer accent-[#fed41e]"
+                  />
+                  <span>Tampilkan layer WMS</span>
+                </label>
+
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="wms-layer" className="sr-only">
+                    Nama layer WMS
+                  </label>
+                  <input
+                    id="wms-layer"
+                    type="text"
+                    value={wmsLayerInput}
+                    onChange={(e) => setWmsLayerInput(e.target.value)}
+                    spellCheck={false}
+                    placeholder="workspace:layer_name"
+                    className="h-8 min-w-0 flex-1 rounded-full border border-[#2a2456] bg-[#18133d] px-2.5 text-[11px] font-medium text-white focus:border-[#303cec] focus:outline-none"
+                  />
+                  <Button
+                    id="wms-apply"
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={handleWmsApply}
+                    className="h-8 px-2.5 text-[11px]"
+                  >
+                    Terapkan
+                  </Button>
+                </div>
+
+                <p className="text-[10px] leading-snug text-[#b6b3cc]">
+                  Layer contoh mencakup Jawa Barat. Nama layer lain diberikan
+                  PVMBG lewat kanal resmi.
+                </p>
+
+                {wmsErrorCount > 0 && (
+                  <p
+                    id="wms-note"
+                    aria-live="polite"
+                    className="rounded-xl border border-[#f2994a]/40 bg-[#f2994a]/15 px-2.5 py-1.5 text-[10px] font-semibold text-[#fed41e]"
+                  >
+                    {wmsErrorCount} tile WMS gagal dimuat. Periksa nama
+                    workspace:layer atau koneksi layanan WMS MAGMA.
+                  </p>
+                )}
+              </div>
+            </details>
+
+            {/* Legenda Zona Bahaya */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#2a2456] pt-2 text-[11px] text-[#b6b3cc]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-full bg-[#f65a4b]" />
+                <span>Radius larangan</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2.5 rounded-full bg-[#f2994a]" />
+                <span>Sektor bahaya</span>
+              </span>
+            </div>
           </div>
         </section>
 
