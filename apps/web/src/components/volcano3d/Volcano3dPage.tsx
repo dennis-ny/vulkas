@@ -360,9 +360,13 @@ export function Volcano3dPage() {
         {/* Area Kanvas Peta 3D */}
         <section
           aria-label="Peta Topografi 3D"
-          className="relative min-h-[55dvh] w-full overflow-hidden bg-[#0f0b2c] lg:min-h-0"
+          className="relative h-full min-h-[55dvh] w-full overflow-hidden bg-[#0f0b2c] lg:min-h-0"
         >
-          <div ref={mapContainerRef} id="map" className="absolute inset-0" />
+          <div
+            ref={mapContainerRef}
+            id="map"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+          />
 
           {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
           <div
