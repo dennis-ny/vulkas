@@ -177,7 +177,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 1 — Core Shared Backend Services (`P0`)
 
-### - [ ] CORE-01: Klien HTTP Resmi MAGMA & DB-Persisted Token Lock (Maks. 1x Login/Jam)
+### - [x] CORE-01: Klien HTTP Resmi MAGMA & DB-Persisted Token Lock (Maks. 1x Login/Jam)
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-B` | **Priority:** `P0` | **Issue:** #66 | **Branch:** `feat/CORE-01-magma-auth-client` | **Depends on:** `SETUP-04, SETUP-05`
 - **Referensi Dokumen:** `docs/Peraturan_MAGMA_API_Hack_2026.pdf` (Hal. 6–7), `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 9)
 - **Tujuan Singkat:** Membangun satu-satunya pintu komunikasi ke server API MAGMA dengan pengunci login 1x/jam yang tersimpan di database agar aman dari blokir `429` walau container di-restart.
