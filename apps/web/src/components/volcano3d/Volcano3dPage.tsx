@@ -1,6 +1,5 @@
 import { INDONESIA_BOUNDS } from "@vulkas/shared";
 import {
-  Compass,
   Database,
   Loader2,
   MapPin,
@@ -19,7 +18,7 @@ import {
   type DataSourceMode,
   type VolcanoLevel,
 } from "@/components/shared";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import {
   fetchVolcano3dDetail,
   fetchVolcano3dList,
@@ -41,6 +40,7 @@ import {
   Volcano3dInspector,
   type InspectedPointState,
 } from "./Volcano3dInspector";
+import { Volcano3dObservatoryTabs } from "./Volcano3dObservatoryTabs";
 import {
   Volcano3dTimeline,
   type AshChipInfo,
@@ -133,6 +133,7 @@ export function Volcano3dPage() {
     useState<InspectedPointState | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [detailReloadKey, setDetailReloadKey] = useState(0);
 
   const inspectPoint = useCallback(
     (lngLat: [number, number], kind: InspectPinKind) => {
@@ -344,7 +345,7 @@ export function Volcano3dPage() {
       });
 
     return () => ac.abort();
-  }, [selectedVolcano]);
+  }, [selectedVolcano, detailReloadKey]);
 
   // Resize peta setelah panel samping dibuka/ditutup
   useEffect(() => {
@@ -834,92 +835,12 @@ export function Volcano3dPage() {
             )}
 
             {selectedVolcano ? (
-              <>
-                <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <VolcanoLevelBadge
-                        level={activeLevel}
-                        label={selectedVolcano.level_label}
-                      />
-                      <span className="rounded-full bg-[#18133d] px-2.5 py-1 text-[11px] font-bold text-[#b6b3cc]">
-                        {selectedVolcano.code}
-                      </span>
-                    </div>
-                    <CardTitle className="mt-2 text-xl text-white">
-                      G. {selectedVolcano.name}
-                    </CardTitle>
-                    <p className="text-xs text-[#b6b3cc]">
-                      {selectedVolcano.regency}
-                      {selectedVolcano.province
-                        ? `, ${selectedVolcano.province}`
-                        : ""}
-                    </p>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2 pt-0 text-xs">
-                    <div className="rounded-2xl bg-[#18133d] p-2.5">
-                      <span className="block text-[10px] uppercase text-[#b6b3cc]">
-                        Elevasi Puncak
-                      </span>
-                      <strong className="text-sm font-extrabold text-white">
-                        {selectedVolcano.elevation.toLocaleString("id-ID")} mdpl
-                      </strong>
-                    </div>
-                    <div className="rounded-2xl bg-[#18133d] p-2.5">
-                      <span className="block text-[10px] uppercase text-[#b6b3cc]">
-                        Berlaku Sejak
-                      </span>
-                      <strong className="text-sm font-extrabold text-white">
-                        {selectedVolcano.since_date ?? "—"}
-                      </strong>
-                    </div>
-                    <div className="col-span-2 flex items-center gap-2 rounded-2xl bg-[#18133d] px-3 py-2 text-[11px] text-[#b6b3cc]">
-                      <Compass className="size-3.5 text-[#fed41e]" aria-hidden="true" />
-                      <span>
-                        Koordinat puncak: {selectedVolcano.lat.toFixed(4)},{" "}
-                        {selectedVolcano.lng.toFixed(4)} ({selectedVolcano.tz})
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Rekomendasi Original MAGMA */}
-                <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm text-white">
-                      Rekomendasi Resmi PVMBG
-                    </CardTitle>
-                    {detail?.rekomendasi.report_date && (
-                      <p className="text-[11px] text-[#b6b3cc]">
-                        Laporan tanggal {detail.rekomendasi.report_date}
-                      </p>
-                    )}
-                  </CardHeader>
-                  <CardContent className="space-y-3 pt-0 text-xs">
-                    {detail?.rekomendasi.hazards &&
-                      detail.rekomendasi.hazards.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {detail.rekomendasi.hazards.map((tag) => (
-                            <Badge
-                              key={tag}
-                              variant="alert-soft"
-                              className="bg-[#f2994a]/20 text-[#fed41e]"
-                            >
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-
-                    <p className="whitespace-pre-line leading-relaxed text-[#e7ecf2]">
-                      {loadingDetail
-                        ? "Memuat teks rekomendasi resmi…"
-                        : detail?.rekomendasi.text ||
-                          "Belum ada teks rekomendasi tercatat pada laporan terbaru."}
-                    </p>
-                  </CardContent>
-                </Card>
-              </>
+              <Volcano3dObservatoryTabs
+                volcano={selectedVolcano}
+                detail={detail}
+                loadingDetail={loadingDetail}
+                onRetryDetail={() => setDetailReloadKey((k) => k + 1)}
+              />
             ) : (
               <p className="text-xs text-[#b6b3cc]">
                 Memuat data 69 gunung api aktif…
