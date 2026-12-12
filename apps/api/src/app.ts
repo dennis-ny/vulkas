@@ -1,15 +1,23 @@
-import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
+import { Hono } from "hono";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
-import { createCitizenRoutes } from "./routes/citizen";
-import { createPublicRiskRoutes } from "./routes/public";
+import {
+  createDrillEmergencyPushHandler,
+  createEmergencyPushSender,
+} from "./push";
+import { createCircleRoutes } from "./routes/circles";
+import {
+  createCitizenRoutes,
+  createPrismaCitizenStore,
+} from "./routes/citizen";
 import {
   createOperatorAuthRoutes,
   createOperatorDrillsRoutes,
   createOperatorRadarRoutes,
   createOperatorUsersRoutes,
 } from "./routes/operator";
+import { createPublicRiskRoutes } from "./routes/public";
 import { createVolcano3dRoutes } from "./volcano3d";
 
 function resolveDataMode(): DataMode {
@@ -32,19 +40,25 @@ app.get("/api/health", (c) => {
   });
 });
 
-
+const citizenStore = createPrismaCitizenStore();
+const emergencyPushSender = createEmergencyPushSender({ store: citizenStore });
+const drillPushHandler = createDrillEmergencyPushHandler(emergencyPushSender, {
+  async: true,
+});
 const sseHub = getSseBroadcastHub();
 
 app.route("/api/public", createPublicRiskRoutes());
 app.route(
   "/api/citizen",
   createCitizenRoutes({
+    store: citizenStore,
     onPinUpdated: (ev) => {
       sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode);
       sseHub.broadcastToOperators("pin_updated", ev);
     },
   }),
 );
+app.route("/api/circles", createCircleRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
@@ -53,6 +67,7 @@ app.route(
   createOperatorDrillsRoutes({
     onEmergencyAlert: (ev) => {
       sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+      return drillPushHandler(ev);
     },
     onEmergencyCleared: (ev) => {
       sseHub.broadcastToVolcano(ev.volcano_code, "emergency_cleared", ev);
