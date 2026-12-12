@@ -8,3 +8,9 @@ export {
   type PublicRiskRoutesOptions,
   type PublicRiskStore,
 } from "./risk";
+export {
+  createPublicRecommendationsRoutes,
+  PUBLIC_RECOMMENDATIONS_RATE_LIMIT,
+  PUBLIC_RECOMMENDATIONS_WINDOW_MS,
+  type PublicRecommendationsRoutesOptions,
+} from "./recommendations";
