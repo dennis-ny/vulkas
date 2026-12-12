@@ -1,10 +1,11 @@
-import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleTabApp } from "@/components/circle";
-import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
+import {
+  CitizenPortalShell,
+  type CitizenTabId,
+} from "@/components/portal/CitizenPortalShell";
 import { PublicRecommendationsTab } from "@/components/public";
 import { type DataSourceMode, PwaInstallBanner } from "@/components/shared";
-import { Toaster, toast } from "@/components/ui";
+import { toast, Toaster } from "@/components/ui";
 import {
   type ActiveEmergencyDto,
   type CitizenDeviceDto,
@@ -23,6 +24,8 @@ import {
   shouldShowFullScreenAlarm,
 } from "@/lib/emergency-alarm";
 import { clearEmergencyNotifications } from "@/lib/pwa";
+import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CitizenEmergencyAlarmOverlay } from "./CitizenEmergencyAlarmOverlay";
 import { CitizenMyRiskView } from "./CitizenMyRiskView";
 import {
@@ -47,15 +50,39 @@ export function CitizenPortalApp({
   initialDataMode = "snapshot",
 }: CitizenPortalAppProps) {
   const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<CitizenTabId>("risiko");
   const [showOnboarding, setShowOnboarding] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (
+      param === "risiko" ||
+      param === "keluarga" ||
+      param === "peta-3d" ||
+      param === "rekomendasi"
+    ) {
+      setActiveTab(param);
+    }
+  }, []);
+
+  const handleTabChange = useCallback((tab: CitizenTabId) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url);
+    }
+  }, []);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [manualAlarmOpen, setManualAlarmOpen] = useState(false);
 
   const [device, setDevice] = useState<CitizenDeviceDto | null>(null);
   const [vulnerability, setVulnerability] =
     useState<VulnerabilityCategory>("general");
-  const [riskProfile, setRiskProfile] =
-    useState<CitizenRiskProfileDto | null>(null);
+  const [riskProfile, setRiskProfile] = useState<CitizenRiskProfileDto | null>(
+    null,
+  );
   const [activeEmergency, setActiveEmergency] =
     useState<ActiveEmergencyDto | null>(null);
   const [lastKnownCoords, setLastKnownCoords] = useState<{
@@ -310,8 +337,9 @@ export function CitizenPortalApp({
   }, [registeredDeviceId, applyMeResponse]);
 
   // Sinkronkan ulang saat durasi simulasi drill berakhir otomatis
-  const drillExpiresAt =
-    activeEmergency?.is_drill ? activeEmergency.drill_expires_at : null;
+  const drillExpiresAt = activeEmergency?.is_drill
+    ? activeEmergency.drill_expires_at
+    : null;
   useEffect(() => {
     if (!drillExpiresAt) return;
     const expiresMs = Date.parse(drillExpiresAt);
@@ -399,9 +427,7 @@ export function CitizenPortalApp({
       setRecheckClockMs(Date.now());
       if (response.sources) {
         setUpdatedAt(response.sources.updated_at);
-        setDataMode(
-          response.sources.mode === "LIVE API" ? "live" : "snapshot",
-        );
+        setDataMode(response.sources.mode === "LIVE API" ? "live" : "snapshot");
       }
     },
     [syncDrillBanner],
@@ -440,8 +466,7 @@ export function CitizenPortalApp({
       prev
         ? {
             ...prev,
-            distance_km:
-              saved.anchor_distance_km ?? prev.distance_km,
+            distance_km: saved.anchor_distance_km ?? prev.distance_km,
             location_updated_at: saved.reconfirmed_at,
           }
         : prev,
@@ -587,6 +612,8 @@ export function CitizenPortalApp({
       <Toaster />
 
       <CitizenPortalShell
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
         dataMode={dataMode}
         updatedAt={updatedAt}
         drillActive={drillActive}
@@ -598,9 +625,7 @@ export function CitizenPortalApp({
             <PublicRecommendationsTab
               onSourcesChange={(sources) => {
                 setUpdatedAt(sources.updated_at);
-                setDataMode(
-                  sources.mode === "LIVE API" ? "live" : "snapshot",
-                );
+                setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
               }}
             />
           ),
