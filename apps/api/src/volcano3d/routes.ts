@@ -5,7 +5,16 @@ import {
   createVolcano3dService,
   type Volcano3dService,
 } from "./service";
-import { HttpError, pathParam, validateCode, validateDateRange } from "./validate";
+import {
+  HttpError,
+  pathParam,
+  validateBbox,
+  validateCode,
+  validateDateRange,
+  validateLatLng,
+  validateLayer,
+  validateScnl,
+} from "./validate";
 
 export function createVolcano3dRoutes(
   service: Volcano3dService = createVolcano3dService(),
@@ -55,6 +64,49 @@ export function createVolcano3dRoutes(
     );
     const result = await service.getHistory(code, startDate, endDate);
     return c.json(result);
+  });
+
+  router.get("/visual/:code", async (c) => {
+    const code = validateCode(pathParam(c.req.param("code")));
+    const result = await service.getVisual(code);
+    return c.json(result);
+  });
+
+  router.get("/helicorder/:code", async (c) => {
+    const code = validateCode(pathParam(c.req.param("code")));
+    const result = await service.getHelicorder(code);
+    return c.json(result);
+  });
+
+  router.get("/helicorder-detail/:scnl", async (c) => {
+    const scnl = validateScnl(pathParam(c.req.param("scnl")));
+    const result = await service.getHelicorderDetail(scnl);
+    return c.json(result);
+  });
+
+  router.get("/location", async (c) => {
+    const [lat, lng] = validateLatLng(c.req.query("lat"), c.req.query("lng"));
+    const result = await service.getLocation(lat, lng);
+    return c.json(result);
+  });
+
+  router.get("/weather/:code", async (c) => {
+    const code = validateCode(pathParam(c.req.param("code")));
+    const result = await service.getWeather(code);
+    return c.json(result);
+  });
+
+  router.get("/wms", async (c) => {
+    const layers = validateLayer(c.req.query("layers"));
+    const bbox = validateBbox(c.req.query("bbox"));
+    const tile = await service.getWmsTile(layers, bbox);
+    return new Response(Buffer.from(tile.buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": tile.contentType,
+        "Cache-Control": "public, max-age=3600",
+      },
+    });
   });
 
   return router;

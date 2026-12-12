@@ -1,6 +1,14 @@
-import { CODE_RE, DATE_RE } from "@vulkas/shared";
+import {
+  CODE_RE,
+  COORD_RE,
+  DATE_RE,
+  INDONESIA_BOUNDS,
+  SCNL_RE,
+  WMS_LAYER_RE,
+} from "@vulkas/shared";
 
 export const MIN_MAGMA_DATE = "2015-05-01";
+const MAX_EPSG3857 = 20037508.35 * 1.0001;
 
 export class HttpError extends Error {
   constructor(
@@ -76,4 +84,82 @@ export function validateDateRange(
   }
 
   return { startDate, endDate };
+}
+
+export function validateScnl(raw: string): string {
+  const scnl = String(raw ?? "").trim();
+  if (!SCNL_RE.test(scnl) || scnl.includes("..")) {
+    throw new HttpError(400, "Parameter scnl tidak valid");
+  }
+  return scnl;
+}
+
+export function validateLatLng(
+  latRaw: string | null | undefined,
+  lngRaw: string | null | undefined,
+): [number, number] {
+  const latStr = String(latRaw ?? "").trim();
+  const lngStr = String(lngRaw ?? "").trim();
+  if (!COORD_RE.test(latStr) || !COORD_RE.test(lngStr)) {
+    throw new HttpError(400, "lat dan lng harus berupa angka desimal");
+  }
+
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < INDONESIA_BOUNDS.minLat ||
+    lat > INDONESIA_BOUNDS.maxLat ||
+    lng < INDONESIA_BOUNDS.minLng ||
+    lng > INDONESIA_BOUNDS.maxLng
+  ) {
+    throw new HttpError(
+      400,
+      "Koordinat di luar rentang Indonesia (lat -11.5..6.5, lng 94.5..141.5)",
+    );
+  }
+
+  return [lat, lng];
+}
+
+export function validateLayer(raw: string | null | undefined): string {
+  const layer = String(raw ?? "").trim();
+  if (!WMS_LAYER_RE.test(layer) || layer.includes("..")) {
+    throw new HttpError(
+      400,
+      "Nama layer WMS harus berformat workspace:layer_name",
+    );
+  }
+  return layer;
+}
+
+export function validateBbox(raw: string | null | undefined): string {
+  const str = String(raw ?? "").trim();
+  const parts = str.split(",");
+  if (parts.length !== 4) {
+    throw new HttpError(
+      400,
+      "bbox harus 4 angka EPSG:3857 (minx,miny,maxx,maxy)",
+    );
+  }
+
+  const nums = parts.map((p) => {
+    const trimmed = p.trim();
+    if (!trimmed) return Number.NaN;
+    return Number(trimmed);
+  });
+
+  if (
+    nums.some((n) => !Number.isFinite(n) || Math.abs(n) > MAX_EPSG3857) ||
+    nums[0]! >= nums[2]! ||
+    nums[1]! >= nums[3]!
+  ) {
+    throw new HttpError(
+      400,
+      "bbox harus 4 angka EPSG:3857 (minx,miny,maxx,maxy)",
+    );
+  }
+
+  return nums.join(",");
 }
