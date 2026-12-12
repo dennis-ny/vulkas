@@ -38,9 +38,9 @@ describe("seedAgencies", () => {
 });
 
 describe("create-admin", () => {
-  test("validasi panjang kata sandi 12..128", () => {
+  test("validasi panjang kata sandi 8..128", () => {
     expect(validatePassword("pendek")).not.toBeNull();
-    expect(validatePassword("a".repeat(12))).toBeNull();
+    expect(validatePassword("a".repeat(8))).toBeNull();
     expect(validatePassword("a".repeat(129))).not.toBeNull();
   });
   test("hash argon2id dan bisa diverifikasi", async () => {
