@@ -223,7 +223,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat server pertama kali menyala dengan DB kosong, seeding awal mengisi 69 gunung api dan rekomendasi terbaru ke database.
   - Kegagalan upstream ≥ 2 siklus berturut-turut tercatat di `sync_state` dan menandai sumber tersebut di `sources.stale_sources` tanpa mengosongkan tabel cache.
 
-### - [ ] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
+### - [x] CORE-05: Cache Grid Geohazard (`/my-location`) & Fungsi Shared `buildRiskProfile`
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #70 | **Branch:** `feat/CORE-05-geohazard-risk-engine` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 8), `docs/unified_api_contract.md`
 - **Tujuan Singkat:** Menghitung profil risiko faktual untuk titik koordinat mana pun di Indonesia hanya dengan membaca cache lokal, serta mengekspos endpoint simulasi publik `GET /api/public/risk`.
@@ -236,7 +236,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Unit test semua variasi kalimat status baku lulus dan terverifikasi bebas kata vonis terlarang.
   - `GET /api/public/risk` mengembalikan profil risiko lengkap beserta blok atribusi `sources`.
 
-### - [ ] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
+### - [x] CORE-06: Hub Real-Time Server-Sent Events (SSE) Warga & Operator
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #71 | **Branch:** `feat/CORE-06-sse-broadcast-hub` | **Depends on:** `SETUP-02`
 - **Referensi Dokumen:** `docs/unified_api_contract.md` (Bagian 2.F), `docs/tech_stack_dan_container.md` (Bagian 3.4)
 - **Tujuan Singkat:** Menyediakan saluran push satu arah yang ringan untuk memicu alarm darurat Level IV di HP warga dan memperbarui titik peta di layar operator secara instan.
@@ -320,7 +320,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Perangkat yang berlangganan Web Push di kawasan gunung sasaran menerima payload notifikasi dengan `requireInteraction: true` saat Drill Level IV dipicu.
 
-### - [ ] RADAR-05: [Radar-UI Warga] Layar Orientasi Izin Lokasi & Pilihan Kategori Kerentanan (`W-01` & `W-05`)
+### - [x] RADAR-05: [Radar-UI Warga] Layar Orientasi Izin Lokasi & Pilihan Kategori Kerentanan (`W-01` & `W-05`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #78 | **Branch:** `feat/RADAR-05-citizen-onboarding-profile-ui` | **Depends on:** `SETUP-08, RADAR-01`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-01`, `W-05`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
 - **Tujuan Singkat:** Membuat layar pengantar ramah-lansia tanpa pendaftaran akun untuk meminta izin lokasi dan memilih kategori kerentanan pribadi dalam satu ketukan.
@@ -330,7 +330,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga dapat masuk ke aplikasi dalam < 10 detik tanpa kolom email/password, dan aplikasi tetap berjalan tanpa memblokir layar walaupun izin GPS ditolak.
 
-### - [ ] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
+### - [x] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #79 | **Branch:** `feat/RADAR-06-citizen-my-risk-map-ui` | **Depends on:** `RADAR-05`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-02`), `docs/design_system_magma_geohazard_google_stitch.md`
 - **Tujuan Singkat:** Menampilkan posisi GPS warga terhadap gunung api terdekat, lingkaran radius larangan, dan sektor bahaya di atas peta OpenStreetMap bergaya bersih.
@@ -553,7 +553,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)
 
-### - [ ] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA
+### - [x] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #99 | **Branch:** `feat/SIM-01-volcano3d-core-history-api` | **Depends on:** `CORE-03, CORE-04`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 11, 12, & 14)
 - **Tujuan Singkat:** Menyediakan API cepat ber-cache untuk daftar 69 gunung api aktif, ekstraksi poligon zona bahaya gunung terpilih, serta gabungan kronologi kejadian untuk mode Replay 3D.
@@ -563,7 +563,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Respons `/api/volcano3d/volcano/SMR` memuat teks rekomendasi utuh + zona lingkaran/sektor, dan `/history/SMR` mengembalikan urutan waktu naik beserta parameter tinggi/arah kolom abu yang akurat.
 
-### - [ ] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
+### - [x] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #100 | **Branch:** `feat/SIM-02-volcano3d-observatory-api` | **Depends on:** `CORE-02, CORE-05`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 7, 11.2, & 14)
 - **Tujuan Singkat:** Melengkapi backend halaman 3D dengan data kamera visual/thermal, rekaman seismograf, cuaca puncak untuk konteks lahar hujan, dan tile peta zonasi WMS MAGMA.
