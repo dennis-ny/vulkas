@@ -29,6 +29,7 @@ import {
 import {
   addKeywordChip,
   createOperatorAgency,
+  deleteOperatorAgency,
   fetchOperatorAgencies,
   type PicAgencyItem,
   updateOperatorAgency,
@@ -86,6 +87,7 @@ export function OperatorPicAgenciesView({
     null,
   );
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadAgencies = useCallback(
     async (isManualRefresh = false) => {
@@ -265,6 +267,33 @@ export function OperatorPicAgenciesView({
     void executeToggleActive(agency, checked);
   };
 
+  const handleDeleteAgency = async (agency: PicAgencyItem) => {
+    const confirmed = window.confirm(
+      `Hapus instansi "${agency.name}"? Jika sudah pernah dipakai pada penugasan, instansi akan dinonaktifkan.`,
+    );
+    if (!confirmed) return;
+    setDeletingId(agency.id);
+    try {
+      const res = await deleteOperatorAgency(agency.id);
+      if (!res.ok) {
+        if (res.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        toast.error(res.message);
+        return;
+      }
+      toast.success(
+        res.data.deleted
+          ? `Instansi "${agency.name}" berhasil dihapus.`
+          : `Instansi "${agency.name}" dinonaktifkan karena sudah dipakai di penugasan.`,
+      );
+      await loadAgencies(true);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const activeCount = agencies.filter((a) => a.active).length;
 
   return (
@@ -433,7 +462,7 @@ export function OperatorPicAgenciesView({
                 </div>
 
                 {isAdmin && (
-                  <div className="flex justify-end border-t border-border/70 pt-3">
+                  <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
                     <Button
                       type="button"
                       variant="outline"
@@ -442,6 +471,17 @@ export function OperatorPicAgenciesView({
                     >
                       <Pencil className="size-3.5" aria-hidden="true" />
                       <span>Ubah</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={deletingId === agency.id}
+                      onClick={() => void handleDeleteAgency(agency)}
+                    >
+                      <span>
+                        {deletingId === agency.id ? "Menghapus..." : "Hapus"}
+                      </span>
                     </Button>
                   </div>
                 )}
