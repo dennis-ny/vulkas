@@ -1,4 +1,4 @@
-import type { VulnerabilityCategory } from "@vulkas/shared";
+import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
 import {
   AlertTriangle,
   Compass,
@@ -16,14 +16,15 @@ import {
   CardTitle,
 } from "@/components/ui";
 import {
+  type ActiveEmergencyDto,
   type CitizenDeviceDto,
   type CitizenLocationResponse,
-  type CitizenMeResponse,
   type CitizenRiskProfileDto,
   getVulnerabilityOption,
   requestBrowserLocationOnce,
   submitCitizenLocation,
 } from "@/lib/citizen-api";
+import { SAFETY_STATUS_LABELS } from "@/lib/emergency-alarm";
 import {
   ADAPTIVE_GPS_CONFIG,
   fetchVolcanoMapDetail,
@@ -39,9 +40,11 @@ export interface CitizenMyRiskViewProps {
   device: CitizenDeviceDto | null;
   vulnerability: VulnerabilityCategory;
   riskProfile: CitizenRiskProfileDto | null;
-  activeEmergency: CitizenMeResponse["active_emergency"];
+  activeEmergency: ActiveEmergencyDto | null;
+  externalUserCoords?: { lat: number; lng: number } | null;
   locationNotice: string | null;
   onOpenProfile: () => void;
+  onOpenAlarmOverlay?: () => void;
   onLocationUpdated: (response: CitizenLocationResponse, coords: { lat: number; lng: number }) => void;
   onLocationErrorNotice: (notice: string) => void;
 }
@@ -64,13 +67,15 @@ export function CitizenMyRiskView({
   vulnerability,
   riskProfile,
   activeEmergency,
+  externalUserCoords = null,
   locationNotice,
   onOpenProfile,
+  onOpenAlarmOverlay,
   onLocationUpdated,
   onLocationErrorNotice,
 }: CitizenMyRiskViewProps) {
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(
-    null,
+    externalUserCoords,
   );
   const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
     null,
@@ -80,6 +85,12 @@ export function CitizenMyRiskView({
   const lastSentAtRef = useRef<number | null>(null);
   const lastSentCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const sendingRef = useRef(false);
+
+  useEffect(() => {
+    if (externalUserCoords) {
+      setUserCoords(externalUserCoords);
+    }
+  }, [externalUserCoords]);
 
   const targetVolcanoCode =
     riskProfile?.volcano?.code ??
@@ -263,6 +274,14 @@ export function CitizenMyRiskView({
 
   const vulnOption = getVulnerabilityOption(vulnerability);
   const gpsUpdatedAt = device?.location_updated_at ?? null;
+  const reportedStatus: SafetyStatus | null =
+    activeEmergency?.my_state?.reported_status ?? null;
+  const reportedStatusBadgeVariant =
+    reportedStatus === "need_help"
+      ? "danger-soft"
+      : reportedStatus === "evacuating"
+        ? "warning-soft"
+        : "safe-soft";
 
   return (
     <div data-screen="W-02" className="space-y-4">
@@ -403,6 +422,28 @@ export function CitizenMyRiskView({
               <SlidersHorizontal className="size-3 text-muted-foreground" />
             </button>
           </div>
+
+          {activeEmergency && reportedStatus && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-background px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Status Darurat Anda:
+                </span>
+                <Badge variant={reportedStatusBadgeVariant}>
+                  {SAFETY_STATUS_LABELS[reportedStatus]}
+                </Badge>
+              </div>
+              {onOpenAlarmOverlay && (
+                <button
+                  type="button"
+                  onClick={onOpenAlarmOverlay}
+                  className="cursor-pointer rounded-full border border-border bg-card px-3 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-muted"
+                >
+                  Ubah Kondisi
+                </button>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
