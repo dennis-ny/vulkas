@@ -708,6 +708,13 @@ export function createMap3dEngine(
     window.addEventListener("blur", endDrag);
   };
 
+  const onCanvasContextLost = (e: Event) => {
+    e.preventDefault();
+    stopSpin();
+    callbacks.onContextLost?.();
+  };
+  canvas.addEventListener("webglcontextlost", onCanvasContextLost);
+
   canvasContainer.addEventListener("mousemove", onContainerMouseMove, true);
   canvasContainer.addEventListener("contextmenu", onContainerContextMenu, true);
   canvasContainer.addEventListener("click", onContainerClick, true);
@@ -776,6 +783,7 @@ export function createMap3dEngine(
     map.addSource("dem", {
       ...DEM_SOURCE,
       bounds,
+      maxzoom: lowGpu ? 11 : DEM_SOURCE.maxzoom,
     });
 
     // Lazy-add: hanya muat basemap yang sedang aktif saat ini
@@ -947,9 +955,29 @@ export function createMap3dEngine(
     }
   }
 
+  function reloadDem() {
+    if (!currentCrop) return;
+    markLoadingStart();
+    map.setTerrain(null);
+    if (map.getSource("dem")) map.removeSource("dem");
+    map.addSource("dem", {
+      ...DEM_SOURCE,
+      bounds: currentCrop,
+      maxzoom: lowGpu ? 11 : DEM_SOURCE.maxzoom,
+    });
+    map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+  }
+
   function setLowGpuMode(enabled: boolean) {
+    if (lowGpu === enabled) return;
     lowGpu = enabled;
     map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
+    map.setMaxPitch(enabled ? 60 : 75);
+    if (map.getLayer("ash-column")) {
+      map.setPaintProperty("ash-column", "fill-extrusion-opacity", enabled ? 1 : 0.85);
+    }
+    if (spinTimer !== null) startSpin();
+    if (currentCrop) reloadDem();
   }
 
   function elevationAt(p: [number, number]): number | null {
@@ -1234,6 +1262,7 @@ export function createMap3dEngine(
     intersectionObserver?.disconnect();
     stopSpin();
     endDrag();
+    canvas.removeEventListener("webglcontextlost", onCanvasContextLost);
     canvasContainer.removeEventListener("mousemove", onContainerMouseMove, true);
     canvasContainer.removeEventListener(
       "contextmenu",

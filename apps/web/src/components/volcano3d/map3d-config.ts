@@ -60,5 +60,6 @@ export interface Map3dCallbacks {
   onPick?: (lngLat: [number, number]) => void;
   onSpinChange?: (spinning: boolean) => void;
   onLoadingChange?: (loading: boolean) => void;
+  onContextLost?: () => void;
 }
 
