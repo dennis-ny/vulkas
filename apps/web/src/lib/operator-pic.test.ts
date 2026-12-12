@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  addKeywordChip,
   buildExportQueryString,
   buildOperatorExportDownloadUrl,
   buildPicDashboardBanners,
@@ -14,11 +15,14 @@ import {
   formatAssignmentStatusText,
   formatAuditActionLabel,
   formatEarthquakeStatusText,
+  formatSyncJobLabel,
+  getWorkloadRatioPercent,
   type PicRecommendationDetailResponse,
   type PicRecommendationListItem,
   PRIORITY_TAG_META,
   reconcileRecommendationsWithPinnedSelection,
   sanitizeExternalHttpUrl,
+  validateAgencyFormInput,
   validateEditAssignmentDraft,
 } from "./operator-pic";
 import { buildOperatorLoginUrl, sanitizeNextPath } from "./operator-radar";
@@ -536,5 +540,102 @@ describe("PIC-06: Form Ubah Penugasan S-05, Modal Usulan Ulang S-04, & Ekspor S-
     expect(src).toContain("VERSION_CONFLICT");
     expect(src).toContain("if (!res.ok)");
     expect(src).toContain("setSubmitError(res.message)");
+  });
+});
+
+describe("PIC-07: Beban Kerja S-06, Instansi S-07/S-08, Status Sistem S-10, & Operator S-11", () => {
+  it("getWorkloadRatioPercent dan formatSyncJobLabel menghitung persentase kapasitas & label sumber", () => {
+    expect(getWorkloadRatioPercent(0, 20)).toBe(0);
+    expect(getWorkloadRatioPercent(12, 20)).toBe(60);
+    expect(getWorkloadRatioPercent(25, 20)).toBe(100);
+    expect(getWorkloadRatioPercent(5, 0)).toBe(0);
+    expect(formatSyncJobLabel("ground_movement")).toBe("Gerakan Tanah");
+    expect(formatSyncJobLabel("var")).toBe("Laporan Aktivitas Gunung Api (VAR)");
+  });
+
+  it("addKeywordChip menegakkan batas kosong, duplikat case-insensitive, maks 40 karakter, dan maks 20 item", () => {
+    expect(addKeywordChip([], "   ").ok).toBe(false);
+    expect(addKeywordChip([], "a".repeat(41)).ok).toBe(false);
+
+    const added = addKeywordChip(["evakuasi"], "Evakuasi");
+    expect(added.ok).toBe(false);
+
+    const twenty = Array.from({ length: 20 }, (_, i) => `kw-${i}`);
+    expect(addKeywordChip(twenty, "baru").ok).toBe(false);
+
+    const ok = addKeywordChip(["dapur umum"], "logistik");
+    expect(ok).toEqual({ ok: true, keywords: ["dapur umum", "logistik"] });
+  });
+
+  it("validateAgencyFormInput memvalidasi nama, mandat, kata kunci 1-20, dan kapasitas 1-100", () => {
+    expect(
+      validateAgencyFormInput({
+        name: "PMI / Tagana",
+        role: "Dapur umum dan logistik pengungsian",
+        division: "Sosial",
+        region_focus: "Nasional",
+        keywords: ["dapur umum", "logistik"],
+        max_capacity: 20,
+      }).ok,
+    ).toBe(true);
+
+    expect(
+      validateAgencyFormInput({
+        name: "",
+        role: "Mandat",
+        division: "",
+        region_focus: "",
+        keywords: ["a"],
+        max_capacity: 10,
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAgencyFormInput({
+        name: "PMI",
+        role: "Mandat",
+        division: "",
+        region_focus: "",
+        keywords: [],
+        max_capacity: 10,
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateAgencyFormInput({
+        name: "PMI",
+        role: "Mandat",
+        division: "",
+        region_focus: "",
+        keywords: ["a"],
+        max_capacity: 101,
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("AC: S-07 menyembunyikan aksi tulis dari non-admin, S-10 tanpa input kunci API, dan S-11 khusus Admin", () => {
+    const agenciesSrc = readFileSync(
+      join(import.meta.dir, "../components/operator/OperatorPicAgenciesView.tsx"),
+      "utf8",
+    );
+    expect(agenciesSrc).toContain("{isAdmin && (");
+    expect(agenciesSrc).toContain("masih menangani");
+    expect(agenciesSrc).toContain("Instansi nonaktif tidak dipakai di usulan baru");
+
+    const systemSrc = readFileSync(
+      join(import.meta.dir, "../components/operator/OperatorPicSystemStatusView.tsx"),
+      "utf8",
+    );
+    expect(systemSrc).not.toContain("<Input");
+    expect(systemSrc).not.toContain('type="password"');
+    expect(systemSrc).toContain("Kredensial dan kunci API");
+
+    const usersSrc = readFileSync(
+      join(import.meta.dir, "../components/operator/OperatorPicUsersView.tsx"),
+      "utf8",
+    );
+    expect(usersSrc).toContain("Hanya admin yang bisa membuka halaman ini.");
+    expect(usersSrc).toContain("isSelf");
+    expect(usersSrc).toContain("Minta admin lain melakukan ini.");
   });
 });

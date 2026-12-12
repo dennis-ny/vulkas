@@ -1,7 +1,6 @@
 import type { SourcesMetadata } from "@vulkas/shared";
 import {
   Activity,
-  ArrowLeft,
   BarChart3,
   Building2,
   ClipboardList,
@@ -9,9 +8,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { DEFAULT_PIC_FILTERS, type PicQueueFilters } from "@/lib/operator-pic";
 import { cn } from "@/lib/utils";
+import { OperatorPicAgenciesView } from "./OperatorPicAgenciesView";
 import { OperatorPicDetailView } from "./OperatorPicDetailView";
 import { OperatorPicExportModal } from "./OperatorPicExportModal";
 import { OperatorPicQueueView } from "./OperatorPicQueueView";
@@ -19,6 +18,9 @@ import {
   OperatorPicReproposeModal,
   type ReproposeTargetItem,
 } from "./OperatorPicReproposeModal";
+import { OperatorPicSystemStatusView } from "./OperatorPicSystemStatusView";
+import { OperatorPicUsersView } from "./OperatorPicUsersView";
+import { OperatorPicWorkloadView } from "./OperatorPicWorkloadView";
 
 export type PicSubViewId =
   | "queue"
@@ -44,22 +46,27 @@ const PIC_SUB_NAV_ITEMS: readonly PicSubNavItem[] = [
 
 export interface OperatorPicViewProps {
   isAdmin: boolean;
+  currentOperatorId: string;
   onUnauthorized: () => void;
   onSourcesChange?: (sources: SourcesMetadata) => void;
 }
 
 /**
  * Kontainer modul Disposisi Rekomendasi & PIC di dalam tab `/operator?tab=disposisi`.
- * Menyediakan sub-navigasi modul PIC serta tampilan S-02 Dasbor Rekomendasi.
+ * Menyediakan sub-navigasi modul PIC serta tampilan S-02..S-08, S-10, dan S-11.
  */
 export function OperatorPicView({
   isAdmin,
+  currentOperatorId,
   onUnauthorized,
   onSourcesChange,
 }: OperatorPicViewProps) {
   const [subView, setSubView] = useState<PicSubViewId>("queue");
   const [selectedRecId, setSelectedRecId] = useState<string | null>(null);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [agencyFilterPreset, setAgencyFilterPreset] = useState<string | null>(
+    null,
+  );
   const [exportModalState, setExportModalState] = useState<{
     open: boolean;
     selectedIds: string[];
@@ -124,6 +131,7 @@ export function OperatorPicView({
       ) : subView === "queue" ? (
         <OperatorPicQueueView
           key={queueRefreshKey}
+          initialAgencyFilter={agencyFilterPreset}
           onUnauthorized={onUnauthorized}
           onSourcesChange={onSourcesChange}
           onSelectRecommendation={(id) => setSelectedRecId(id)}
@@ -147,29 +155,28 @@ export function OperatorPicView({
             })
           }
         />
+      ) : subView === "workload" ? (
+        <OperatorPicWorkloadView
+          onUnauthorized={onUnauthorized}
+          onSelectAgency={(agencyId) => {
+            setAgencyFilterPreset(agencyId);
+            setSelectedRecId(null);
+            setSubView("queue");
+          }}
+        />
+      ) : subView === "agencies" ? (
+        <OperatorPicAgenciesView
+          isAdmin={isAdmin}
+          onUnauthorized={onUnauthorized}
+        />
+      ) : subView === "system" ? (
+        <OperatorPicSystemStatusView onUnauthorized={onUnauthorized} />
       ) : (
-        <Card className="border-border">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSubView("queue")}
-              >
-                <ArrowLeft className="size-3.5" aria-hidden="true" />
-                <span>Kembali ke Antrean Rekomendasi</span>
-              </Button>
-            </div>
-            <CardTitle className="mt-2">
-              {visibleNavItems.find((i) => i.id === subView)?.label ??
-                "Sub-halaman PIC"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Sub-halaman operasional PIC ini disiapkan pada tahap PIC-07.
-          </CardContent>
-        </Card>
+        <OperatorPicUsersView
+          isAdmin={isAdmin}
+          currentOperatorId={currentOperatorId}
+          onUnauthorized={onUnauthorized}
+        />
       )}
 
       <OperatorPicExportModal

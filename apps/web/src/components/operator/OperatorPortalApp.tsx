@@ -382,6 +382,7 @@ export function OperatorPortalApp({
   const disposisiPanel = (
     <OperatorPicView
       isAdmin={isAdmin}
+      currentOperatorId={operator.id}
       onUnauthorized={() => {
         setOperator(null);
       }}

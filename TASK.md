@@ -528,7 +528,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Jika penyimpanan gagal atau terjadi konflik versi `409`, UI tidak pernah menampilkan status palsu *"Disetujui"* dan nilai isian operator tetap utuh di layar.
 
-### - [ ] PIC-07: [PIC-UI Operator] Sub-Halaman Beban Kerja, Daftar Instansi, Status Sistem, & Kelola Operator (`S-06`..`S-08`, `S-10`, `S-11`)
+### - [x] PIC-07: [PIC-UI Operator] Sub-Halaman Beban Kerja, Daftar Instansi, Status Sistem, & Kelola Operator (`S-06`..`S-08`, `S-10`, `S-11`)
 - **Epic:** `epic:rekomendasi` | **Owner:** `Dev-C` | **Priority:** `P1` | **Issue:** #97 | **Branch:** `feat/PIC-07-operator-pic-admin-views-ui` | **Depends on:** `PIC-03, PIC-04`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-06`, `S-07`, `S-08`, `S-10`, `S-11`)
 - **Tujuan Singkat:** Menyediakan tampilan pemantauan beban instansi, kesehatan sinkronisasi MAGMA/AI, serta pengelolaan master instansi PIC dan akun operator oleh Admin.
