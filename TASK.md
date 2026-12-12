@@ -211,7 +211,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Unit test ekstraksi teks rekomendasi Semeru menghasilkan radius utama `5 km` serta sektor tenggara `13 km` dan `17 km` (tanpa salah memasukkan sempadan `500 m`).
   - Saat `LLM_BASE_URL` kosong atau AI mengembalikan JSON rusak / HTTP `429`, sistem jatuh mulus ke parser lokal tanpa melempar error ke pengguna.
 
-### - [ ] CORE-04: Background Worker Sinkronisasi Berkala MAGMA & Deteksi Kenaikan Aktivitas
+### - [x] CORE-04: Background Worker Sinkronisasi Berkala MAGMA & Deteksi Kenaikan Aktivitas
 - **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #69 | **Branch:** `feat/CORE-04-magma-sync-worker` | **Depends on:** `CORE-02, CORE-03`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 10), `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 10)
 - **Tujuan Singkat:** Menjalankan jadwal sinkronisasi latar belakang yang mengisi tabel database dari MAGMA secara hemat kuota (<10% batas harian) dengan jeda aman antar-panggilan.
