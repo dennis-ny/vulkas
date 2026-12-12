@@ -563,7 +563,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Respons `/api/volcano3d/volcano/SMR` memuat teks rekomendasi utuh + zona lingkaran/sektor, dan `/history/SMR` mengembalikan urutan waktu naik beserta parameter tinggi/arah kolom abu yang akurat.
 
-### - [ ] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
+### - [x] SIM-02: [3D-API] Endpoint Pos Pengamatan (CCTV, Seismik Helicorder, Cuaca Puncak, & Proxy WMS)
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #100 | **Branch:** `feat/SIM-02-volcano3d-observatory-api` | **Depends on:** `CORE-02, CORE-05`
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 7, 11.2, & 14)
 - **Tujuan Singkat:** Melengkapi backend halaman 3D dengan data kamera visual/thermal, rekaman seismograf, cuaca puncak untuk konteks lahar hujan, dan tile peta zonasi WMS MAGMA.
