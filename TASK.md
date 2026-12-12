@@ -401,7 +401,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Kiriman outbox lama dengan `recorded_at` lebih tua tidak menimpa posisi baru, `GET /api/circles/state` tidak memanggil HTTP eksternal, dan teks WhatsApp bebas koordinat mentah.
 
-### - [ ] CIRCLE-04: [Lingkar-UI Warga] Alur Buat/Gabung Lingkar, Rute `/j/:code`, & Layar Tunggu Verifikasi (`S-01`..`S-06`, `S-20`)
+### - [x] CIRCLE-04: [Lingkar-UI Warga] Alur Buat/Gabung Lingkar, Rute `/j/:code`, & Layar Tunggu Verifikasi (`S-01`..`S-06`, `S-20`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #85 | **Branch:** `feat/CIRCLE-04-circle-onboarding-join-ui` | **Depends on:** `SETUP-08, CIRCLE-01`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-01`..`S-06`, `S-20`), `docs/lingkar_keluarga/stitch-prompts-lingkar-aman-keluarga.md`
 - **Tujuan Singkat:** Membangun alur masuk ke Lingkar Keluarga dengan pilihan nama panggilan siap ketuk dan verifikasi angka 2 digit lewat WhatsApp.

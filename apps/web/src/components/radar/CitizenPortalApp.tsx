@@ -1,5 +1,6 @@
 import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CircleTabApp } from "@/components/circle";
 import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
 import type { DataSourceMode } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
@@ -518,6 +519,7 @@ export function CitizenPortalApp({
         drillVolcanoName={drillVolcanoName}
         panels={{
           risiko: risikoPanel,
+          keluarga: <CircleTabApp />,
         }}
       />
 
