@@ -1,6 +1,7 @@
 import {
   ClipboardList,
   Compass,
+  ExternalLink,
   Mountain,
   Shield,
   Users,
@@ -122,6 +123,18 @@ function DefaultTabPanel({ tab }: { tab: CitizenTabId }) {
           <CardDescription className="text-white/85">
             {item.desc}
           </CardDescription>
+          {tab === "peta-3d" && (
+            <div className="pt-3">
+              <a
+                href="/3d"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-foreground no-underline transition-colors hover:bg-[#eec40c]"
+              >
+                <Mountain className="size-4" aria-hidden="true" />
+                <span>Buka Simulasi 3D Edukasi</span>
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          )}
         </CardHeader>
       </Card>
 
