@@ -125,7 +125,7 @@ function addLabelIcon(
   };
 
   const st = styles[kind];
-  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const ratio = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
   const font = `700 ${st.size}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
 
   const measureCanvas = document.createElement("canvas");
@@ -190,7 +190,7 @@ function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
   if (map.hasImage(id)) return id;
 
   const color = kind === "gps" ? "#be4bdb" : "#4dabf7";
-  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const ratio = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
   const width = 24;
   const height = 32;
 
@@ -269,8 +269,10 @@ export function createMap3dEngine(
   let activeWmsErrorListener: ((e: MapLibreErrorEvent & { sourceId?: string }) => void) | null =
     null;
   let spinning = false;
+  let lowGpu = false;
   let destroyed = false;
-  let exagRafId: number | null = null;
+  let exagTimer: number | null = null;
+  let spinTimer: number | null = null;
   let loadingGen = 0;
 
   function markLoadingStart() {
@@ -450,23 +452,35 @@ export function createMap3dEngine(
     "top-right",
   );
 
+  const SPIN_DEG_PER_SEC = 12;
+  const SPIN_MAX_MS = 60_000;
+
   function stopSpin() {
+    if (spinTimer !== null) {
+      window.clearInterval(spinTimer);
+      spinTimer = null;
+    }
     if (!spinning) return;
     spinning = false;
     map.stop();
     callbacks.onSpinChange?.(false);
   }
 
-  function spinStep() {
-    if (!spinning || destroyed) return;
-    map.easeTo({
-      bearing: map.getBearing() + 60,
-      duration: 5000,
-      easing: (t: number) => t,
-    });
-    map.once("moveend", () => {
-      if (spinning && !destroyed) spinStep();
-    });
+  function startSpin() {
+    if (spinTimer !== null) {
+      window.clearInterval(spinTimer);
+      spinTimer = null;
+    }
+    const fps = lowGpu ? 20 : 30;
+    const step = SPIN_DEG_PER_SEC / fps;
+    const startedAt = performance.now();
+    spinTimer = window.setInterval(() => {
+      if (destroyed || performance.now() - startedAt > SPIN_MAX_MS) {
+        stopSpin();
+        return;
+      }
+      map.jumpTo({ bearing: map.getBearing() + step });
+    }, 1000 / fps);
   }
 
   function toggleSpin(): boolean {
@@ -476,9 +490,27 @@ export function createMap3dEngine(
     }
     spinning = true;
     callbacks.onSpinChange?.(true);
-    spinStep();
+    startSpin();
     return true;
   }
+
+  const onVisibilityChange = () => {
+    if (document.hidden) stopSpin();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
+  const intersectionObserver =
+    typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => !entry.isIntersecting)) {
+              stopSpin();
+            }
+          },
+          { threshold: 0.05 },
+        )
+      : null;
+  intersectionObserver?.observe(container);
 
   // Kontrol mouse linear + luncur halus (glide) di fase capture
   const canvasContainer = map.getCanvasContainer();
@@ -710,6 +742,9 @@ export function createMap3dEngine(
         layout: {
           visibility: bm.id === currentBasemap ? "visible" : "none",
         },
+        paint: {
+          "raster-fade-duration": 0,
+        },
       },
       beforeLayer,
     );
@@ -880,7 +915,10 @@ export function createMap3dEngine(
         id: "wms",
         type: "raster",
         source: "wms",
-        paint: { "raster-opacity": 0.65 },
+        paint: {
+          "raster-opacity": 0.65,
+          "raster-fade-duration": 0,
+        },
       },
       "crop-mask-fill",
     );
@@ -910,6 +948,7 @@ export function createMap3dEngine(
   }
 
   function setLowGpuMode(enabled: boolean) {
+    lowGpu = enabled;
     map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
   }
 
@@ -1050,13 +1089,13 @@ export function createMap3dEngine(
   function setExaggeration(value: number) {
     currentExaggeration = clamp(value, 1, 2.5);
     if (!currentCrop) return;
-    if (exagRafId !== null) return;
-    exagRafId = window.requestAnimationFrame(() => {
-      exagRafId = null;
+    if (exagTimer !== null) window.clearTimeout(exagTimer);
+    exagTimer = window.setTimeout(() => {
+      exagTimer = null;
       if (destroyed || !currentCrop) return;
       map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
       refreshAsh();
-    });
+    }, 150);
   }
 
   function updateCropMask(visualBounds: [number, number, number, number]) {
@@ -1187,10 +1226,12 @@ export function createMap3dEngine(
 
   function destroy() {
     destroyed = true;
-    if (exagRafId !== null) {
-      window.cancelAnimationFrame(exagRafId);
-      exagRafId = null;
+    if (exagTimer !== null) {
+      window.clearTimeout(exagTimer);
+      exagTimer = null;
     }
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    intersectionObserver?.disconnect();
     stopSpin();
     endDrag();
     canvasContainer.removeEventListener("mousemove", onContainerMouseMove, true);
