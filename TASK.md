@@ -140,7 +140,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - `bunx prisma validate` dan `bunx prisma generate` di dalam container `api` berhasil tanpa peringatan error.
   - Seluruh model (Shared MAGMA, Radar Evakuasi, Lingkar Keluarga, dan Disposisi PIC) siap diakses secara *type-safe* dari TypeScript.
 
-### - [ ] SETUP-06: Seed Daftar 9 Instansi PIC Bawaan & CLI Pembuat Akun Admin Pertama
+### - [-] SETUP-06: Seed Daftar 9 Instansi PIC Bawaan & CLI Pembuat Akun Admin Pertama
 - **Epic:** `epic:setup` | **Owner:** `Dev-C` | **Priority:** `P0` | **Issue:** #63 | **Branch:** `feat/SETUP-06-seed-agencies-admin-cli` | **Depends on:** `SETUP-05`
 - **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 5 & 6.1), `docs/rekomendasi/pic-dispatch-stitch-prompts.md` (Bagian S-07)
 - **Tujuan Singkat:** Mengisi data awal 9 instansi penanggung jawab bencana beserta kata kunci mandatnya, serta menyediakan perintah aman untuk membuat akun Admin Pusdalops pertama.
