@@ -949,3 +949,146 @@ export function buildSingleItemShareText(
   );
   return lines.join("\n");
 }
+
+// ---------------------------------------------------------------------------
+// S-05 Ubah Penugasan & S-09 Ekspor/Bagikan (PIC-06)
+// ---------------------------------------------------------------------------
+
+export const SLA_PRESET_OPTIONS = [
+  "Segera (< 1 jam)",
+  "Cepat (< 4 jam)",
+  "Terjadwal (< 24 jam)",
+  "Pemantauan rutin",
+] as const;
+
+export interface UpdateAssignmentExtraActionInput {
+  agency_id: string;
+  text: string;
+}
+
+export interface UpdateAssignmentPayload {
+  version: number;
+  primary_agency_id: string;
+  support_agency_ids: string[];
+  priority: WorkPriority;
+  sla_target: string;
+  point_owners: (string | null)[];
+  extra_actions: UpdateAssignmentExtraActionInput[];
+  note: string | null;
+}
+
+export function validateEditAssignmentDraft(
+  draft: Omit<UpdateAssignmentPayload, "version">,
+): string | null {
+  if (!draft.primary_agency_id.trim()) {
+    return "PIC utama wajib dipilih.";
+  }
+  if (draft.support_agency_ids.length > 3) {
+    return "Instansi pendukung maksimal 3.";
+  }
+  if (draft.support_agency_ids.includes(draft.primary_agency_id)) {
+    return "Instansi pendukung tidak boleh sama dengan PIC utama.";
+  }
+  const sla = draft.sla_target.trim();
+  if (!sla) {
+    return "Target SLA wajib diisi.";
+  }
+  if (sla.length > 40) {
+    return "Target SLA maksimal 40 karakter.";
+  }
+  if (draft.extra_actions.length > 5) {
+    return "Tindak lanjut tambahan maksimal 5.";
+  }
+  for (let i = 0; i < draft.extra_actions.length; i++) {
+    const ex = draft.extra_actions[i]!;
+    if (!ex.agency_id.trim()) {
+      return `Instansi pada tindak lanjut tambahan #${i + 1} wajib dipilih.`;
+    }
+    const text = ex.text.trim();
+    if (!text) {
+      return `Teks tindak lanjut tambahan #${i + 1} wajib diisi.`;
+    }
+    if (text.length > 200) {
+      return `Teks tindak lanjut tambahan #${i + 1} maksimal 200 karakter.`;
+    }
+    if (/<[^>]*>/.test(text)) {
+      return "Teks tindak lanjut tidak boleh mengandung tag HTML.";
+    }
+  }
+  if (draft.note && draft.note.trim().length > 500) {
+    return "Catatan maksimal 500 karakter.";
+  }
+  return null;
+}
+
+export function updateOperatorAssignment(
+  recommendationId: string,
+  payload: UpdateAssignmentPayload,
+): Promise<PicApiResult<{ assignment: PicAssignmentDetail }>> {
+  return requestPicJson<{ assignment: PicAssignmentDetail }>(
+    `/api/operator/assignments/${encodeURIComponent(recommendationId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    "Gagal menyimpan perubahan penugasan.",
+  );
+}
+
+export type ExportScope = "filtered" | "selected";
+
+export interface OperatorExportOptions {
+  scope: ExportScope;
+  selectedIds: readonly string[];
+  filters: PicQueueFilters;
+  includeProposed: boolean;
+}
+
+export function buildExportQueryString(options: OperatorExportOptions): string {
+  const params = new URLSearchParams();
+  if (options.scope === "selected" && options.selectedIds.length > 0) {
+    params.set("ids", options.selectedIds.slice(0, 50).join(","));
+  } else {
+    params.set("queue", options.filters.queue);
+    if (options.filters.category && options.filters.category !== "all") {
+      params.set("category", options.filters.category);
+    }
+    if (options.filters.priority && options.filters.priority !== "all") {
+      params.set("priority", options.filters.priority);
+    }
+    if (options.filters.agency && options.filters.agency !== "all") {
+      params.set("agency", options.filters.agency);
+    }
+    if (options.filters.q.trim()) params.set("q", options.filters.q.trim());
+    params.set("archived", options.filters.archived ? "1" : "0");
+  }
+  params.set("include_proposed", options.includeProposed ? "1" : "0");
+  return params.toString();
+}
+
+export interface OperatorShareTextResponse {
+  text: string;
+  count: number;
+  truncated: boolean;
+  sources: SourcesMetadata & { pic_disclaimer?: string };
+}
+
+export function fetchOperatorShareText(
+  options: OperatorExportOptions,
+): Promise<PicApiResult<OperatorShareTextResponse>> {
+  const qs = buildExportQueryString(options);
+  return requestPicJson<OperatorShareTextResponse>(
+    `/api/operator/share-text?${qs}`,
+    undefined,
+    "Gagal memuat pratinjau ringkasan WhatsApp.",
+  );
+}
+
+export function buildOperatorExportDownloadUrl(
+  format: "csv" | "json",
+  options: OperatorExportOptions,
+): string {
+  const qs = buildExportQueryString(options);
+  return `/api/operator/export.${format}?${qs}`;
+}

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  buildExportQueryString,
+  buildOperatorExportDownloadUrl,
   buildPicDashboardBanners,
   buildRecommendationsQueryString,
   buildSingleItemShareText,
@@ -17,6 +19,7 @@ import {
   PRIORITY_TAG_META,
   reconcileRecommendationsWithPinnedSelection,
   sanitizeExternalHttpUrl,
+  validateEditAssignmentDraft,
 } from "./operator-pic";
 import { buildOperatorLoginUrl, sanitizeNextPath } from "./operator-radar";
 
@@ -426,5 +429,112 @@ describe("PIC-05: Detail Rekomendasi & Penugasan S-03 (anti-XSS, snapshot, share
     expect(src).not.toContain("dangerouslySetInnerHTML");
     expect(src).not.toMatch(/\.innerHTML\s*=/);
     expect(src).not.toContain("line-clamp");
+  });
+});
+
+describe("PIC-06: Form Ubah Penugasan S-05, Modal Usulan Ulang S-04, & Ekspor S-09", () => {
+  it("validateEditAssignmentDraft menegakkan batas pendukung, SLA, tindak lanjut tambahan, anti-HTML, dan catatan", () => {
+    const valid = {
+      primary_agency_id: "pvmbg",
+      support_agency_ids: ["polri", "bpbd"],
+      priority: "Tinggi" as const,
+      sla_target: "Cepat (< 4 jam)",
+      point_owners: ["polri", "pvmbg"],
+      extra_actions: [{ agency_id: "dinkes", text: "Siapkan masker di posko." }],
+      note: "Koordinasi Lumajang.",
+    };
+    expect(validateEditAssignmentDraft(valid)).toBeNull();
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        support_agency_ids: ["pvmbg"],
+      }),
+    ).toBe("Instansi pendukung tidak boleh sama dengan PIC utama.");
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        support_agency_ids: ["a", "b", "c", "d"],
+      }),
+    ).toBe("Instansi pendukung maksimal 3.");
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        sla_target: "x".repeat(41),
+      }),
+    ).toBe("Target SLA maksimal 40 karakter.");
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        extra_actions: Array.from({ length: 6 }, () => ({
+          agency_id: "dinkes",
+          text: "Aksi",
+        })),
+      }),
+    ).toBe("Tindak lanjut tambahan maksimal 5.");
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        extra_actions: [{ agency_id: "dinkes", text: "<script>alert(1)</script>" }],
+      }),
+    ).toBe("Teks tindak lanjut tidak boleh mengandung tag HTML.");
+
+    expect(
+      validateEditAssignmentDraft({
+        ...valid,
+        note: "n".repeat(501),
+      }),
+    ).toBe("Catatan maksimal 500 karakter.");
+  });
+
+  it("buildExportQueryString & buildOperatorExportDownloadUrl menyusun parameter cakupan filter vs terpilih", () => {
+    expect(
+      buildExportQueryString({
+        scope: "filtered",
+        selectedIds: ["VAR-SMR"],
+        filters: {
+          ...DEFAULT_PIC_FILTERS,
+          queue: "approved",
+          priority: "Kritis",
+          q: "Semeru",
+        },
+        includeProposed: false,
+      }),
+    ).toBe("queue=approved&priority=Kritis&q=Semeru&archived=0&include_proposed=0");
+
+    expect(
+      buildOperatorExportDownloadUrl("csv", {
+        scope: "selected",
+        selectedIds: ["VAR-SMR", "VEN-001"],
+        filters: DEFAULT_PIC_FILTERS,
+        includeProposed: true,
+      }),
+    ).toBe("/api/operator/export.csv?ids=VAR-SMR%2CVEN-001&include_proposed=1");
+
+    expect(
+      buildOperatorExportDownloadUrl("json", {
+        scope: "selected",
+        selectedIds: ["VAR-SMR"],
+        filters: DEFAULT_PIC_FILTERS,
+        includeProposed: false,
+      }),
+    ).toBe("/api/operator/export.json?ids=VAR-SMR&include_proposed=0");
+  });
+
+  it("AC: OperatorPicEditAssignmentForm menunggu konfirmasi server dan mempertahankan form saat error/409", () => {
+    const src = readFileSync(
+      join(
+        import.meta.dir,
+        "../components/operator/OperatorPicEditAssignmentForm.tsx",
+      ),
+      "utf8",
+    );
+    expect(src).toContain("VERSION_CONFLICT");
+    expect(src).toContain("if (!res.ok)");
+    expect(src).toContain("setSubmitError(res.message)");
   });
 });
