@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from "@/components/ui";
 import {
+  type ActiveEmergencyDto,
   type BrowserPermissionStatus,
   type CitizenDeviceDto,
   type CitizenRiskProfileDto,
@@ -41,6 +42,8 @@ export interface CitizenProfileSheetProps {
     vulnerability: VulnerabilityCategory;
     device: CitizenDeviceDto | null;
     riskProfile?: CitizenRiskProfileDto | null;
+    activeEmergency?: ActiveEmergencyDto | null;
+    coords?: { lat: number; lng: number };
     notice?: string | null;
   }) => void;
   onDataDeleted: () => void;
@@ -145,12 +148,14 @@ export function CitizenProfileSheet({
     setRefreshingGps(true);
     setFeedback(null);
     try {
-      if (!device) {
+      let activeDevice = device;
+      if (!activeDevice) {
         const profileRes = await saveCitizenProfile({
           consent: true,
           vulnerability: draftVulnerability,
         });
         if (profileRes.ok) {
+          activeDevice = profileRes.data.device;
           onProfileUpdated({
             vulnerability: draftVulnerability,
             device: profileRes.data.device,
@@ -183,8 +188,10 @@ export function CitizenProfileSheet({
         writeOnboardingSkipped(false);
         onProfileUpdated({
           vulnerability: draftVulnerability,
-          device: locRes.data.device,
+          device: locRes.data.device ?? activeDevice,
           riskProfile: locRes.data.risk_profile,
+          activeEmergency: locRes.data.active_emergency ?? null,
+          coords: { lat: geo.lat, lng: geo.lng },
           notice: null,
         });
         setFeedback({

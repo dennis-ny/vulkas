@@ -104,7 +104,7 @@ export function CitizenOnboardingScreen({
         onComplete({
           mode: "location_enabled",
           vulnerability,
-          device: locRes.ok ? locRes.data.device : device,
+          device: locRes.ok ? (locRes.data.device ?? device) : device,
           riskProfile: locRes.ok ? locRes.data.risk_profile : null,
           notice: locRes.ok
             ? null

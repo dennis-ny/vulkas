@@ -1,4 +1,10 @@
-import type { SourcesMetadata, VulnerabilityCategory } from "@vulkas/shared";
+import type {
+  EmergencyMobilityState,
+  EmergencyReportedStatus,
+  SafetyStatus,
+  SourcesMetadata,
+  VulnerabilityCategory,
+} from "@vulkas/shared";
 
 export const CITIZEN_LOCATION_CONSENT_TEXT =
   "Lokasi perangkat saya disimpan secara anonim untuk menghitung jarak ke gunung api. Demi keselamatan darurat, titik lokasi dan kategori kerentanan saya hanya ditampilkan ke petugas Pusdalops saat gunung berstatus Siaga (Level III), Awas (Level IV), terjadi letusan, atau selama simulasi latihan evakuasi.";
@@ -100,21 +106,30 @@ export interface CitizenRiskProfileDto {
   factual_summary: string;
 }
 
+export interface ActiveEmergencyDto {
+  incident_ref: string;
+  is_drill: boolean;
+  drill_id: string | null;
+  drill_expires_at: string | null;
+  volcano: {
+    code: string;
+    name: string;
+    status_level: number;
+    status_label: string;
+  };
+  my_state: {
+    reported_status: EmergencyReportedStatus;
+    mobility_state: EmergencyMobilityState;
+    displacement_m: number;
+    reported_at: string;
+  } | null;
+  prompt_reconfirm: "exited_zone" | null;
+}
+
 export interface CitizenMeResponse {
   registered: boolean;
   device: CitizenDeviceDto | null;
-  active_emergency: {
-    incident_ref: string;
-    is_drill: boolean;
-    drill_id: string | null;
-    drill_expires_at: string | null;
-    volcano: {
-      code: string;
-      name: string;
-      status_level: number;
-      status_label: string;
-    };
-  } | null;
+  active_emergency: ActiveEmergencyDto | null;
   sources?: SourcesMetadata;
 }
 
@@ -125,9 +140,25 @@ export interface CitizenProfileResponse {
 }
 
 export interface CitizenLocationResponse {
-  device: CitizenDeviceDto;
+  device?: CitizenDeviceDto;
   risk_profile: CitizenRiskProfileDto;
-  active_emergency: CitizenMeResponse["active_emergency"];
+  active_emergency: ActiveEmergencyDto | null;
+  sources?: SourcesMetadata;
+}
+
+export interface CitizenEmergencyResponseResult {
+  emergency_state: {
+    volcano_code: string;
+    incident_ref: string;
+    reported_status: EmergencyReportedStatus;
+    reported_at: string;
+    anchor_lat: number | null;
+    anchor_lng: number | null;
+    anchor_distance_km: number | null;
+    mobility_state: EmergencyMobilityState;
+    displacement_m: number;
+    reconfirmed_at: string;
+  };
   sources?: SourcesMetadata;
 }
 
@@ -259,6 +290,46 @@ export async function submitCitizenLocation(input: {
     return {
       ok: false,
       message: "Tidak dapat terhubung ke server untuk menghitung profil risiko.",
+    };
+  }
+}
+
+export async function submitCitizenEmergencyResponse(input: {
+  incident_ref: string;
+  status: SafetyStatus;
+  lat?: number;
+  lng?: number;
+  accuracy_m?: number;
+}): Promise<
+  | { ok: true; data: CitizenEmergencyResponseResult }
+  | { ok: false; message: string }
+> {
+  try {
+    const res = await fetch("/api/citizen/emergency-response", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    const body = (await res.json().catch(() => null)) as
+      | (CitizenEmergencyResponseResult & { message?: string })
+      | null;
+    if (!res.ok || !body) {
+      return {
+        ok: false,
+        message:
+          body?.message ?? "Gagal menyimpan respons kondisi darurat ke server.",
+      };
+    }
+    return { ok: true, data: body };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Koneksi ke server terganggu saat mengirim status darurat. Silakan coba lagi.",
     };
   }
 }
