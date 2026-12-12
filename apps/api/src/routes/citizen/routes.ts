@@ -5,6 +5,7 @@ import {
   CIRCLE_CODE_ALPHABET,
   indonesiaLatSchema,
   indonesiaLngSchema,
+  safetyStatusSchema,
   vulnerabilityCategorySchema,
 } from "@vulkas/shared";
 import { Hono } from "hono";
@@ -18,6 +19,7 @@ import {
   readSessionCookie,
   setSessionCookie,
 } from "../../middleware";
+import { evaluateEmergencyMobility } from "./mobility";
 import {
   buildCitizenRiskProfile,
   type CitizenRiskProfile,
@@ -45,6 +47,20 @@ const locationBodySchema = z
   .object({
     lat: indonesiaLatSchema,
     lng: indonesiaLngSchema,
+    accuracy_m: accuracyMSchema.optional(),
+  })
+  .strict();
+
+const emergencyResponseBodySchema = z
+  .object({
+    incident_ref: z
+      .string()
+      .trim()
+      .min(3, "incident_ref wajib diisi.")
+      .max(128, "incident_ref terlalu panjang."),
+    status: safetyStatusSchema,
+    lat: indonesiaLatSchema.optional(),
+    lng: indonesiaLngSchema.optional(),
     accuracy_m: accuracyMSchema.optional(),
   })
   .strict();
@@ -82,6 +98,12 @@ export interface CitizenRoutesOptions {
   now?: () => number;
   locationRateLimitMs?: number;
   riskBuilder?: typeof buildCitizenRiskProfile;
+  onPinUpdated?: (event: {
+    volcanoCode: string;
+    deviceId: string;
+    publicTag: string;
+    reason: "location" | "emergency_response";
+  }) => void | Promise<void>;
 }
 
 export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
@@ -295,13 +317,60 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         lastSeenAt: nowDate,
       });
 
-      const activeEmergency = nearestCode
+      let activeEmergency = nearestCode
         ? await store.getActiveEmergencyForVolcano(
             nearestCode,
             device.id,
             nowDate,
           )
         : null;
+
+      // Evaluasi anti-status-basi (evaluateEmergencyMobility) jika ada emergency state aktif
+      if (activeEmergency) {
+        const existingEmergency = await store.getEmergencyState(device.id);
+        if (
+          existingEmergency &&
+          existingEmergency.incidentRef === activeEmergency.incident_ref
+        ) {
+          const mobility = evaluateEmergencyMobility({
+            reportedStatus: existingEmergency.reportedStatus,
+            anchorLat: existingEmergency.anchorLat,
+            anchorLng: existingEmergency.anchorLng,
+            anchorDistanceKm: existingEmergency.anchorDistanceKm,
+            newLat: lat,
+            newLng: lng,
+            newDistanceKm: riskProfile.volcano?.distance_km ?? null,
+            primaryRadiusKm: riskProfile.exclusion.primary_radius_km,
+            inSectorWarning: riskProfile.exclusion.in_sector_warning,
+          });
+
+          const updatedState = await store.upsertEmergencyState({
+            ...existingEmergency,
+            mobilityState: mobility.mobilityState,
+            displacementM: mobility.displacementM,
+          });
+
+          activeEmergency = {
+            ...activeEmergency,
+            my_state: {
+              reported_status: updatedState.reportedStatus,
+              mobility_state: updatedState.mobilityState,
+              displacement_m: updatedState.displacementM,
+              reported_at: updatedState.reportedAt.toISOString(),
+            },
+            prompt_reconfirm: mobility.promptReconfirm,
+          };
+        }
+
+        if (nearestCode && options.onPinUpdated) {
+          await options.onPinUpdated({
+            volcanoCode: nearestCode,
+            deviceId: device.id,
+            publicTag: device.publicTag,
+            reason: "location",
+          });
+        }
+      }
 
       const latestVolcanoFetchedAt =
         volcanoes.find((v) => v.code === riskProfile.volcano?.code)?.fetchedAt ??
@@ -311,6 +380,121 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         risk_profile: riskProfile,
         active_emergency: activeEmergency,
         sources: await loadSources(latestVolcanoFetchedAt),
+      });
+    },
+  );
+
+  router.post(
+    "/emergency-response",
+    zValidator("json", emergencyResponseBodySchema, (result, c) => {
+      if (!result.success) {
+        const msg =
+          result.error.issues[0]?.message ??
+          "Data respons darurat tidak valid.";
+        return c.json({ error: "VALIDATION_ERROR", message: msg }, 400);
+      }
+    }),
+    async (c) => {
+      const rawToken = readSessionCookie(c, "citizen", isProd);
+      if (!rawToken) {
+        return c.json(
+          {
+            error: "UNAUTHORIZED",
+            message: "Perangkat belum terdaftar.",
+          },
+          401,
+        );
+      }
+
+      let device = await store.findDeviceByTokenHash(
+        hashSessionToken(rawToken),
+      );
+      if (!device) {
+        return c.json(
+          {
+            error: "UNAUTHORIZED",
+            message: "Sesi perangkat warga tidak valid.",
+          },
+          401,
+        );
+      }
+
+      const body = c.req.valid("json");
+      const nowDate = new Date(now());
+
+      // Jika koordinat baru ikut dikirim, perbarui lokasi perangkat lebih dulu
+      if (body.lat !== undefined && body.lng !== undefined) {
+        const volcanoes = await store.listVolcanoesWithRecommendations();
+        const rp = riskBuilder({
+          lat: body.lat,
+          lng: body.lng,
+          volcanoes,
+          geohazardPayload: null,
+        });
+        const nearestCode =
+          rp.within_volcano_area && rp.volcano ? rp.volcano.code : null;
+        const updatedDevice = await store.updateDeviceLocation(device.id, {
+          nearestVolcanoCode: nearestCode,
+          lat: body.lat,
+          lng: body.lng,
+          accuracyM: body.accuracy_m ?? null,
+          distanceKm: rp.volcano?.distance_km ?? null,
+          bearingDeg: rp.volcano?.bearing_deg ?? null,
+          sectorName: rp.volcano?.sector_name ?? null,
+          insidePrimaryZone: rp.exclusion.inside_primary_zone,
+          inSectorWarning: rp.exclusion.in_sector_warning,
+          gridKey: rp.grid_key,
+          locationUpdatedAt: nowDate,
+          lastSeenAt: nowDate,
+        });
+        if (updatedDevice) {
+          device = updatedDevice;
+        }
+      }
+
+      const volcanoCode =
+        device.nearestVolcanoCode ??
+        body.incident_ref.match(/^LIVE-L4-([A-Z0-9]{2,6})-/)?.[1] ??
+        "UNKNOWN";
+
+      const isNeedHelp = body.status === "need_help";
+      const savedState = await store.upsertEmergencyState({
+        deviceId: device.id,
+        volcanoCode,
+        incidentRef: body.incident_ref,
+        reportedStatus: body.status,
+        reportedAt: nowDate,
+        anchorLat: isNeedHelp ? device.lat : null,
+        anchorLng: isNeedHelp ? device.lng : null,
+        anchorDistanceKm: isNeedHelp ? device.distanceKm : null,
+        mobilityState: "stationary",
+        displacementM: 0,
+        reconfirmedAt: nowDate,
+      });
+
+      if (volcanoCode !== "UNKNOWN" && options.onPinUpdated) {
+        await options.onPinUpdated({
+          volcanoCode,
+          deviceId: device.id,
+          publicTag: device.publicTag,
+          reason: "emergency_response",
+        });
+      }
+
+      return c.json({
+        emergency_state: {
+          volcano_code: savedState.volcanoCode,
+          incident_ref: savedState.incidentRef,
+          reported_status: savedState.reportedStatus,
+          reported_at: savedState.reportedAt.toISOString(),
+          anchor_lat: savedState.anchorLat,
+          anchor_lng: savedState.anchorLng,
+          anchor_distance_km: savedState.anchorDistanceKm,
+          mobility_state: savedState.mobilityState,
+          displacement_m: savedState.displacementM,
+          reconfirmed_at: savedState.reconfirmedAt.toISOString(),
+        },
+        sources: await loadSources(nowDate),
       });
     },
   );

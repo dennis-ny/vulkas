@@ -286,7 +286,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga baru dapat menyimpan kategori kerentanan & mengirim koordinat tanpa akun, lalu menerima informasi jarak faktual ke gunung terdekat beserta blok `sources`.
 
-### - [ ] RADAR-02: [Radar-API] Respons Kondisi Darurat Warga & Mesin Anti-Status-Basi (`evaluateEmergencyMobility`)
+### - [x] RADAR-02: [Radar-API] Respons Kondisi Darurat Warga & Mesin Anti-Status-Basi (`evaluateEmergencyMobility`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #75 | **Branch:** `feat/RADAR-02-emergency-mobility-engine` | **Depends on:** `CORE-06, RADAR-01`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-technical-spec.md` (Bagian 4.2, 4.3, & 5.1)
 - **Tujuan Singkat:** Menangani laporan kondisi darurat warga sekaligus mencegah petugas menyambangi titik *"Butuh Bantuan"* yang ternyata warganya sudah bergerak mengungsi atau keluar zona bahaya.
