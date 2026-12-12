@@ -2,7 +2,14 @@ import { Hono } from "hono";
 import type { DataMode } from "@vulkas/shared";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
 import { csrfOriginGuard, securityHeaders } from "./middleware";
-import { createCitizenRoutes } from "./routes/citizen";
+import {
+  createDrillEmergencyPushHandler,
+  createEmergencyPushSender,
+} from "./push";
+import {
+  createCitizenRoutes,
+  createPrismaCitizenStore,
+} from "./routes/citizen";
 import { createPublicRiskRoutes } from "./routes/public";
 import {
   createOperatorAuthRoutes,
@@ -32,13 +39,18 @@ app.get("/api/health", (c) => {
   });
 });
 
-
+const citizenStore = createPrismaCitizenStore();
+const emergencyPushSender = createEmergencyPushSender({ store: citizenStore });
+const drillPushHandler = createDrillEmergencyPushHandler(emergencyPushSender, {
+  async: true,
+});
 const sseHub = getSseBroadcastHub();
 
 app.route("/api/public", createPublicRiskRoutes());
 app.route(
   "/api/citizen",
   createCitizenRoutes({
+    store: citizenStore,
     onPinUpdated: (ev) => {
       sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode);
       sseHub.broadcastToOperators("pin_updated", ev);
@@ -53,6 +65,7 @@ app.route(
   createOperatorDrillsRoutes({
     onEmergencyAlert: (ev) => {
       sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+      return drillPushHandler(ev);
     },
     onEmergencyCleared: (ev) => {
       sseHub.broadcastToVolcano(ev.volcano_code, "emergency_cleared", ev);

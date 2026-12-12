@@ -13,6 +13,9 @@ export interface CitizenDeviceRecord {
   sessionTokenHash: Buffer;
   vulnerability: VulnerabilityCategory;
   consentGivenAt: Date;
+  pushEndpoint: string | null;
+  pushP256dh: string | null;
+  pushAuth: string | null;
   nearestVolcanoCode: string | null;
   lat: number | null;
   lng: number | null;
@@ -26,6 +29,16 @@ export interface CitizenDeviceRecord {
   locationUpdatedAt: Date | null;
   lastSeenAt: Date;
   createdAt: Date;
+}
+
+export interface PushSubscriberRecord {
+  deviceId: string;
+  publicTag: string;
+  nearestVolcanoCode: string;
+  distanceKm: number | null;
+  pushEndpoint: string;
+  pushP256dh: string;
+  pushAuth: string;
 }
 
 export interface VolcanoCacheRecord {
@@ -118,6 +131,15 @@ export interface CitizenStore {
     id: string,
     patch: CitizenLocationUpdate,
   ): Promise<CitizenDeviceRecord | null>;
+  savePushSubscription(
+    id: string,
+    subscription: { endpoint: string; p256dh: string; auth: string },
+    now: Date,
+  ): Promise<CitizenDeviceRecord | null>;
+  clearPushSubscription(id: string): Promise<void>;
+  listPushSubscribersByVolcano(
+    volcanoCode: string,
+  ): Promise<PushSubscriberRecord[]>;
   deleteDevice(id: string): Promise<void>;
 
   listVolcanoesWithRecommendations(): Promise<VolcanoCacheRecord[]>;
@@ -196,6 +218,78 @@ export function createPrismaCitizenStore(
         ...row,
         sessionTokenHash: Buffer.from(row.sessionTokenHash),
       };
+    },
+
+    async savePushSubscription(id, subscription, now) {
+      const existing = await db.citizenDevice.findUnique({ where: { id } });
+      if (!existing) return null;
+      const row = await db.citizenDevice.update({
+        where: { id },
+        data: {
+          pushEndpoint: subscription.endpoint,
+          pushP256dh: subscription.p256dh,
+          pushAuth: subscription.auth,
+          lastSeenAt: now,
+        },
+      });
+      return {
+        ...row,
+        sessionTokenHash: Buffer.from(row.sessionTokenHash),
+      };
+    },
+
+    async clearPushSubscription(id) {
+      await db.citizenDevice.updateMany({
+        where: { id },
+        data: {
+          pushEndpoint: null,
+          pushP256dh: null,
+          pushAuth: null,
+        },
+      });
+    },
+
+    async listPushSubscribersByVolcano(volcanoCode) {
+      const rows = await db.citizenDevice.findMany({
+        where: {
+          nearestVolcanoCode: volcanoCode,
+          pushEndpoint: { not: null },
+          pushP256dh: { not: null },
+          pushAuth: { not: null },
+          OR: [{ distanceKm: null }, { distanceKm: { lte: 30 } }],
+        },
+        select: {
+          id: true,
+          publicTag: true,
+          nearestVolcanoCode: true,
+          distanceKm: true,
+          pushEndpoint: true,
+          pushP256dh: true,
+          pushAuth: true,
+        },
+      });
+
+      return rows.flatMap((row) => {
+        if (
+          !row.nearestVolcanoCode ||
+          !row.pushEndpoint ||
+          !row.pushP256dh ||
+          !row.pushAuth
+        ) {
+          return [];
+        }
+        return [
+          {
+            deviceId: row.id,
+            publicTag: row.publicTag,
+            nearestVolcanoCode: row.nearestVolcanoCode,
+            distanceKm: row.distanceKm,
+            pushEndpoint: row.pushEndpoint,
+            pushP256dh: row.pushP256dh,
+            pushAuth: row.pushAuth,
+          },
+        ];
+      });
     },
 
     async deleteDevice(id) {
@@ -410,6 +504,9 @@ export function createMemoryCitizenStore(options?: {
         sessionTokenHash: Buffer.from(input.sessionTokenHash),
         vulnerability: input.vulnerability,
         consentGivenAt: input.consentGivenAt,
+        pushEndpoint: null,
+        pushP256dh: null,
+        pushAuth: null,
         nearestVolcanoCode: null,
         lat: null,
         lng: null,
@@ -450,6 +547,55 @@ export function createMemoryCitizenStore(options?: {
       };
       devices.set(id, updated);
       return { ...updated };
+    },
+
+    async savePushSubscription(id, subscription, now) {
+      const existing = devices.get(id);
+      if (!existing) return null;
+      const updated: CitizenDeviceRecord = {
+        ...existing,
+        pushEndpoint: subscription.endpoint,
+        pushP256dh: subscription.p256dh,
+        pushAuth: subscription.auth,
+        lastSeenAt: now,
+      };
+      devices.set(id, updated);
+      return { ...updated };
+    },
+
+    async clearPushSubscription(id) {
+      const existing = devices.get(id);
+      if (!existing) return;
+      devices.set(id, {
+        ...existing,
+        pushEndpoint: null,
+        pushP256dh: null,
+        pushAuth: null,
+      });
+    },
+
+    async listPushSubscribersByVolcano(volcanoCode) {
+      const list: PushSubscriberRecord[] = [];
+      for (const device of devices.values()) {
+        if (
+          device.nearestVolcanoCode === volcanoCode &&
+          (device.distanceKm === null || device.distanceKm <= 30) &&
+          device.pushEndpoint &&
+          device.pushP256dh &&
+          device.pushAuth
+        ) {
+          list.push({
+            deviceId: device.id,
+            publicTag: device.publicTag,
+            nearestVolcanoCode: device.nearestVolcanoCode,
+            distanceKm: device.distanceKm,
+            pushEndpoint: device.pushEndpoint,
+            pushP256dh: device.pushP256dh,
+            pushAuth: device.pushAuth,
+          });
+        }
+      }
+      return list;
     },
 
     async deleteDevice(id) {
