@@ -107,6 +107,20 @@ export interface CircleStore {
     now: Date;
   }): Promise<{ circle: CircleRecord; member: MemberRecord }>;
 
+  joinCircleDirectly(input: {
+    circleId: string;
+    nickname: string;
+    nicknameNorm: string;
+    type: JoinRequestType;
+    targetMemberId: string | null;
+    deviceLabel: string;
+    tokenHash: Buffer;
+    now: Date;
+  }): Promise<
+    | { ok: true; member: MemberRecord }
+    | { ok: false; code: "NAME_TAKEN" | "CIRCLE_FULL" | "NOT_FOUND" }
+  >;
+
   createJoinRequestWithSession(input: {
     circleId: string;
     nickname: string;
@@ -343,6 +357,78 @@ export function createPrismaCircleStore(db: PrismaClient = prisma): CircleStore 
         if (isUniqueViolation(err)) throw new CircleCodeCollisionError();
         throw err;
       }
+    },
+
+    async joinCircleDirectly(input) {
+      return db.$transaction(async (tx) => {
+        if (input.type === "new") {
+          const [count, existingName] = await Promise.all([
+            tx.member.count({ where: { circleId: input.circleId } }),
+            tx.member.findUnique({
+              where: {
+                circleId_nicknameNorm: {
+                  circleId: input.circleId,
+                  nicknameNorm: input.nicknameNorm,
+                },
+              },
+            }),
+          ]);
+          if (existingName) return { ok: false, code: "NAME_TAKEN" };
+          if (count >= MAX_CIRCLE_MEMBERS) {
+            return { ok: false, code: "CIRCLE_FULL" };
+          }
+
+          const created = await tx.member.create({
+            data: {
+              circleId: input.circleId,
+              nickname: input.nickname,
+              nicknameNorm: input.nicknameNorm,
+              role: "member",
+              lastSeenAt: input.now,
+              createdAt: input.now,
+            },
+          });
+          await tx.circleSession.create({
+            data: {
+              tokenHash: new Uint8Array(input.tokenHash),
+              memberId: created.id,
+              deviceLabel: input.deviceLabel,
+              createdAt: input.now,
+              lastSeenAt: input.now,
+            },
+          });
+          return { ok: true, member: toMember(created) };
+        }
+
+        if (!input.targetMemberId) {
+          return { ok: false, code: "NOT_FOUND" };
+        }
+        const target = await tx.member.findUnique({
+          where: { id: input.targetMemberId },
+        });
+        if (!target || target.circleId !== input.circleId) {
+          return { ok: false, code: "NOT_FOUND" };
+        }
+
+        await tx.circleSession.updateMany({
+          where: { memberId: target.id, revokedAt: null },
+          data: { revokedAt: input.now },
+        });
+        await tx.circleSession.create({
+          data: {
+            tokenHash: new Uint8Array(input.tokenHash),
+            memberId: target.id,
+            deviceLabel: input.deviceLabel,
+            createdAt: input.now,
+            lastSeenAt: input.now,
+          },
+        });
+        await tx.member.update({
+          where: { id: target.id },
+          data: { lastSeenAt: input.now },
+        });
+        return { ok: true, member: toMember(target) };
+      });
     },
 
     async createJoinRequestWithSession(input) {
@@ -791,6 +877,62 @@ export function createMemoryCircleStore(): MemoryCircleStore {
         tokenHashHex: input.tokenHash.toString("hex"),
       });
       return { circle, member };
+    },
+
+    async joinCircleDirectly(input) {
+      if (input.type === "new") {
+        const existing = [...members.values()].find(
+          (m) =>
+            m.circleId === input.circleId &&
+            m.nicknameNorm === input.nicknameNorm,
+        );
+        if (existing) return { ok: false, code: "NAME_TAKEN" };
+        const count = [...members.values()].filter(
+          (m) => m.circleId === input.circleId,
+        ).length;
+        if (count >= MAX_CIRCLE_MEMBERS) {
+          return { ok: false, code: "CIRCLE_FULL" };
+        }
+
+        const member: MemberRecord = {
+          id: randomUUID(),
+          circleId: input.circleId,
+          nickname: input.nickname,
+          nicknameNorm: input.nicknameNorm,
+          role: "member",
+        };
+        members.set(member.id, member);
+        sessions.set(input.tokenHash.toString("hex"), {
+          id: randomUUID(),
+          memberId: member.id,
+          joinRequestId: null,
+          revoked: false,
+          lastSeenAt: input.now,
+          tokenHashHex: input.tokenHash.toString("hex"),
+        });
+        return { ok: true, member };
+      }
+
+      if (!input.targetMemberId) return { ok: false, code: "NOT_FOUND" };
+      const target = members.get(input.targetMemberId);
+      if (!target || target.circleId !== input.circleId) {
+        return { ok: false, code: "NOT_FOUND" };
+      }
+
+      for (const s of sessions.values()) {
+        if (s.memberId === target.id && !s.revoked) {
+          s.revoked = true;
+        }
+      }
+      sessions.set(input.tokenHash.toString("hex"), {
+        id: randomUUID(),
+        memberId: target.id,
+        joinRequestId: null,
+        revoked: false,
+        lastSeenAt: input.now,
+        tokenHashHex: input.tokenHash.toString("hex"),
+      });
+      return { ok: true, member: target };
     },
 
     async createJoinRequestWithSession(input) {

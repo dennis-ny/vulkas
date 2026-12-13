@@ -156,15 +156,13 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
 
     const ibu = h.device();
-    await ibu.call("POST", "/join", {
+    const joined = await ibu.call("POST", "/join", {
       code: rawCode,
       nickname: "Ibu",
       type: "new",
       consent: true,
     });
-    const reqId = h.store.listAllRequests()[0]!.id;
-    const approved = await ayah.call("POST", `/join-requests/${reqId}/approve`);
-    const ibuId = approved.json.member.id as string;
+    const ibuId = joined.json.member.id as string;
     h.stateStore.seedMember({
       id: ibuId,
       circleId,

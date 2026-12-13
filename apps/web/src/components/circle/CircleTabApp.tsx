@@ -440,20 +440,18 @@ export function CircleTabApp({
 
   if (state.view === "S-03" && !circleState) {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
-        <CircleInviteScreen
-          circleName={state.circleName}
-          invite={state.invite}
-          onContinue={async () => {
-            if (inviteMode && typeof window !== "undefined") {
-              window.location.href = "/?tab=keluarga";
-              return;
-            }
-            await loadFullCircleState();
-            setState({ view: "S-07" });
-          }}
-        />
-      </div>
+      <CircleInviteScreen
+        circleName={state.circleName}
+        invite={state.invite}
+        onContinue={async () => {
+          if (inviteMode && typeof window !== "undefined") {
+            window.location.href = "/?tab=keluarga";
+            return;
+          }
+          await loadFullCircleState();
+          setState({ view: "S-07" });
+        }}
+      />
     );
   }
 
@@ -463,8 +461,12 @@ export function CircleTabApp({
         <CircleJoinScreen
           initialCode={state.initialCode}
           onBack={inviteMode ? undefined : () => setState({ view: "S-01" })}
-          onSubmitted={(request) =>
-            setState({ view: "S-05", request, status: "pending" })
+          onJoined={(data) =>
+            handleApproved({
+              state: "active",
+              circle: data.circle,
+              member: data.member,
+            })
           }
         />
       </div>
