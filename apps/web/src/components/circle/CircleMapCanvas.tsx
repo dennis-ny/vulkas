@@ -9,7 +9,7 @@ import {
   type VolcanoMapDetail,
 } from "@/lib/radar-map-geo";
 import { cn } from "@/lib/utils";
-import { Crosshair, Info, MapPin, RefreshCw } from "lucide-react";
+import { Crosshair, Globe2, Info, MapPin, RefreshCw } from "lucide-react";
 import type * as maplibregl from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -217,6 +217,7 @@ export function CircleMapCanvas({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapLoadedRef = useRef(false);
   const initialFitDoneRef = useRef(false);
+  const catalogFitDoneRef = useRef(false);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const onViewportChangeRef = useRef(onViewportChange);
   onViewportChangeRef.current = onViewportChange;
@@ -243,16 +244,21 @@ export function CircleMapCanvas({
     };
   }, [fullBleed]);
 
+  const handleFitCatalog = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map || !catalogSummits?.length) return;
+    const { LngLatBounds } = await import("maplibre-gl");
+    if (map !== mapRef.current) return;
+    const bounds = new LngLatBounds();
+    for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
+    map.fitBounds(bounds, { padding: CATALOG_PADDING, maxZoom: 8, duration: 450 });
+  }, [catalogSummits]);
+
   const handleFitAll = useCallback(async () => {
     const map = mapRef.current;
     if (!map) return;
     const ml = await import("maplibre-gl");
     const bounds = new ml.LngLatBounds();
-    if (catalogSummits?.length) {
-      for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
-      map.fitBounds(bounds, { padding: CATALOG_PADDING, maxZoom: 8, duration: 450 });
-      return;
-    }
     let count = 0;
 
     if (volcano) {
@@ -280,15 +286,15 @@ export function CircleMapCanvas({
         maxZoom: 13,
         duration: 450,
       });
-    } else if (count === 1 && volcano) {
+    } else if (count === 1) {
       map.flyTo({
-        center: [volcano.lng, volcano.lat],
+        center: bounds.getCenter(),
         zoom: 11,
         padding,
         duration: 400,
       });
     }
-  }, [volcano, catalogSummits, fixedPins, members, getCameraPadding]);
+  }, [volcano, fixedPins, members, getCameraPadding]);
 
   useEffect(() => {
     let cancelled = false;
@@ -305,8 +311,8 @@ export function CircleMapCanvas({
           style: createOsmStyle(),
           center: pickedPoint
             ? [pickedPoint.lng, pickedPoint.lat]
-            : volcano && !catalogSummits ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
-          zoom: pickedPoint || (volcano && !catalogSummits) ? 11 : 4,
+            : volcano && (fitOnLoad || !catalogSummits) ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
+          zoom: pickedPoint || (volcano && (fitOnLoad || !catalogSummits)) ? 11 : 4,
           attributionControl: false,
         });
 
@@ -406,6 +412,7 @@ export function CircleMapCanvas({
       mapRef.current = null;
       mapLoadedRef.current = false;
       initialFitDoneRef.current = false;
+      catalogFitDoneRef.current = false;
     };
   }, [interactivePick]);
 
@@ -431,16 +438,7 @@ export function CircleMapCanvas({
             })),
           });
           map.setFilter("circle-summits", ["!=", ["get", "code"], volcano?.code ?? ""]);
-          if (!initialFitDoneRef.current && !pickedPoint) {
-            initialFitDoneRef.current = true;
-            const bounds = new ml.LngLatBounds();
-            for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
-            map.fitBounds(bounds, {
-              padding: CATALOG_PADDING,
-              maxZoom: 8,
-              duration: 0,
-            });
-          }
+
         }
 
         for (const m of markersRef.current) m.remove();
@@ -524,6 +522,15 @@ export function CircleMapCanvas({
           markersRef.current.push(mk);
           bounds.extend([pickedPoint.lng, pickedPoint.lat]);
           pointsCount += 1;
+        }
+
+        if (catalogSummits?.length && !catalogFitDoneRef.current) {
+          catalogFitDoneRef.current = true;
+          if (!pickedPoint && (!fitOnLoad || pointsCount === 0)) {
+            const catalogBounds = new ml.LngLatBounds();
+            for (const summit of catalogSummits) catalogBounds.extend([summit.lng, summit.lat]);
+            map.fitBounds(catalogBounds, { padding: CATALOG_PADDING, maxZoom: 8, duration: 0 });
+          }
         }
 
         // Jalankan fitBounds otomatis hanya sekali saat inisialisasi awal
@@ -649,15 +656,28 @@ export function CircleMapCanvas({
                 />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => void handleFitAll()}
-              aria-label={catalogSummits ? "Tampilkan semua gunung" : "Tampilkan semua keluarga"}
-              title={catalogSummits ? "Tampilkan semua gunung" : "Tampilkan semua keluarga"}
-              className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Crosshair className="size-5" aria-hidden="true" />
-            </button>
+            {Boolean(catalogSummits?.length) && (
+              <button
+                type="button"
+                onClick={() => void handleFitCatalog()}
+                aria-label="Tampilkan semua gunung"
+                title="Tampilkan semua gunung"
+                className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Globe2 className="size-5" aria-hidden="true" />
+              </button>
+            )}
+            {!interactivePick && (
+              <button
+                type="button"
+                onClick={() => void handleFitAll()}
+                aria-label="Tampilkan semua keluarga"
+                title="Tampilkan semua keluarga"
+                className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Crosshair className="size-5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 
@@ -671,14 +691,15 @@ export function CircleMapCanvas({
               />
               Radius larangan
             </span>
-            {catalogSummits ? (
+            {Boolean(catalogSummits?.length) && (
               <span className="inline-flex items-center gap-1">
                 <span className="inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-ink text-[8px] leading-none text-accent" aria-hidden="true">
                   ▲
                 </span>
                 Puncak gunung
               </span>
-            ) : !interactivePick && (
+            )}
+            {!interactivePick && (
               <>
                 <span className="inline-flex items-center gap-1">
                   <span
