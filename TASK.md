@@ -596,6 +596,10 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - [x] Uji dengan PostgreSQL terisolasi dan browser. Aktivasi database bersama terpisah.
 - [Panduan portal instansi](docs/dokumentasi-kode/06-rekomendasi-pic/portal-instansi.md)
 
+### - [x] PIC-12 — Peta penugasan instansi
+- **Branch** `dev`
+- Sinkronkan daftar tugas, titik kejadian, radius yang tersedia dan jarak GPS lokal. Pertahankan pembatasan akses instansi.
+
 ---
 
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)

@@ -1,3 +1,4 @@
+import { agencyLocation } from "../../pic/agency-location";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -60,6 +61,33 @@ export function createAgencyRoutes(db: PrismaClient = prisma) {
       include: { recommendation: true, tasks: { where: { agencyId: id } } },
       orderBy: { updatedAt: "desc" },
     });
+    const codes = [
+      ...new Set(
+        rows.flatMap(({ recommendation: r }) =>
+          r.volcanoCode ? [r.volcanoCode] : [],
+        ),
+      ),
+    ];
+    const volcanoes = codes.length
+      ? await db.volcano.findMany({
+          where: { code: { in: codes } },
+          select: {
+            code: true,
+            lat: true,
+            lng: true,
+            recommendations: {
+              select: {
+                source: true,
+                sourceRef: true,
+                extracted: true,
+                recommendation: true,
+                extractionStatus: true,
+              },
+            },
+          },
+        })
+      : [];
+    const catalog = new Map(volcanoes.map((v) => [v.code, v]));
     const history = await db.auditLog.findMany({
       where: {
         action: "agency_task",
@@ -113,6 +141,7 @@ export function createAgencyRoutes(db: PrismaClient = prisma) {
           history: byVersion.get(r.id + "@" + a.version) ?? [],
           title: r.title,
           location: r.location,
+          point: agencyLocation(r, catalog.get(r.volcanoCode ?? "")),
           official_status: r.officialStatus,
           fetched_at: r.fetchedAt,
           version: a.version,

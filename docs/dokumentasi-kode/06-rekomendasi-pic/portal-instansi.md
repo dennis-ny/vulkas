@@ -35,3 +35,13 @@ Perubahan penugasan oleh operator menghasilkan versi baru. Seluruh penerima meni
 [Migrasi](../../../apps/api/prisma/migrations/20261213000100_agency_tasks/migration.sql) diperlukan sebelum membuat akun instansi. Pastikan target database disetujui, periksa migrasi tertunda dengan `docker compose exec api bunx prisma migrate status`, lalu jalankan `docker compose exec api bunx prisma migrate deploy` pada target tersebut. Perbarui Prisma Client di container menggunakan `docker compose exec api bunx prisma generate` dan muat ulang proses API.
 
 [Tes integrasi](../../../apps/api/src/routes/operator/agency.test.ts) hanya berjalan pada database sementara di loopback container API dengan nama dan port yang dicantumkan dalam tes. Gunakan database kosong dengan migrasi terpasang. Pengujian membuat akun dan rekomendasi sintetis, memeriksa sesi, batas akses, tindakan serentak, perubahan kapasitas dan pergantian versi. Buang database uji setelah selesai.
+
+## Peta tugas
+
+Pilih kartu status untuk menyaring daftar dan marker sekaligus. **Lihat detail** membuka koordinat, tindak lanjut lengkap, rekomendasi resmi dan riwayat yang tersedia. Menu nama petugas di kanan atas menyediakan akses ke Portal Warga dan tombol keluar. Di desktop, klik kartu atau **Fokus lokasi** untuk memusatkan peta. Di ponsel gunakan **Peta** dan **Daftar tugas** pada navigasi bawah. Klik marker untuk melihat ringkasan dan **Lihat detail tugas** untuk kembali ke kartu. Jika beberapa tugas berbagi koordinat, klik marker berulang kali untuk berpindah tugas.
+
+- [Router instansi](../../../apps/api/src/routes/operator/agency.ts) menambahkan `point` pada setiap tugas yang berhak dibaca akun. Tidak ada permintaan radar warga.
+- [Pemilihan lokasi](../../../apps/api/src/pic/agency-location.ts) memakai pasangan koordinat laporan yang valid. Laporan VAR atau VEN dapat memakai titik katalog dengan kode gunung yang sama. Nilai `null` berarti tugas tetap tersedia di daftar tanpa marker.
+- Radius digambar dari `main_radius_km` hasil ekstraksi ketika jenis laporan, referensi dan teks rekomendasi cocok. Baca teks asli untuk rincian sektor dan batasan lain.
+- [Komponen peta](../../../apps/web/src/components/operator/AgencyTaskMap.tsx) memakai MapLibre dan tile OpenStreetMap. Warna menunjukkan prioritas internal atau penyelesaian tugas. Tautan Google Maps hanya menampilkan titik laporan nonvulkanik dan tidak menentukan rute evakuasi.
+- **Lokasi saya** meminta satu pembacaan GPS atas izin petugas. Jarak garis lurus dihitung di browser. Koordinat GPS tidak disimpan ke database atau dikirim ke API VULKAS. Penyedia tile menerima permintaan area peta yang dilihat. **Hapus lokasi saya** menghapus titik GPS dari tampilan dan memori halaman.

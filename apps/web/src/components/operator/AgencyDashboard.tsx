@@ -1,5 +1,26 @@
+import {
+  AgencyTaskMap,
+  distanceText,
+  type Position,
+  type TaskPoint,
+} from "./AgencyTaskMap";
 import { useCallback, useEffect, useState } from "react";
-import { Building2, LogOut, RefreshCw } from "lucide-react";
+import {
+  Building2,
+  ChevronDown,
+  UserCheck,
+  Clock3,
+  CircleCheck,
+  ClipboardList,
+  RotateCcw,
+  Map,
+  List,
+  Globe,
+  LogOut,
+  RefreshCw,
+  MapPin,
+  ExternalLink,
+} from "lucide-react";
 import {
   Button,
   Card,
@@ -13,18 +34,21 @@ import {
 import {
   formatDateTimeWibId,
   taskLabels,
+  PRIORITY_TAG_META,
+  type WorkPriority,
   type TaskState,
 } from "@/lib/operator-pic";
 
 type Action = Exclude<TaskState, "pending">;
-type Task = {
+export type Task = {
+  point: TaskPoint | null;
   id: string;
   title: string;
   location: string;
   official_status: string;
   fetched_at: string;
   version: number;
-  priority: string;
+  priority: WorkPriority;
   sla: string;
   primary: boolean;
   recommendation: string;
@@ -50,10 +74,10 @@ const actions: Record<TaskState, Action[]> = {
   returned: [],
 };
 const groups = [
-  { label: "Menunggu", states: ["pending"] },
-  { label: "Aktif", states: ["accepted", "in_progress"] },
-  { label: "Selesai", states: ["completed"] },
-  { label: "Dikembalikan", states: ["returned"] },
+  { label: "Menunggu", icon: Clock3, states: ["pending"] },
+  { label: "Aktif", icon: ClipboardList, states: ["accepted", "in_progress"] },
+  { label: "Selesai", icon: CircleCheck, states: ["completed"] },
+  { label: "Dikembalikan", icon: RotateCcw, states: ["returned"] },
 ];
 
 export function AgencyDashboard({
@@ -65,7 +89,38 @@ export function AgencyDashboard({
   onLogout: () => void;
   onUnauthorized: () => void;
 }) {
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [data, setData] = useState<Inbox | null>(null);
+  const [focusVersion, focus] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mobileMap, setMobileMap] = useState(false);
+  const [wide, setWide] = useState(false);
+  const [user, setUser] = useState<Position | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  function openDetail(id: string) {
+    setExpanded(id);
+    setMobileMap(false);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("agency-card-" + id)
+        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
+  }
+  const selectMarker = useCallback((id: string) => {
+    setSelected(id || null);
+    if (id && window.matchMedia("(min-width: 1024px)").matches) {
+      document
+        .getElementById("agency-card-" + id)
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, []);
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -117,6 +172,8 @@ export function AgencyDashboard({
         throw new Error(body.message);
       setChoice(null);
       if (res.ok) {
+        setSelected(task.id);
+        setExpanded(task.id);
         setTab(groups.findIndex((g) => g.states.includes(action)));
         setMessage(task.title + " · " + taskLabels[action]);
       }
@@ -137,34 +194,80 @@ export function AgencyDashboard({
   const used = buckets[1]!.length;
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 md:py-10">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-2 text-xs font-bold text-primary">
-              <Building2 className="size-4" /> VULKAS · Portal Instansi
-            </p>
-            <h1 className="mt-2 text-2xl font-extrabold">
-              {data?.agency.name ?? "Penugasan instansi"}
-            </h1>
-            <p className="text-sm text-muted-foreground">{displayName}</p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                setMessage("");
-                void load();
-              }}
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border bg-card px-4 text-ink">
+        <a
+          href="/operator"
+          className="inline-flex shrink-0 items-center gap-2.5"
+        >
+          <img
+            src="/Vulkas-logo.png"
+            alt="VULKAS"
+            className="h-4 w-auto sm:h-6"
+          />
+          <span className="hidden border-l border-border pl-2.5 text-xs font-bold text-muted-foreground sm:inline">
+            Portal Instansi
+          </span>
+        </a>
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="size-9 p-0 sm:w-auto sm:px-3"
+            aria-label="Muat ulang"
+            disabled={busy}
+            onClick={() => {
+              setMessage("");
+              void load();
+            }}
+          >
+            <RefreshCw className={busy ? "animate-spin" : ""} />
+            <span className="hidden sm:inline">Muat ulang</span>
+          </Button>
+          <div
+            className="relative min-w-0"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setAccountOpen(false);
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                setAccountOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              className="inline-flex h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-primary/25 bg-secondary px-3 text-xs font-bold text-ink hover:bg-secondary/70"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((v) => !v)}
             >
-              <RefreshCw className={busy ? "animate-spin" : ""} /> Muat ulang
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onLogout}>
-              <LogOut /> Keluar
-            </Button>
+              <UserCheck className="size-4 shrink-0 text-primary" />
+              <span className="max-w-40 truncate">{displayName}</span>
+              <ChevronDown className="size-4 shrink-0" />
+            </button>
+            {accountOpen && (
+              <div className="absolute right-0 top-11 w-56 space-y-1 rounded-[24px] border border-border bg-card p-2 text-xs font-bold shadow-floating">
+                <p className="break-words border-b border-border px-3 py-2 text-muted-foreground">
+                  {data?.agency.name}
+                </p>
+                <a
+                  href="/"
+                  className="flex items-center gap-2 rounded-full px-3 py-2.5 hover:bg-muted"
+                >
+                  <Globe className="size-4 text-primary" />
+                  Portal Warga
+                </a>
+                <button
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-full px-3 py-2.5 hover:bg-destructive-soft"
+                  onClick={onLogout}
+                >
+                  <LogOut className="size-4 text-destructive" />
+                  Keluar
+                </button>
+              </div>
+            )}
           </div>
-        </header>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[1440px] space-y-4 px-3 pb-28 pt-4 md:px-6 lg:pb-6 lg:pt-5">
         {error && !choice && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -178,146 +281,346 @@ export function AgencyDashboard({
         {!data && busy && <p role="status">Memuat tugas…</p>}
         {data && (
           <>
-            <section className="rounded-[24px] bg-ink p-5 text-white">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-bold">Kapasitas penugasan</h2>
-                <span className="text-xl font-extrabold">
-                  {used} / {data.agency.capacity}
-                </span>
+            <section className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                  <Building2 className="size-4 text-primary" />
+                  {data.agency.name}
+                </p>
+                <h1 className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">
+                  Penugasan Instansi
+                </h1>
               </div>
-              <div className="my-3 h-2 overflow-hidden rounded-full bg-white/20">
+              <div
+                className="w-full sm:w-64"
+                title="Jumlah tugas diterima dan sedang diproses, termasuk tugas pendukung"
+              >
+                <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+                  <span>
+                    {used > data.agency.capacity
+                      ? "Kapasitas terlampaui"
+                      : "Kapasitas penugasan"}
+                  </span>
+                  <span>
+                    {used} / {data.agency.capacity}
+                  </span>
+                </div>
                 <div
-                  className="h-full rounded-full bg-accent"
-                  style={{
-                    width:
-                      Math.min(
-                        100,
-                        (used / Math.max(1, data.agency.capacity)) * 100,
-                      ) + "%",
-                  }}
-                />
+                  className="h-2 overflow-hidden rounded-full bg-secondary"
+                  role="meter"
+                  aria-label="Tugas aktif"
+                  aria-valuenow={Math.min(used, data.agency.capacity)}
+                  aria-valuemax={data.agency.capacity}
+                  aria-valuemin={0}
+                >
+                  <div
+                    className={
+                      used > data.agency.capacity
+                        ? "h-full bg-destructive"
+                        : "h-full rounded-full bg-primary"
+                    }
+                    style={{
+                      width:
+                        Math.min(
+                          100,
+                          (used / Math.max(data.agency.capacity, 1)) * 100,
+                        ) + "%",
+                    }}
+                  />
+                </div>
               </div>
-              <p className="text-xs">
-                {used > data.agency.capacity ? "Kapasitas terlampaui. " : ""}
-                Mencakup tugas utama dan pendukung yang diterima atau sedang
-                diproses.
-              </p>
             </section>
             <nav
               aria-label="Status tugas"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
             >
-              {groups.map((group, i) => (
-                <Button
-                  key={group.label}
-                  size="sm"
-                  variant={tab === i ? "primary" : "secondary"}
+              {groups.map(({ label, icon: Icon }, i) => (
+                <button
+                  key={label}
+                  type="button"
                   aria-pressed={tab === i}
-                  onClick={() => setTab(i)}
+                  onClick={() => {
+                    setTab(i);
+                    setSelected(null);
+                    setExpanded(null);
+                  }}
+                  className={`flex min-w-0 cursor-pointer items-center justify-between gap-1 rounded-[20px] border px-3 py-3 text-left font-bold transition-colors sm:px-4 sm:py-4 ${tab === i ? "border-primary bg-primary text-white" : "border-border bg-card text-ink hover:border-primary/50"}`}
                 >
-                  {group.label} · {buckets[i]!.length}
-                </Button>
+                  <span className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                    <Icon
+                      className={`hidden size-5 shrink-0 sm:block ${tab === i ? "text-white" : "text-primary"}`}
+                    />
+                    {label}
+                  </span>
+                  <span className="text-lg font-extrabold leading-none sm:text-2xl">
+                    {buckets[i]!.length}
+                  </span>
+                </button>
               ))}
             </nav>
-            {!buckets[tab]?.length && (
-              <Card className="p-8 text-center text-sm text-muted-foreground">
-                Belum ada tugas dalam daftar ini.
-              </Card>
-            )}
-            {buckets[tab]?.map((task) => (
-              <Card
-                key={task.id + task.version}
-                className="space-y-4 break-words p-5"
+            <nav
+              aria-label="Tampilan tugas"
+              className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-md gap-1 rounded-full bg-ink p-1.5 shadow-floating lg:hidden"
+            >
+              {[
+                { label: "Daftar tugas", icon: List },
+                { label: "Peta", icon: Map },
+              ].map(({ label, icon: Icon }, i) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={mobileMap === Boolean(i)}
+                  onClick={() => {
+                    setMobileMap(Boolean(i));
+                    window.scrollTo({ top: 0 });
+                  }}
+                  className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full text-xs font-extrabold ${mobileMap === Boolean(i) ? "bg-accent text-ink" : "text-white"}`}
+                >
+                  <Icon className="size-4" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <div
+                className={
+                  mobileMap ? "hidden lg:block lg:space-y-3" : "space-y-4"
+                }
               >
-                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                  <span className="rounded-full bg-secondary px-3 py-1 text-primary">
-                    {taskLabels[task.status]}
-                  </span>
-                  <span>{task.primary ? "PIC utama" : "Pendukung"}</span>
-                  <span className="ml-auto">Prioritas {task.priority}</span>
-                </div>
-                <div>
-                  <h2 className="text-lg font-extrabold">{task.title}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {task.location} · {task.official_status}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold">
-                    Target waktu tindak lanjut · {task.sla}
-                  </p>
-                </div>
-                {!!task.actions.length && (
-                  <div className="space-y-2 text-sm">
-                    <h3 className="font-bold">Tindak lanjut instansi Anda</h3>
-                    <ul className="list-disc space-y-1 pl-5">
-                      {task.actions.map((text, i) => (
-                        <li key={i}>{text}</li>
-                      ))}
-                    </ul>
-                  </div>
+                {!buckets[tab]?.length && (
+                  <Card className="p-8 text-center text-sm text-muted-foreground">
+                    Belum ada tugas dalam daftar ini.
+                  </Card>
                 )}
-                <details open={!task.actions.length} className="text-sm">
-                  <summary className="cursor-pointer font-bold text-primary">
-                    Rekomendasi resmi
-                  </summary>
-                  <p className="mt-2 whitespace-pre-line">
-                    {task.recommendation}
-                  </p>
-                </details>
-                {task.updated_at && (
-                  <div className="rounded-[24px] bg-muted p-4 text-sm">
-                    <p className="text-xs font-bold">
-                      {taskLabels[task.status]} ·{" "}
-                      {formatDateTimeWibId(task.updated_at)}
+                {buckets[tab]?.map((task, index) => (
+                  <Card
+                    key={task.id + task.version}
+                    id={"agency-card-" + task.id}
+                    onClick={(e) => {
+                      if (
+                        task.point &&
+                        !(e.target as Element).closest("button,a,details")
+                      ) {
+                        setSelected(task.id);
+                        focus((x) => x + 1);
+                      }
+                    }}
+                    className={`scroll-mt-20 space-y-3 break-words border border-border p-4 sm:p-5 ${selected === task.id ? "ring-2 ring-primary" : ""} ${task.point ? "cursor-pointer" : ""}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="grid size-6 place-items-center rounded-full bg-ink text-white">
+                          {index + 1}
+                        </span>
+                        {task.primary ? "PIC utama" : "Pendukung"}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-tint-blue px-2.5 py-1 text-[11px]">
+                        <span
+                          className={`size-2 rounded-full ${PRIORITY_TAG_META[task.priority].dotClass}`}
+                        />
+                        {PRIORITY_TAG_META[task.priority].label}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <h2 className="text-base font-extrabold leading-snug">
+                        {task.title}
+                      </h2>
+                      <p className="flex items-start gap-1 text-xs font-semibold text-muted-foreground">
+                        <MapPin className="size-4 shrink-0" />
+                        {task.location || "Lokasi belum tersedia"}
+                        {user &&
+                          task.point &&
+                          " · " + distanceText(user, task.point)}
+                      </p>
+                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        <span>{task.official_status}</span>
+                        <span className="text-primary">
+                          {taskLabels[task.status]}
+                        </span>
+                      </p>
+                    </div>
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                      <Clock3 className="size-4 shrink-0" />
+                      Target waktu · {task.sla}
                     </p>
-                    {task.note && (
-                      <p className="mt-2 whitespace-pre-line">{task.note}</p>
+                    {expanded !== task.id && (
+                      <p className="line-clamp-2 text-[13px] leading-relaxed">
+                        {task.actions[0] || task.recommendation}
+                      </p>
                     )}
-                  </div>
-                )}
-                {task.history.length > 0 && (
-                  <details className="text-sm">
-                    <summary className="cursor-pointer font-bold text-primary">
-                      Riwayat instansi ({task.history.length})
-                    </summary>
-                    <ol className="mt-3 max-h-56 space-y-3 overflow-y-auto">
-                      {task.history.map((entry, i) => (
-                        <li key={i}>
-                          <p className="font-bold">
-                            {taskLabels[entry.status]} · {entry.actor}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDateTimeWibId(entry.at)}
-                          </p>
-                          {entry.note && (
-                            <p className="whitespace-pre-line">{entry.note}</p>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  </details>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Sumber: MAGMA Indonesia, PVMBG · diperbarui{" "}
-                  {formatDateTimeWibId(task.fetched_at)}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {actions[task.status].map((action, i) => (
-                    <Button
-                      key={action}
-                      variant={i === 0 ? "primary" : "outline"}
-                      disabled={busy}
-                      onClick={() => {
-                        setNote("");
-                        setError("");
-                        setChoice({ task, action });
-                      }}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {task.point ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="text-xs"
+                          onClick={() => {
+                            setSelected(task.id);
+                            focus((x) => x + 1);
+                            if (!wide) setMobileMap(true);
+                            requestAnimationFrame(() =>
+                              document
+                                .getElementById("agency-map")
+                                ?.scrollIntoView({ block: "nearest" }),
+                            );
+                          }}
+                        >
+                          <MapPin />
+                          Fokus lokasi
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Koordinat belum tersedia
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        aria-expanded={expanded === task.id}
+                        aria-controls={"task-details-" + task.id}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-extrabold text-primary"
+                        onClick={() => {
+                          if (expanded === task.id) setExpanded(null);
+                          else {
+                            setExpanded(task.id);
+                            if (task.point) setSelected(task.id);
+                          }
+                        }}
+                      >
+                        {expanded === task.id ? "Tutup detail" : "Lihat detail"}
+                        <ChevronDown
+                          className={`size-4 ${expanded === task.id ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    </div>
+                    <div
+                      id={"task-details-" + task.id}
+                      hidden={expanded !== task.id}
+                      className="space-y-3 border-t border-border pt-3"
                     >
-                      {labels[action]}
-                    </Button>
-                  ))}
+                      {task.point && (
+                        <div className="space-y-1 rounded-2xl bg-muted p-3 text-xs">
+                          <p className="font-semibold">
+                            {task.point.from_catalog
+                              ? "Titik referensi gunung"
+                              : "Koordinat laporan"}{" "}
+                            · {task.point.lat.toFixed(5)},{" "}
+                            {task.point.lng.toFixed(5)}
+                          </p>
+                          {task.point.radius_km && (
+                            <p>Radius rekomendasi {task.point.radius_km} km</p>
+                          )}
+                          {!task.point.volcanic && (
+                            <a
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-primary"
+                              href={`https://www.google.com/maps/search/?api=1&query=${task.point.lat},${task.point.lng}`}
+                            >
+                              Buka Google Maps{" "}
+                              <ExternalLink className="size-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {!!task.actions.length && (
+                        <div className="space-y-2 text-sm">
+                          <h3 className="font-bold">
+                            Tindak lanjut instansi Anda
+                          </h3>
+                          <ul className="list-disc space-y-1 pl-5">
+                            {task.actions.map((text, i) => (
+                              <li key={i}>{text}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <details open={!task.actions.length} className="text-sm">
+                        <summary className="cursor-pointer font-bold text-primary">
+                          Rekomendasi resmi
+                        </summary>
+                        <p className="mt-2 whitespace-pre-line">
+                          {task.recommendation}
+                        </p>
+                      </details>
+                      {task.updated_at && (
+                        <div className="rounded-[24px] bg-muted p-4 text-sm">
+                          <p className="text-xs font-bold">
+                            {taskLabels[task.status]} ·{" "}
+                            {formatDateTimeWibId(task.updated_at)}
+                          </p>
+                          {task.note && (
+                            <p className="mt-2 whitespace-pre-line">
+                              {task.note}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {task.history.length > 0 && (
+                        <details className="text-sm">
+                          <summary className="cursor-pointer font-bold text-primary">
+                            Riwayat instansi ({task.history.length})
+                          </summary>
+                          <ol className="mt-3 max-h-56 space-y-3 overflow-y-auto">
+                            {task.history.map((entry, i) => (
+                              <li key={i}>
+                                <p className="font-bold">
+                                  {taskLabels[entry.status]} · {entry.actor}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {formatDateTimeWibId(entry.at)}
+                                </p>
+                                {entry.note && (
+                                  <p className="whitespace-pre-line">
+                                    {entry.note}
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Sumber: MAGMA Indonesia, PVMBG · diperbarui{" "}
+                      {formatDateTimeWibId(task.fetched_at)}
+                    </p>
+                    <div className="flex flex-wrap gap-2 empty:hidden">
+                      {actions[task.status].map((action, i) => (
+                        <Button
+                          key={action}
+                          className="min-h-11 flex-1 text-xs sm:min-h-9"
+                          variant={i === 0 ? "primary" : "outline"}
+                          disabled={busy}
+                          onClick={() => {
+                            setNote("");
+                            setError("");
+                            setChoice({ task, action });
+                          }}
+                        >
+                          {labels[action]}
+                        </Button>
+                      ))}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+              {(wide || mobileMap) && (
+                <div
+                  id="agency-map"
+                  className="min-w-0 lg:sticky lg:top-[72px]"
+                >
+                  <AgencyTaskMap
+                    focusVersion={focusVersion}
+                    tasks={buckets[tab] ?? []}
+                    selected={selected}
+                    onSelect={selectMarker}
+                    onDetail={openDetail}
+                    user={user}
+                    onUser={setUser}
+                  />
                 </div>
-              </Card>
-            ))}
+              )}
+            </div>
           </>
         )}
         <footer className="space-y-1 text-xs text-muted-foreground">

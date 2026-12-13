@@ -1,3 +1,4 @@
+import { createOsmStyle } from "@/lib/osm-style";
 import type { VulnerabilityCategory } from "@vulkas/shared";
 import {
   Loader2,
@@ -36,29 +37,6 @@ export interface CitizenMyRiskMapProps {
 }
 
 const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru fallback
-
-function createOsmStyle(): maplibregl.StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      osm: {
-        type: "raster",
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-        tileSize: 256,
-        attribution: "© OpenStreetMap contributors",
-      },
-    },
-    layers: [
-      {
-        id: "osm-tiles",
-        type: "raster",
-        source: "osm",
-        minzoom: 0,
-        maxzoom: 19,
-      },
-    ],
-  };
-}
 
 function createSummitMarkerElement(name: string, statusLabel: string): HTMLElement {
   const wrap = document.createElement("div");
