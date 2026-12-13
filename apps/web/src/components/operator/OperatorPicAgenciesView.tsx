@@ -29,6 +29,7 @@ import {
 import {
   addKeywordChip,
   createOperatorAgency,
+  deleteOperatorAgency,
   fetchOperatorAgencies,
   type PicAgencyItem,
   updateOperatorAgency,
@@ -86,6 +87,8 @@ export function OperatorPicAgenciesView({
     null,
   );
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PicAgencyItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadAgencies = useCallback(
     async (isManualRefresh = false) => {
@@ -265,6 +268,30 @@ export function OperatorPicAgenciesView({
     void executeToggleActive(agency, checked);
   };
 
+  const handleDeleteAgency = async (agency: PicAgencyItem) => {
+    setDeletingId(agency.id);
+    try {
+      const res = await deleteOperatorAgency(agency.id);
+      if (!res.ok) {
+        if (res.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        toast.error(res.message);
+        return;
+      }
+      toast.success(
+        res.data.deleted
+          ? `Instansi "${agency.name}" berhasil dihapus.`
+          : `Instansi "${agency.name}" dinonaktifkan karena sudah dipakai di penugasan.`,
+      );
+      setDeleteTarget(null);
+      await loadAgencies(true);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const activeCount = agencies.filter((a) => a.active).length;
 
   return (
@@ -276,7 +303,7 @@ export function OperatorPicAgenciesView({
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin
-              ? "Kelola mandat, kata kunci pencocokan, kapasitas maksimal, dan status aktif instansi. Instansi tidak dapat dihapus agar riwayat penugasan tetap utuh."
+              ? "Kelola mandat, kata kunci pencocokan, kapasitas maksimal, dan status aktif instansi. Untuk memberikan akses, buka Kelola Akun lalu pilih Tambah akun."
               : "Daftar instansi penanggung jawab koordinasi kebencanaan (mode baca-saja)."}
           </p>
         </div>
@@ -433,7 +460,7 @@ export function OperatorPicAgenciesView({
                 </div>
 
                 {isAdmin && (
-                  <div className="flex justify-end border-t border-border/70 pt-3">
+                  <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
                     <Button
                       type="button"
                       variant="outline"
@@ -442,6 +469,15 @@ export function OperatorPicAgenciesView({
                     >
                       <Pencil className="size-3.5" aria-hidden="true" />
                       <span>Ubah</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={deletingId === agency.id}
+                      onClick={() => setDeleteTarget(agency)}
+                    >
+                      <span>Hapus</span>
                     </Button>
                   </div>
                 )}
@@ -467,6 +503,7 @@ export function OperatorPicAgenciesView({
               <DialogDescription>
                 Kata kunci mandat dipakai aturan lokal dan AI untuk mencocokkan
                 poin rekomendasi. Perubahan berlaku untuk usulan berikutnya.
+                {!editingAgency && " Menambah instansi tidak otomatis membuat akun petugas."}
               </DialogDescription>
             </DialogHeader>
 
@@ -724,6 +761,54 @@ export function OperatorPicAgenciesView({
                   />
                 )}
                 <span>Ya, Nonaktifkan</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Dialog konfirmasi hapus instansi */}
+      {isAdmin && (
+        <Dialog
+          open={Boolean(deleteTarget)}
+          onOpenChange={(open) => {
+            if (!open && !deletingId) setDeleteTarget(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Hapus Instansi?</DialogTitle>
+              <DialogDescription>
+                Instansi{" "}
+                <strong className="text-foreground">
+                  {deleteTarget?.name}
+                </strong>{" "}
+                akan dihapus permanen jika belum pernah dipakai pada penugasan,
+                atau dinonaktifkan jika sudah memiliki riwayat penugasan.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+                disabled={Boolean(deletingId)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => deleteTarget && void handleDeleteAgency(deleteTarget)}
+                disabled={Boolean(deletingId)}
+              >
+                {deletingId && (
+                  <Loader2
+                    className="size-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Ya, Hapus</span>
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -364,6 +364,7 @@ model SafetyStatus {
 enum OperatorRole {
   admin
   operator
+  instansi
 }
 
 enum RecommendationCategory {
@@ -402,6 +403,7 @@ model Operator {
   lastSeenAt   DateTime?    @map("last_seen_at")
   createdAt    DateTime     @default(now()) @map("created_at")
 
+  agencyAccount     AgencyAccount?
   sessions          OperatorSession[]
   approvedAssigns   Assignment[]      @relation("ApprovedByOp")
   updatedAssigns    Assignment[]      @relation("UpdatedByOp")
@@ -436,6 +438,8 @@ model Agency {
   active      Boolean  @default(true)
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  accounts AgencyAccount[]
+  tasks AgencyTask[]
   primaryAssignments Assignment[]
 
   @@map("agencies")
@@ -476,6 +480,7 @@ model Recommendation {
 }
 
 model Assignment {
+  tasks AgencyTask[]
   recommendationId String           @id @map("recommendation_id")
   status           AssignmentStatus @default(proposed)
   origin           AssignmentOrigin
@@ -539,4 +544,27 @@ model LlmUsage {
 
   @@id([day, provider])
   @@map("llm_usage")
+}
+
+model AgencyAccount {
+  operatorId String @id @map("operator_id") @db.Uuid
+  agencyId String @map("agency_id")
+  operator Operator @relation(fields: [operatorId], references: [id], onDelete: Cascade)
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  @@index([agencyId])
+  @@map("agency_accounts")
+}
+
+model AgencyTask {
+  recommendationId String @map("recommendation_id")
+  version Int
+  agencyId String @map("agency_id")
+  status String
+  note String @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+  assignment Assignment @relation(fields: [recommendationId], references: [recommendationId], onDelete: Cascade)
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  @@id([recommendationId, version, agencyId])
+  @@index([agencyId, status])
+  @@map("agency_tasks")
 }

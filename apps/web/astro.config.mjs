@@ -29,6 +29,8 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), rewriteJoinInvitePlugin()],
+    // Siapkan modul peta sebelum portal memuatnya lewat dynamic import.
+    optimizeDeps: { include: ["maplibre-gl"] },
     ssr: {
       // Mencegah Vite 6 SSR module-runner di Bun meng-inline file CJS React runtime
       external: [
@@ -40,6 +42,7 @@ export default defineConfig({
       ],
     },
     server: {
+      allowedHosts: [".trycloudflare.com"],
       proxy: {
         "/api": {
           target: apiProxyTarget,

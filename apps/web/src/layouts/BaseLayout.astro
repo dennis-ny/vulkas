@@ -18,11 +18,37 @@ const {
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <meta name="description" content={description} />
+    <meta name="theme-color" content="#0F0B2C" />
+    <link rel="icon" type="image/png" href="/Vulkas-ikon.png" />
+    <link rel="apple-touch-icon" href="/icons/vulkas-192.png" />
     <title>{title}</title>
+    <slot name="head" />
   </head>
   <body class={bodyClass}>
     <slot />
+    <script is:inline>
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+      });
+      if (
+        window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === "function" &&
+        window.Capacitor.isNativePlatform()
+      ) {
+        document.documentElement.classList.add("capacitor-native");
+      }
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+            /* Service Worker opsional jika browser memblokir */
+          });
+        });
+      }
+    </script>
   </body>
 </html>

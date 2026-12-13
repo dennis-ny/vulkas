@@ -8,8 +8,9 @@ import {
   OFFICIAL_ATTRIBUTION,
   pinLabelSchema,
   safetyStatusSchema,
+  VOLCANO_LEVEL_LABELS,
 } from "@vulkas/shared";
-import type { Context, Hono } from "hono";
+import type { Context, Hono, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { buildSources } from "../../magma/sources";
 import {
@@ -18,6 +19,7 @@ import {
   type RiskProfile,
 } from "../../risk";
 import {
+  EMERGENCY_DURATION_DAYS,
   MAX_FIXED_PINS,
   type CircleStateSnapshot,
   type CircleStateStore,
@@ -56,13 +58,6 @@ const checkinBodySchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("pin"),
       pin_id: idParamSchema,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal("with_member"),
-      member_id: idParamSchema,
-      with_member_id: idParamSchema,
     })
     .strict(),
 ]);
@@ -161,6 +156,28 @@ function formatWibDateTime(date: Date): string {
   }
 }
 
+function formatWibDate(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function formatWibDateStr(raw: string): string {
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())
+    ? `${raw.trim()}T00:00:00+07:00`
+    : raw;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return formatWibDate(parsed);
+}
+
 function formatWibTime(date: Date): string {
   try {
     return new Intl.DateTimeFormat("id-ID", {
@@ -202,27 +219,13 @@ function buildStateAndShareText(
 
   const membersOut = snap.members.map((m) => {
     const loc: LastLocationRecord | null = m.lastLocation;
-    let resolvedLat: number | null = loc?.lat ?? null;
-    let resolvedLng: number | null = loc?.lng ?? null;
-    let effectiveRecordedAt: Date | null = loc?.recordedAt ?? null;
-    let withMemberName: string | null = null;
-    let pinLabel: string | null = null;
-
-    if (loc?.source === "with_member" && loc.withMemberId) {
-      const host = memberById.get(loc.withMemberId);
-      withMemberName = host?.nickname ?? null;
-      if (
-        host?.lastLocation &&
-        host.lastLocation.lat !== null &&
-        host.lastLocation.lng !== null
-      ) {
-        resolvedLat = host.lastLocation.lat;
-        resolvedLng = host.lastLocation.lng;
-        effectiveRecordedAt = host.lastLocation.recordedAt;
-      }
-    } else if (loc?.source === "pin" && loc.pinId) {
-      pinLabel = pinById.get(loc.pinId)?.label ?? null;
-    }
+    const resolvedLat: number | null = loc?.lat ?? null;
+    const resolvedLng: number | null = loc?.lng ?? null;
+    const effectiveRecordedAt: Date | null = loc?.recordedAt ?? null;
+    const pinLabel: string | null =
+      loc?.source === "pin" && loc.pinId
+        ? (pinById.get(loc.pinId)?.label ?? null)
+        : null;
 
     const locationAgeMs = effectiveRecordedAt
       ? Math.max(0, nowMs - effectiveRecordedAt.getTime())
@@ -242,9 +245,8 @@ function buildStateAndShareText(
         },
         {
           nickname: m.nickname,
-          source: loc?.source ?? "gps",
+          source: loc?.source === "pin" ? "pin" : "gps",
           pinLabel,
-          withMemberName,
           locationAgeMs,
         },
       );
@@ -270,14 +272,12 @@ function buildStateAndShareText(
       last_seen_at: m.lastSeenAt.toISOString(),
       location: loc
         ? {
-            source: loc.source,
+            source: loc.source === "pin" ? ("pin" as const) : ("gps" as const),
             lat: resolvedLat,
             lng: resolvedLng,
             accuracy_m: loc.accuracyM,
             pin_id: loc.pinId,
             pin_label: pinLabel,
-            with_member_id: loc.withMemberId,
-            with_member_name: withMemberName,
             recorded_at: loc.recordedAt.toISOString(),
             age_ms: locationAgeMs,
             stale_24h:
@@ -322,6 +322,18 @@ function buildStateAndShareText(
       null
     : null;
 
+  const emergencyStartedAt = snap.circle.emergencyUntil
+    ? new Date(snap.circle.emergencyUntil.getTime() - EMERGENCY_DURATION_DAYS * 86_400_000)
+    : null;
+  const levelSince = emergencyVolcano?.statusSince ?? emergencyStartedAt;
+  const radarIncidentRef =
+    emergencyStartedAt && levelSince &&
+    emergencyVolcano?.statusLevel === 4 &&
+    snap.circle.emergencyReason === `Status naik ke ${VOLCANO_LEVEL_LABELS[4]}` &&
+    levelSince <= emergencyStartedAt
+      ? `LIVE-L4-${emergencyVolcano.code}-${levelSince.toISOString().slice(0, 10)}`
+      : null;
+
   const adminCount = snap.members.filter((m) => m.role === "admin").length;
   const sources = buildSources({
     updatedAt: latestDataAt ?? nowDate,
@@ -347,7 +359,35 @@ function buildStateAndShareText(
       lines.push(`• ${m.nickname} — Lokasi belum dibagikan`);
     }
   }
-  lines.push(`Sumber: ${OFFICIAL_ATTRIBUTION.provider}`);
+
+  const primaryRisk =
+    membersOut.find((m) => m.risk_profile?.volcano)?.risk_profile ??
+    pinsOut.find((p) => p.risk_profile?.volcano)?.risk_profile ??
+    null;
+
+  if (emergencyVolcano) {
+    const sincePart = emergencyVolcano.statusSince
+      ? ` sejak ${formatWibDate(emergencyVolcano.statusSince)}`
+      : "";
+    const recPart = emergencyVolcano.latestRecommendation
+      ? `; rekomendasi ${emergencyVolcano.latestRecommendation.source} ${formatWibDate(emergencyVolcano.latestRecommendation.publishedAt)}`
+      : "";
+    lines.push(
+      `Sumber: ${OFFICIAL_ATTRIBUTION.provider} — G. ${emergencyVolcano.name} ${emergencyVolcano.statusLabel ?? `Level ${emergencyVolcano.statusLevel}`}${sincePart}${recPart}.`,
+    );
+  } else if (primaryRisk?.volcano) {
+    const sincePart = primaryRisk.volcano.status_since
+      ? ` sejak ${formatWibDateStr(primaryRisk.volcano.status_since)}`
+      : "";
+    const recPart = primaryRisk.recommendation
+      ? `; rekomendasi ${primaryRisk.recommendation.source} ${formatWibDateStr(primaryRisk.recommendation.published_at)}`
+      : "";
+    lines.push(
+      `Sumber: ${OFFICIAL_ATTRIBUTION.provider} — G. ${primaryRisk.volcano.name} ${primaryRisk.volcano.status_label}${sincePart}${recPart}.`,
+    );
+  } else {
+    lines.push(`Sumber: ${OFFICIAL_ATTRIBUTION.provider}`);
+  }
   lines.push(OFFICIAL_ATTRIBUTION.disclaimer);
 
   const payload = {
@@ -371,6 +411,7 @@ function buildStateAndShareText(
           volcano_code: snap.circle.emergencyVolcanoCode,
           volcano_name: emergencyVolcano?.name ?? snap.circle.emergencyVolcanoCode,
           reason: snap.circle.emergencyReason,
+          radar_incident_ref: radarIncidentRef,
           banner_text: `Aktivitas G. ${emergencyVolcano?.name ?? snap.circle.emergencyVolcanoCode ?? "terdekat"} meningkat (${snap.circle.emergencyReason ?? "peringatan"}). Buka aplikasi dan laporkan kondisi Anda.`,
         }
       : {
@@ -414,14 +455,27 @@ export interface RegisterCircleStateRoutesDeps {
     | { ok: true; session: { id: string }; member: MemberRecord }
     | { ok: false; response: Response }
   >;
+  stateRateLimiter?: MiddlewareHandler;
+  memberActionRateLimiter?: MiddlewareHandler;
 }
+
+const noopMiddleware: MiddlewareHandler = async (_c, next) => {
+  await next();
+};
 
 export function registerCircleStateRoutes(
   router: Hono,
   deps: RegisterCircleStateRoutesDeps,
 ) {
-  const { stateStore, geohazardCache, now, locationRateLimitMs, requireActiveMember } =
-    deps;
+  const {
+    stateStore,
+    geohazardCache,
+    now,
+    locationRateLimitMs,
+    requireActiveMember,
+    stateRateLimiter = noopMiddleware,
+    memberActionRateLimiter = noopMiddleware,
+  } = deps;
 
   const lastLocationBySession = new Map<string, number>();
 
@@ -485,7 +539,7 @@ export function registerCircleStateRoutes(
     },
   );
 
-  // ── POST /api/circles/checkin (gps | pin | with_member) ──────────────
+  // ── POST /api/circles/checkin (gps | pin) ────────────────────────────
   router.post(
     "/checkin",
     zValidator("json", checkinBodySchema, validationError),
@@ -535,78 +589,31 @@ export function registerCircleStateRoutes(
         return c.body(null, 204);
       }
 
-      if (body.type === "pin") {
-        const pin = await stateStore.getFixedPin(
-          auth.member.circleId,
-          body.pin_id,
-        );
-        if (!pin) {
-          return c.json(
-            { error: "NOT_FOUND", message: "Titik tetap tidak ditemukan." },
-            404,
-          );
-        }
-
-        await stateStore.upsertMemberLocation({
-          circleId: auth.member.circleId,
-          memberId: auth.member.id,
-          source: "pin",
-          lat: pin.lat,
-          lng: pin.lng,
-          accuracyM: null,
-          pinId: pin.id,
-          withMemberId: null,
-          reportedBy: auth.member.id,
-          recordedAt: nowDate,
-        });
-        await ensureGeohazardWithTimeout(geohazardCache, pin.lat, pin.lng);
-        return c.body(null, 204);
-      }
-
-      // type === 'with_member'
-      if (body.with_member_id !== auth.member.id) {
-        return c.json(
-          {
-            error: "VALIDATION_ERROR",
-            message:
-              "Nilai with_member_id harus sama dengan anggota pelapor saat ini.",
-          },
-          400,
-        );
-      }
-      if (body.member_id === auth.member.id) {
-        return c.json(
-          {
-            error: "VALIDATION_ERROR",
-            message: "Pilih anggota lain untuk ditandai bersama Anda.",
-          },
-          400,
-        );
-      }
-
-      const exists = await stateStore.memberExistsInCircle(
+      // body.type === "pin"
+      const pin = await stateStore.getFixedPin(
         auth.member.circleId,
-        body.member_id,
+        body.pin_id,
       );
-      if (!exists) {
+      if (!pin) {
         return c.json(
-          { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+          { error: "NOT_FOUND", message: "Titik tetap tidak ditemukan." },
           404,
         );
       }
 
       await stateStore.upsertMemberLocation({
         circleId: auth.member.circleId,
-        memberId: body.member_id,
-        source: "with_member",
-        lat: null,
-        lng: null,
+        memberId: auth.member.id,
+        source: "pin",
+        lat: pin.lat,
+        lng: pin.lng,
         accuracyM: null,
-        pinId: null,
-        withMemberId: auth.member.id,
+        pinId: pin.id,
+        withMemberId: null,
         reportedBy: auth.member.id,
         recordedAt: nowDate,
       });
+      await ensureGeohazardWithTimeout(geohazardCache, pin.lat, pin.lng);
       return c.body(null, 204);
     },
   );
@@ -614,6 +621,7 @@ export function registerCircleStateRoutes(
   // ── POST /api/circles/safety-status ──────────────────────────────────
   router.post(
     "/safety-status",
+    memberActionRateLimiter,
     zValidator("json", safetyStatusBodySchema, validationError),
     async (c) => {
       const auth = await requireActiveMember(c);
@@ -646,7 +654,7 @@ export function registerCircleStateRoutes(
   );
 
   // ── CRUD /api/circles/pins ───────────────────────────────────────────
-  router.get("/pins", async (c) => {
+  router.get("/pins", memberActionRateLimiter, async (c) => {
     const auth = await requireActiveMember(c);
     if (!auth.ok) return auth.response;
 
@@ -665,6 +673,7 @@ export function registerCircleStateRoutes(
 
   router.post(
     "/pins",
+    memberActionRateLimiter,
     zValidator("json", createPinBodySchema, validationError),
     async (c) => {
       const auth = await requireActiveMember(c);
@@ -709,6 +718,7 @@ export function registerCircleStateRoutes(
 
   router.patch(
     "/pins/:id",
+    memberActionRateLimiter,
     zValidator("json", patchPinBodySchema, validationError),
     async (c) => {
       const auth = await requireActiveMember(c);
@@ -755,7 +765,7 @@ export function registerCircleStateRoutes(
     },
   );
 
-  router.delete("/pins/:id", async (c) => {
+  router.delete("/pins/:id", memberActionRateLimiter, async (c) => {
     const auth = await requireActiveMember(c);
     if (!auth.ok) return auth.response;
 
@@ -782,7 +792,7 @@ export function registerCircleStateRoutes(
   });
 
   // ── GET /api/circles/state (100% cache-only, ZERO HTTP eksternal) ────
-  router.get("/state", async (c) => {
+  router.get("/state", stateRateLimiter, async (c) => {
     const auth = await requireActiveMember(c);
     if (!auth.ok) return auth.response;
 
@@ -804,7 +814,7 @@ export function registerCircleStateRoutes(
   });
 
   // ── GET /api/circles/share-text (WhatsApp summary tanpa koordinat) ───
-  router.get("/share-text", async (c) => {
+  router.get("/share-text", memberActionRateLimiter, async (c) => {
     const auth = await requireActiveMember(c);
     if (!auth.ok) return auth.response;
 

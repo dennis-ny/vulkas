@@ -23,6 +23,14 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   toast,
 } from "@/components/ui";
 import {
@@ -40,10 +48,13 @@ import {
   type PicRecommendationDetailResponse,
   PRIORITY_TAG_META,
   sanitizeExternalHttpUrl,
+  taskLabels,
 } from "@/lib/operator-pic";
 import { cn } from "@/lib/utils";
 import { OperatorPicEditAssignmentForm } from "./OperatorPicEditAssignmentForm";
 import { OperatorPicReproposeModal } from "./OperatorPicReproposeModal";
+
+const HISTORY_PREVIEW_SIZE = 2;
 
 export interface OperatorPicDetailViewProps {
   recommendationId: string;
@@ -72,8 +83,10 @@ export function OperatorPicDetailView({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [showSnapshotCompare, setShowSnapshotCompare] = useState(false);
 
+  const [moreOpen, setMoreOpen] = useState(false);
   const [approving, setApproving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [reproposeDialogOpen, setReproposeDialogOpen] = useState(false);
@@ -101,8 +114,21 @@ export function OperatorPicDetailView({
 
   useEffect(() => {
     setIsEditing(false);
+    setHistoryExpanded(false);
+    setMoreOpen(false);
     void loadDetail();
   }, [loadDetail]);
+
+  useEffect(() => {
+    if (!isEditing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsEditing(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isEditing]);
 
   async function handleApprove() {
     if (!detail?.assignment || approving) return;
@@ -201,6 +227,7 @@ export function OperatorPicDetailView({
 
   const { recommendation: rec, assignment, primary_workload, history, sources } =
     detail;
+  const visibleHistory = historyExpanded ? history : history.slice(0, HISTORY_PREVIEW_SIZE);
   const volcanoLevel =
     rec.category === "VAR" || rec.category === "VEN"
       ? extractVolcanoLevelFromStatus(rec.official_status)
@@ -290,7 +317,7 @@ export function OperatorPicDetailView({
             {/* Badge Status Resmi + Tanggal Berlaku */}
             <div className="flex flex-wrap items-center gap-2.5">
               {volcanoLevel ? (
-                <VolcanoLevelBadge level={volcanoLevel} size="sm" />
+                <VolcanoLevelBadge level={volcanoLevel} />
               ) : (
                 <Badge variant="secondary" className="text-xs font-bold">
                   {eqStatusText ?? rec.official_status}
@@ -534,14 +561,7 @@ export function OperatorPicDetailView({
                   >
                     {formatAssignmentStatusText({
                       pending_in_queue: rec.pending_in_queue,
-                      assignment: {
-                        status: assignment.status,
-                        origin: assignment.origin,
-                        model: assignment.model,
-                        approved_by_name: assignment.approved_by_name,
-                        approved_at: assignment.approved_at,
-                        updated_at: assignment.updated_at,
-                      },
+                      assignment,
                     })}
                   </span>
                   <span className="text-xs font-medium text-muted-foreground">
@@ -569,7 +589,7 @@ export function OperatorPicDetailView({
                     (internal)
                   </span>
                   <span className="text-xs font-semibold text-foreground">
-                    · SLA: {assignment.sla_target}
+                    · Target waktu (SLA): {assignment.sla_target}
                   </span>
                 </div>
 
@@ -734,40 +754,119 @@ export function OperatorPicDetailView({
               </>
             )}
 
+            {!!detail.agency_progress?.length && (
+              <section className="space-y-3 border-t border-border pt-4">
+                <h3 className="text-sm font-bold">Progres instansi</h3>
+                {detail.agency_progress.map(item => (
+                  <div key={item.id} className="space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>{item.name}{!item.active && " (nonaktif)"}</strong>
+                      <Badge variant="outline" className={item.status === "returned" ? "text-destructive" : ""}>
+                        {taskLabels[item.status]}
+                      </Badge>
+                    </div>
+                    {item.note && <p className="break-words">{item.note}</p>}
+                    {item.updated_at && <p className="text-muted-foreground">{formatDateTimeWibId(item.updated_at)}</p>}
+                  </div>
+                ))}
+                {detail.agency_progress.some(item => item.status === "returned") && (
+                  <p className="text-xs font-semibold">Tinjau alasan pengembalian. Ubah penugasan untuk mengirim versi baru ke semua instansi terkait.</p>
+                )}
+              </section>
+            )}
+
             {/* 8. Riwayat Audit */}
             {history.length > 0 && (
               <div className="space-y-2 border-t border-border pt-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <History className="size-3.5" aria-hidden="true" />
-                  <span>Riwayat</span>
-                </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {history.map(formatAuditActionLabel).join(" · ")}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <History className="size-3.5" aria-hidden="true" />
+                    Riwayat
+                  </p>
+                  {history.length > HISTORY_PREVIEW_SIZE && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={historyExpanded}
+                      aria-controls="pic-audit-history"
+                      className="text-xs text-primary"
+                      onClick={() => setHistoryExpanded((open) => !open)}
+                    >
+                      {historyExpanded ? (
+                        <>Ringkas <ChevronUp className="size-4" aria-hidden="true" /></>
+                      ) : (
+                        <>Lihat {history.length - HISTORY_PREVIEW_SIZE} lainnya <ChevronDown className="size-4" aria-hidden="true" /></>
+                      )}
+                    </Button>
+                  )}
+                </div>
+                <ol
+                  id="pic-audit-history"
+                  aria-label="Riwayat penugasan, terbaru dahulu"
+                  className="max-h-52 space-y-1.5 overflow-y-auto text-xs leading-relaxed text-muted-foreground"
+                >
+                  {visibleHistory.map((entry) => (
+                    <li key={entry.id} className="break-words">
+                      {formatAuditActionLabel(entry)}
+                      {entry.action === "agency_task" && typeof entry.detail?.note === "string" && entry.detail.note && <span className="block font-normal">{entry.detail.note}</span>}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
 
             {/* Aksi Operator */}
-            <div className="space-y-3 border-t border-border pt-4">
+            <div className="sticky bottom-0 z-20 -mx-5 space-y-3 border-t border-border bg-card/95 px-5 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:py-0 md:pt-4">
               <div className="flex flex-wrap items-center gap-2">
-                {canApprove && (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={approving}
-                    onClick={() => void handleApprove()}
-                  >
-                    {approving ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Check className="size-3.5" aria-hidden="true" />
-                    )}
-                    <span>Setujui</span>
-                  </Button>
+                {canApprove && assignment && (
+                  <Dialog key={rec.id}>
+                    <DialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="min-h-12 w-full md:min-h-9 md:w-auto"
+                        disabled={approving}
+                      >
+                        {approving ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Check className="size-3.5" aria-hidden="true" />
+                        )}
+                        Setujui penugasan
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[90dvh] overflow-y-auto break-words">
+                      <DialogHeader>
+                        <DialogTitle>Setujui penugasan?</DialogTitle>
+                        <DialogDescription>
+                          Pastikan pembagian tugas sudah sesuai dengan rekomendasi resmi.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-3 rounded-[24px] bg-muted p-4 text-sm">
+                        <p className="font-bold">{rec.title}</p>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                          <dt>PIC utama</dt>
+                          <dd className="font-bold">{assignment.primary_agency?.name ?? "Belum ditetapkan"}</dd>
+                          <dt>Pendukung</dt>
+                          <dd>{assignment.support_agencies.length} instansi</dd>
+                          <dt>Prioritas internal</dt>
+                          <dd>{PRIORITY_TAG_META[assignment.priority].label}</dd>
+                        </dl>
+                      </div>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Batal</Button>
+                        </DialogClose>
+                        <DialogClose asChild>
+                          <Button variant="primary" onClick={() => void handleApprove()}>
+                            Ya, setujui
+                          </Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 )}
 
                 {canModify && assignment && (
@@ -775,6 +874,7 @@ export function OperatorPicDetailView({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="min-h-12 flex-1 md:min-h-9 md:flex-none"
                     onClick={() => {
                       if (onEditAssignment) {
                         onEditAssignment(detail);
@@ -784,10 +884,29 @@ export function OperatorPicDetailView({
                     }}
                   >
                     <Edit3 className="size-3.5" aria-hidden="true" />
-                    <span>Ubah</span>
+                    <span>Ubah penugasan</span>
                   </Button>
                 )}
 
+                {canModify && assignment && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-12 md:min-h-9"
+                    aria-expanded={moreOpen}
+                    aria-controls="pic-more-actions"
+                    onClick={() => setMoreOpen((open) => !open)}
+                  >
+                    Lainnya
+                    <ChevronDown className={cn("size-4", moreOpen && "rotate-180")} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+              <div
+                id="pic-more-actions"
+                className={cn("flex flex-wrap gap-2", canModify && assignment && !moreOpen && "hidden")}
+              >
                 {canModify && (
                   <Button
                     type="button"
@@ -796,7 +915,7 @@ export function OperatorPicDetailView({
                     onClick={() => setReproposeDialogOpen(true)}
                   >
                     <Sparkles className="size-3.5" aria-hidden="true" />
-                    <span>Minta usulan ulang</span>
+                    <span>Buat ulang usulan</span>
                   </Button>
                 )}
 

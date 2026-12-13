@@ -1,14 +1,5 @@
 import {
-  ClipboardList,
-  Compass,
-  ExternalLink,
-  Mountain,
-  Shield,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import {
+  ApkDownloadButton,
   AttributionFooter,
   type DataSourceMode,
   DrillWarningRibbon,
@@ -23,8 +14,17 @@ import {
   CardTitle,
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import {
+  Compass,
+  ExternalLink,
+  type LucideIcon,
+  Mountain,
+  Shield,
+  Users,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 
-export type CitizenTabId = "risiko" | "keluarga" | "peta-3d" | "rekomendasi";
+export type CitizenTabId = "risiko" | "keluarga" | "peta-3d";
 
 export interface CitizenTabItem {
   id: CitizenTabId;
@@ -42,12 +42,6 @@ export const CITIZEN_TABS: readonly CitizenTabItem[] = [
     icon: Users,
   },
   { id: "peta-3d", label: "Peta 3D", shortLabel: "Peta 3D", icon: Mountain },
-  {
-    id: "rekomendasi",
-    label: "Rekomendasi",
-    shortLabel: "Rekomendasi",
-    icon: ClipboardList,
-  },
 ] as const;
 
 const VALID_TABS = new Set<CitizenTabId>(CITIZEN_TABS.map((t) => t.id));
@@ -78,6 +72,8 @@ export interface CitizenPortalShellProps {
   drillActive?: boolean;
   /** Nama gunung pada simulasi Drill aktif. */
   drillVolcanoName?: string;
+  /** Daftar tab yang memakai layout peta layar penuh (full-bleed) dengan top bar & atribusi sendiri. */
+  fullBleedTabs?: readonly CitizenTabId[];
 }
 
 function DefaultTabPanel({ tab }: { tab: CitizenTabId }) {
@@ -99,11 +95,6 @@ function DefaultTabPanel({ tab }: { tab: CitizenTabId }) {
       badge: "Pilar 4 · Simulasi 3D",
       title: "Visualisasi Topografi 3D Gunung Api",
       desc: "Peta 3D MapLibre GL dengan overlay radius & sektor rekomendasi resmi, replay riwayat VAR/VEN/VONA, CCTV, seismik, dan cuaca puncak.",
-    },
-    rekomendasi: {
-      badge: "Pilar 3 · Rekomendasi Publik",
-      title: "Info Rekomendasi Resmi & PIC Terverifikasi",
-      desc: "Menampilkan teks rekomendasi original MAGMA Indonesia lintas domain kebencanaan beserta pembagian PIC yang telah disetujui Pusdalops.",
     },
   };
 
@@ -168,9 +159,23 @@ export function CitizenPortalShell({
   updatedAt,
   drillActive = false,
   drillVolcanoName,
+  fullBleedTabs = ["risiko", "keluarga", "peta-3d"],
 }: CitizenPortalShellProps) {
   const [internalTab, setInternalTab] = useState<CitizenTabId>(initialTab);
   const currentTab = activeTab ?? internalTab;
+  const isFullBleed = fullBleedTabs.includes(currentTab);
+  const [visitedTabs, setVisitedTabs] = useState<CitizenTabId[]>([currentTab]);
+
+  useEffect(() => {
+    setVisitedTabs((prev) =>
+      prev.includes(currentTab) ? prev : [...prev, currentTab],
+    );
+    if (typeof window !== "undefined") {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+    }
+  }, [currentTab]);
 
   useEffect(() => {
     if (activeTab !== undefined) return;
@@ -191,56 +196,83 @@ export function CitizenPortalShell({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <DrillWarningRibbon
-        active={drillActive}
-        volcanoName={drillVolcanoName}
-      />
+    <div
+      className={cn(
+        "flex min-h-dvh flex-col bg-background text-foreground",
+        isFullBleed && "h-dvh overflow-hidden",
+      )}
+    >
+      <DrillWarningRibbon active={drillActive} volcanoName={drillVolcanoName} />
+      {/* Header ringkas Portal Warga (disembunyikan pada tab peta layar penuh) */}
+      {!isFullBleed && (
+        <header className="sticky top-0 z-30 border-b border-border bg-card/95">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
+            <a
+              href="/"
+              className="flex items-center gap-2.5 text-foreground no-underline"
+            >
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-accent">
+                <Mountain className="size-4" aria-hidden="true" />
+              </span>
+              <div className="leading-tight">
+                <span className="block text-sm font-extrabold tracking-tight">
+                  VULKAS
+                </span>
+                <span className="block text-[11px] font-medium text-muted-foreground">
+                  Portal Warga
+                </span>
+              </div>
+            </a>
 
-      {/* Header ringkas Portal Warga */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
-          <a
-            href="/"
-            className="flex items-center gap-2.5 text-foreground no-underline"
-          >
-            <span className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-accent">
-              <Mountain className="size-4" aria-hidden="true" />
-            </span>
-            <div className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight">
-                VULKAS
-              </span>
-              <span className="block text-[11px] font-medium text-muted-foreground">
-                Portal Warga
-              </span>
+            <div className="flex items-center gap-2">
+              <ApkDownloadButton />
+              <a
+                href="/operator"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+              >
+                <Shield className="size-3.5 text-primary" aria-hidden="true" />
+                <span>Dashboard Pusdalops</span>
+              </a>
             </div>
-          </a>
+          </div>
+        </header>
+      )}
 
-          <a
-            href="/operator"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
-          >
-            <Shield className="size-3.5 text-primary" aria-hidden="true" />
-            <span>Dashboard Pusdalops</span>
-          </a>
-        </div>
-      </header>
-
-      {/* Konten utama tab aktif */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        {panels?.[currentTab] ?? <DefaultTabPanel tab={currentTab} />}
+      {/* Konten utama tab aktif — tab risiko & keluarga dipertahankan agar state tidak hilang saat pindah tab */}
+      <main
+        className={cn(
+          isFullBleed
+            ? "map-area relative min-h-0 w-full flex-1 overflow-hidden"
+            : "mx-auto w-full max-w-5xl flex-1 px-4 py-6",
+        )}
+      >
+        {(["risiko", "keluarga"] as const).map((tabId) => {
+          if (!visitedTabs.includes(tabId) && currentTab !== tabId) return null;
+          const active = currentTab === tabId;
+          return (
+            <div
+              key={tabId}
+              className={active ? "h-full w-full" : "hidden"}
+              aria-hidden={!active}
+            >
+              {panels?.[tabId] ?? <DefaultTabPanel tab={tabId} />}
+            </div>
+          );
+        })}
+        {currentTab === "peta-3d" &&
+          (panels?.["peta-3d"] ?? <DefaultTabPanel tab="peta-3d" />)}
       </main>
 
       {/* Footer atribusi resmi — diberi padding bawah ekstra agar tidak tertutup Floating Pill Nav */}
-      <AttributionFooter
-        updatedAt={updatedAt}
-        dataMode={dataMode}
-        showPicDisclaimer={currentTab === "rekomendasi"}
-        className="pb-24"
-      />
+      {!isFullBleed && (
+        <AttributionFooter
+          updatedAt={updatedAt}
+          dataMode={dataMode}
+          className="pb-24"
+        />
+      )}
 
-      {/* Floating Pill Bottom Navigation Bar (4 tab: Risiko Saya, Lingkar Keluarga, Peta 3D, Rekomendasi) */}
+      {/* Floating Pill Bottom Navigation Bar (posisi sama di semua tab) */}
       <nav
         aria-label="Navigasi Portal Warga"
         className="pointer-events-none fixed inset-x-0 bottom-4 z-40 px-3"
@@ -248,7 +280,7 @@ export function CitizenPortalShell({
         <div
           role="tablist"
           aria-label="Menu Portal Warga"
-          className="pointer-events-auto mx-auto grid max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)]"
+          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-3 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none"
         >
           {CITIZEN_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -261,15 +293,19 @@ export function CitizenPortalShell({
                 aria-selected={isActive}
                 onClick={() => handleSelect(tab.id)}
                 className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs",
+                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:flex-row min-[900px]:gap-1.5 min-[900px]:px-3 min-[900px]:py-2 xl:px-4 xl:py-2.5 xl:text-xs",
                   isActive
                     ? "bg-ink text-white"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate sm:hidden">{tab.shortLabel}</span>
-                <span className="hidden truncate sm:inline">{tab.label}</span>
+                <span className="lbl-short whitespace-nowrap min-[900px]:hidden">
+                  {tab.shortLabel}
+                </span>
+                <span className="lbl-full hidden whitespace-nowrap min-[900px]:inline">
+                  {tab.label}
+                </span>
               </button>
             );
           })}

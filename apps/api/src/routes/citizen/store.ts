@@ -6,6 +6,7 @@ import type {
   VulnerabilityCategory,
 } from "@prisma/client";
 import { prisma } from "../../db";
+import { isBroadcastAllDrill } from "../operator/radar-store";
 
 export interface CitizenDeviceRecord {
   id: string;
@@ -140,12 +141,23 @@ export interface CitizenStore {
   listPushSubscribersByVolcano(
     volcanoCode: string,
   ): Promise<PushSubscriberRecord[]>;
+  listAllPushSubscribers?(): Promise<PushSubscriberRecord[]>;
   deleteDevice(id: string): Promise<void>;
 
   listVolcanoesWithRecommendations(): Promise<VolcanoCacheRecord[]>;
+  getVolcanoSummary?(volcanoCode: string): Promise<{
+    code: string;
+    name: string;
+    statusLevel: number;
+    statusLabel: string;
+  } | null>;
   getGeohazardPayload(gridKey: string): Promise<Record<string, unknown> | null>;
   getActiveEmergencyForVolcano(
     volcanoCode: string,
+    deviceId: string | null,
+    now: Date,
+  ): Promise<ActiveEmergencyInfo | null>;
+  getActiveBroadcastDrill?(
     deviceId: string | null,
     now: Date,
   ): Promise<ActiveEmergencyInfo | null>;
@@ -250,13 +262,14 @@ export function createPrismaCitizenStore(
     },
 
     async listPushSubscribersByVolcano(volcanoCode) {
+      // Hanya kirim notifikasi ke perangkat yang berada di dalam radius larangan atau sektor bahaya (aliran lava/awan panas)
       const rows = await db.citizenDevice.findMany({
         where: {
           nearestVolcanoCode: volcanoCode,
           pushEndpoint: { not: null },
           pushP256dh: { not: null },
           pushAuth: { not: null },
-          OR: [{ distanceKm: null }, { distanceKm: { lte: 30 } }],
+          OR: [{ insidePrimaryZone: true }, { inSectorWarning: true }],
         },
         select: {
           id: true,
@@ -283,6 +296,42 @@ export function createPrismaCitizenStore(
             deviceId: row.id,
             publicTag: row.publicTag,
             nearestVolcanoCode: row.nearestVolcanoCode,
+            distanceKm: row.distanceKm,
+            pushEndpoint: row.pushEndpoint,
+            pushP256dh: row.pushP256dh,
+            pushAuth: row.pushAuth,
+          },
+        ];
+      });
+    },
+
+    async listAllPushSubscribers() {
+      const rows = await db.citizenDevice.findMany({
+        where: {
+          pushEndpoint: { not: null },
+          pushP256dh: { not: null },
+          pushAuth: { not: null },
+        },
+        select: {
+          id: true,
+          publicTag: true,
+          nearestVolcanoCode: true,
+          distanceKm: true,
+          pushEndpoint: true,
+          pushP256dh: true,
+          pushAuth: true,
+        },
+      });
+
+      return rows.flatMap((row) => {
+        if (!row.pushEndpoint || !row.pushP256dh || !row.pushAuth) {
+          return [];
+        }
+        return [
+          {
+            deviceId: row.id,
+            publicTag: row.publicTag,
+            nearestVolcanoCode: row.nearestVolcanoCode ?? "ALL",
             distanceKm: row.distanceKm,
             pushEndpoint: row.pushEndpoint,
             pushP256dh: row.pushP256dh,
@@ -334,6 +383,19 @@ export function createPrismaCitizenStore(
             : null,
         };
       });
+    },
+
+    async getVolcanoSummary(volcanoCode) {
+      const row = await db.volcano.findUnique({
+        where: { code: volcanoCode },
+        select: {
+          code: true,
+          name: true,
+          statusLevel: true,
+          statusLabel: true,
+        },
+      });
+      return row ?? null;
     },
 
     async getGeohazardPayload(gridKey) {
@@ -392,6 +454,53 @@ export function createPrismaCitizenStore(
           name: volcano.name,
           status_level: volcano.statusLevel,
           status_label: volcano.statusLabel,
+        },
+        my_state: matchingState
+          ? {
+              reported_status: matchingState.reportedStatus,
+              mobility_state: matchingState.mobilityState,
+              displacement_m: matchingState.displacementM,
+              reported_at: matchingState.reportedAt.toISOString(),
+            }
+          : null,
+        prompt_reconfirm:
+          matchingState?.mobilityState === "auto_exited_zone"
+            ? "exited_zone"
+            : null,
+      };
+    },
+
+    async getActiveBroadcastDrill(deviceId, now) {
+      const drills = await db.evacuationDrill.findMany({
+        where: {
+          stoppedAt: null,
+          expiresAt: { gt: now },
+        },
+        orderBy: { startedAt: "desc" },
+        include: { volcano: true },
+      });
+      const activeDrill = drills.find((d) => isBroadcastAllDrill(d.id));
+      if (!activeDrill) return null;
+
+      const incidentRef = `DRILL-${activeDrill.id}`;
+      const state = deviceId
+        ? await db.citizenEmergencyState.findUnique({
+            where: { deviceId },
+          })
+        : null;
+      const matchingState =
+        state && state.incidentRef === incidentRef ? state : null;
+
+      return {
+        incident_ref: incidentRef,
+        is_drill: true,
+        drill_id: activeDrill.id,
+        drill_expires_at: activeDrill.expiresAt.toISOString(),
+        volcano: {
+          code: activeDrill.volcano.code,
+          name: activeDrill.volcano.name,
+          status_level: activeDrill.volcano.statusLevel,
+          status_label: activeDrill.volcano.statusLabel,
         },
         my_state: matchingState
           ? {
@@ -579,7 +688,7 @@ export function createMemoryCitizenStore(options?: {
       for (const device of devices.values()) {
         if (
           device.nearestVolcanoCode === volcanoCode &&
-          (device.distanceKm === null || device.distanceKm <= 30) &&
+          (device.insidePrimaryZone || device.inSectorWarning) &&
           device.pushEndpoint &&
           device.pushP256dh &&
           device.pushAuth
@@ -598,6 +707,24 @@ export function createMemoryCitizenStore(options?: {
       return list;
     },
 
+    async listAllPushSubscribers() {
+      const list: PushSubscriberRecord[] = [];
+      for (const device of devices.values()) {
+        if (device.pushEndpoint && device.pushP256dh && device.pushAuth) {
+          list.push({
+            deviceId: device.id,
+            publicTag: device.publicTag,
+            nearestVolcanoCode: device.nearestVolcanoCode ?? "ALL",
+            distanceKm: device.distanceKm,
+            pushEndpoint: device.pushEndpoint,
+            pushP256dh: device.pushP256dh,
+            pushAuth: device.pushAuth,
+          });
+        }
+      }
+      return list;
+    },
+
     async deleteDevice(id) {
       devices.delete(id);
       emergencyStates.delete(id);
@@ -605,6 +732,18 @@ export function createMemoryCitizenStore(options?: {
 
     async listVolcanoesWithRecommendations() {
       return Array.from(volcanoes.values());
+    },
+
+    async getVolcanoSummary(volcanoCode) {
+      const v = volcanoes.get(volcanoCode);
+      return v
+        ? {
+            code: v.code,
+            name: v.name,
+            statusLevel: v.statusLevel,
+            statusLabel: v.statusLabel,
+          }
+        : null;
     },
 
     async getGeohazardPayload(gridKey) {
@@ -656,6 +795,10 @@ export function createMemoryCitizenStore(options?: {
             ? "exited_zone"
             : null,
       };
+    },
+
+    async getActiveBroadcastDrill() {
+      return null;
     },
 
     async getEmergencyState(deviceId) {

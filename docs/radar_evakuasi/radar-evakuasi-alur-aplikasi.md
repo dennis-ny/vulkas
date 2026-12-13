@@ -78,21 +78,24 @@ flowchart TD
 - **Kondisi:** kalau warga menolak dialog GPS browser, aplikasi tidak memblokir dan lanjut ke W-02 dengan banner pengingat izin lokasi.
 
 ### W-02 Peta Risiko Saya (Tab Utama Portal Warga)
-- **Isi di atas peta layar penuh (*Map-First*):**
-  1. **Banner darurat / latihan** di bagian atas (bila gunung kawasan warga sedang Level III/IV atau Drill aktif).
-  2. **Peta interaktif:** titik posisi saya, penanda puncak gunung terdekat, lingkaran radius larangan utama, dan poligon sektor bahaya dari rekomendasi resmi.
-  3. **Kartu Ringkasan Risiko Saya (floating bottom card):**
-     - Nama gunung kawasan & badge status resmi (mis. *"G. Semeru · Level III (Siaga) sejak 15 Jul 2026"*)
-     - Fakta jarak & arah: *"6,2 km arah tenggara dari puncak · Di luar radius larangan utama 5 km"*
-     - Peringatan sektor (bila masuk busur sektor rekomendasi) + ringkasan kawasan (`KRB`, `Kerentanan Longsor`)
-     - Chip kecil profil aktif: *"Kategori: Lansia · GPS aktif baru saja"* (ketuk untuk ke W-05)
-  4. **Floating Pill Bottom Navigation:** *Risiko Saya* (aktif) · *Lingkar Keluarga* · *Peta 3D* · *Rekomendasi*
-  5. **Footer atribusi wajib.**
+- **Isi di atas peta layar penuh (*Full-Screen Map-First*, tanpa header atas `CitizenPortalShell`):**
+  1. **Floating Top Bar di atas peta:**
+     - **Kiri:** Tombol ikon **`Settings`** bundar (`#FFFFFF`, menuju panel profil `W-05`) + badge status GPS (*"GPS Aktif • ..."* / *"Lokasi Belum Aktif"*).
+     - **Kanan:** Tombol ikon **`User`** bundar (`#303CEC` Primary Brand) menuju Dashboard Operator Pusdalops (`/operator`).
+  2. **Notifikasi izin/error GPS (non-blocking):** muncul di atas peta dengan tombol tutup `X` di pojok kanan atas dan otomatis tertutup setelah **5 detik**.
+  3. **Peta interaktif layar penuh (`100dvh`):** titik posisi saya, penanda puncak gunung terdekat, lingkaran radius larangan utama, poligon sektor bahaya dari rekomendasi resmi, serta **pin posisi anggota Lingkar Keluarga** (bila tergabung).
+  4. **Legenda ringkas, atribusi OpenStreetMap, & tombol segarkan GPS:** selalu menempel dinamis tepat di atas tepi atas bottom sheet saat sheet ditarik naik atau turun.
+  5. **Draggable Blue Bottom Sheet (`#303CEC`, `rounded-t-[28px]`):** dapat ditarik naik-turun atau diketuk pada handle dengan 3 titik snap (`34% / 56% / 82% dvh`); scroll isi di dalam sheet hanya aktif saat sheet terbuka penuh (`≥ 75% dvh`):
+     - **Hero Card Midnight Navy (`#0F0B2C`):** nama gunung kawasan & badge status resmi (mis. *"G. Semeru · Level III (Siaga) · sejak 15 Jul 2026"*), tanggal rekomendasi VAR, fakta jarak & arah faktual (*"6,2 km arah tenggara dari puncak · Di luar radius larangan utama 5 km"*), peringatan sektor, serta mini pill `KRB`, `Kerentanan Longsor`, dan profil aktif.
+     - **Dua Tombol Aksi Utama (`52px` pill):** **`Perbarui GPS`** (`#FED41E`) dan **`Kelola Keluarga` / `Lingkar Keluarga`** (`#0F0B2C`, berpindah ke tab Lingkar Keluarga).
+     - **Daftar Anggota Keluarga:** memuat kartu anggota keluarga dari `GET /api/circles/state` (dengan fallback snapshot offline IndexedDB) lengkap dengan inisial, umur lokasi, laporan keselamatan manusia, dan fakta posisi terukur — atau kartu ajakan bergabung/membuat Lingkar Keluarga bila belum bergabung.
+  6. **Floating Pill Bottom Navigation:** *Risiko Saya* (aktif) · *Lingkar Keluarga* · *Peta 3D* · *Rekomendasi*
+  7. **Footer atribusi wajib.**
 - **Kondisi:**
   - Selama layar ini terbuka, lokasi diperbarui ke server setiap berpindah ≥ 200 m atau setiap 5 menit (pada kondisi normal), dan setiap 30–60 detik saat Mode Darurat Level IV / Drill aktif.
 
 ### W-03 Alarm Darurat Layar Penuh (*Full-Screen Emergency Takeover*)
-- **Kapan muncul:** otomatis menutup seluruh layar saat gunung tempat warga berada (`≤ 30 km` dari puncak) berstatus **Level IV (Awas)** — atau saat **Simulasi Drill Level IV** dipicu operator — dan warga belum mengirim konfirmasi kondisi untuk kejadian tersebut.
+- **Kapan muncul:** otomatis menutup seluruh layar saat gunung tempat warga berada (`≤ 40 km` dari puncak) berstatus **Level IV (Awas)** — atau saat **Simulasi Drill Level IV** dipicu operator (termasuk mode siaran ke semua perangkat) — dan warga belum mengirim konfirmasi kondisi untuk kejadian tersebut.
 - **Perilaku perangkat:**
   - Layar dikunci tetap menyala (*Screen Wake Lock*).
   - Ponsel bergetar berpola darurat dan membunyikan **sirene peringatan** (*Web Audio API*). Tersedia tombol kecil **"Bisukan Suara"** di pojok kanan atas agar warga lansia tidak panik, tetapi layar konfirmasi tetap terbuka.
@@ -134,13 +137,15 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
 ### R-01 Radar Evakuasi Peta Utama
 - **1. Banner Peringatan Gunung Kritis (atas layar):**
   - Muncul otomatis saat ada gunung **Level IV (Awas)**, letusan baru (**VEN**), atau **Simulasi Drill** aktif.
+  - Di desktop, ikon berada tepat di atas navigasi samping dan mengembang ke atas menjadi panel peringatan. Ikon berubah menjadi tombol silang dan dapat dipilih kembali untuk menutup panel.
+  - Di seluler, ikon membuka dialog berisi daftar peringatan. Pilih area di luar dialog atau tekan Esc untuk menutupnya.
   - Contoh: *"PERINGATAN AKTIF: G. Semeru — Level IV (Awas) · 48 perangkat warga terdeteksi (14 di dalam radius larangan, 5 Butuh Bantuan)"* dengan tombol **`Fokus ke Gunung Ini`**.
   - Bila Mode Simulasi Drill aktif, banner kedua berwarna kuning tegas tampil terus-menerus: *"MODE SIMULASI LATIHAN AKTIF di G. Semeru (sisa 08:42) — Status resmi MAGMA: Level III (Siaga)"* dengan tombol **`Hentikan Simulasi`**.
 - **2. Pemilih Gunung Api (kiri atas peta):**
   - Dropdown pencarian 69 gunung api (diurutkan Level IV → Level I, gunung dengan Drill aktif dinaikkan ke paling atas dengan tag `[DRILL]`).
   - Tombol pintas **`Buka Kontur 3D Gunung Ini`** (membuka tampilan `/3d?code={code}&embed=1`).
 - **3. Empat Kartu Statistik Ringkas Kawasan Gunung Terpilih:**
-  - **Total Perangkat Terdeteksi** (dalam radius pantau 30 km, aktif ≤ 24 jam)
+  - **Total Perangkat Terdeteksi** (dalam radius pantau 40 km, aktif ≤ 24 jam)
   - **Di Dalam Radius Larangan Resmi**
   - **Kelompok Rentan** (jumlah Lansia + Disabilitas + Ibu Hamil di kawasan tersebut)
   - **Butuh Bantuan Aktif** (hanya menghitung yang masih di lokasi / belum keluar radius)
@@ -180,13 +185,13 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
      - Info kawasan `/my-location`: KRB Gunung Api dan Kerentanan Gerakan Tanah
   4. Umur sinyal GPS & akurasi (`±18 m · diperbarui 45 detik lalu`).
 
-### R-03 Modal Kontrol Simulasi Latihan (Drill Level IV) ★
+### R-03 Simulasi Gunung Meletus (Latihan Level IV) ★
 - **Tujuan:** memungkinkan Admin Pusdalops memicu uji coba alarm darurat Level IV secara *real-time* ke perangkat warga di kawasan gunung pilihan (sekaligus untuk demonstrasi live penilaian hackathon).
 - **Input:**
-  1. Pilih Gunung Api sasaran latihan (mis. `G. Semeru (SMR)`)
+  1. Buka pemilih gunung api sasaran latihan dan cari berdasarkan nama, kode, kabupaten, atau provinsi. Daftar memuat label status resmi MAGMA dan diurutkan dari Level IV ke Level I, lalu menurut nama.
   2. Pilih Durasi Simulasi Otomatis: **5 menit** · **10 menit** (default) · **15 menit**
   3. Kotak konfirmasi: *"Simulasi ini akan mengirim alarm berlabel 'SIMULASI LATIHAN' ke perangkat di kawasan gunung terpilih dan tidak mengubah status resmi MAGMA."*
-- **Aksi:** **Mulai Simulasi Level IV**, **Batal** (atau **Hentikan Simulasi Sekarang** bila sedang berjalan).
+- **Aksi:** **Mulai Simulasi**, **Batal**, dan **Hentikan Simulasi Sekarang** saat latihan berjalan. Tombol aksi tetap terlihat saat isi form digulir.
 
 ---
 

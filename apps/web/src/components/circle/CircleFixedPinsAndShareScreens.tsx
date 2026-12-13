@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -43,11 +43,14 @@ import {
   type FixedPinLabelPreset,
   fetchCircleShareText,
   fetchPublicRisk,
+  formatDateId,
+  formatWibClock,
   MAX_CIRCLE_FIXED_PINS,
+  MAX_FIXED_PIN_LABEL_LENGTH,
   updateCircleFixedPin,
 } from "@/lib/circle-api";
 import { cn } from "@/lib/utils";
-import { CircleMapCanvas } from "./CircleMapCanvas";
+import { CirclePointPickerMap } from "./CirclePointPickerMap";
 
 type CircleFixedPinItem = CircleStateResponse["fixed_pins"][number];
 
@@ -130,7 +133,7 @@ function PinRiskPreviewCard({ risk }: { risk: CircleRiskProfileDto }) {
               <VolcanoLevelBadge level={risk.volcano.status_level} />
               {risk.volcano.status_since && (
                 <span className="text-xs font-medium text-muted-foreground">
-                  sejak {risk.volcano.status_since}
+                  sejak {formatDateId(risk.volcano.status_since)}
                 </span>
               )}
             </div>
@@ -200,8 +203,11 @@ function PinRiskPreviewCard({ risk }: { risk: CircleRiskProfileDto }) {
         </div>
 
         <p className="text-[11px] text-muted-foreground">
-          Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
-          {OFFICIAL_ATTRIBUTION.disclaimer}
+          Sumber: {OFFICIAL_ATTRIBUTION.provider}
+          {risk.recommendation?.published_at
+            ? ` · Diperbarui ${formatDateId(risk.recommendation.published_at)}`
+            : ""}{" "}
+          · {OFFICIAL_ATTRIBUTION.disclaimer}
         </p>
       </CardContent>
     </Card>
@@ -233,6 +239,7 @@ export function CircleFixedPinsScreen({
             type="button"
             variant="ghost"
             size="icon"
+            className="text-white hover:bg-white/15 hover:text-white"
             aria-label="Kembali ke peta lingkar"
             onClick={onBack}
           >
@@ -240,14 +247,14 @@ export function CircleFixedPinsScreen({
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+              <h2 className="text-xl font-extrabold tracking-tight text-white">
                 Tempat Penting Keluarga
               </h2>
-              <Badge variant="secondary">
+              <Badge variant="accent">
                 {fixedPins.length}/{MAX_CIRCLE_FIXED_PINS}
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-white/85">
               Tandai Rumah, Ladang, Sekolah, atau Kebun agar mudah dipantau dan
               dipakai untuk check-in satu ketukan.
             </p>
@@ -256,6 +263,7 @@ export function CircleFixedPinsScreen({
 
         <Button
           type="button"
+          variant="accent"
           size="sm"
           disabled={limitReached}
           onClick={onAddPin}
@@ -268,7 +276,7 @@ export function CircleFixedPinsScreen({
       {limitReached && (
         <div
           role="status"
-          className="rounded-2xl border border-warning/40 bg-warning/15 px-4 py-3 text-xs font-bold text-foreground"
+          className="rounded-2xl bg-accent px-4 py-3 text-xs font-bold text-accent-foreground"
         >
           Batas maksimal {MAX_CIRCLE_FIXED_PINS} tempat penting per lingkar
           sudah tercapai. Ubah atau hapus tempat yang ada untuk menambah titik
@@ -346,11 +354,13 @@ export function CircleFixedPinsScreen({
 
 export function CircleFixedPinFormScreen({
   pin,
+  contextVolcanoCode,
   onBack,
   onSaved,
   onDeleted,
 }: {
   pin?: CircleFixedPinItem | null;
+  contextVolcanoCode?: string | null;
   onBack: () => void;
   onSaved: (notice: string) => void;
   onDeleted?: (notice: string) => void;
@@ -378,13 +388,16 @@ export function CircleFixedPinFormScreen({
 
   const finalLabel = composeFixedPinLabel(preset, customLabel);
 
+  const previewRequest = useRef(0);
   const loadPointRiskPreview = useCallback(async (lat: number, lng: number) => {
+    const request = ++previewRequest.current;
     setCoords({ lat, lng });
     setPreviewLoading(true);
     setPreviewError(null);
     setErrorMsg(null);
     try {
       const res = await fetchPublicRisk(lat, lng);
+      if (request !== previewRequest.current) return;
       if (!res.ok) {
         setPreviewRisk(null);
         setPreviewError(res.message);
@@ -392,7 +405,7 @@ export function CircleFixedPinFormScreen({
       }
       setPreviewRisk(res.data.risk_profile);
     } finally {
-      setPreviewLoading(false);
+      if (request === previewRequest.current) setPreviewLoading(false);
     }
   }, []);
 
@@ -479,16 +492,17 @@ export function CircleFixedPinFormScreen({
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali ke daftar tempat"
           onClick={onBack}
         >
           <ArrowLeft className="size-5" />
         </Button>
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">
             {isEdit ? `Ubah Tempat: ${pin?.label}` : "Tambah Tempat Penting"}
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             Pilih label, ketuk lokasi di peta (atau pakai GPS), lalu lihat
             pratinjau profil risikonya sebelum menyimpan.
           </p>
@@ -498,7 +512,7 @@ export function CircleFixedPinFormScreen({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
@@ -536,7 +550,11 @@ export function CircleFixedPinFormScreen({
 
           <Input
             type="text"
-            maxLength={32}
+            maxLength={
+              preset === "Lainnya"
+                ? MAX_FIXED_PIN_LABEL_LENGTH
+                : Math.max(1, MAX_FIXED_PIN_LABEL_LENGTH - (preset.length + 3))
+            }
             value={customLabel}
             onChange={(e) => setCustomLabel(e.target.value)}
             placeholder={
@@ -578,8 +596,9 @@ export function CircleFixedPinFormScreen({
             <span>Pakai lokasi saya sekarang (GPS)</span>
           </Button>
 
-          <CircleMapCanvas
-            interactivePick
+          <CirclePointPickerMap
+            contextVolcanoCode={pin?.risk_profile?.volcano?.code ?? contextVolcanoCode}
+            pointVolcanoCode={previewRisk?.volcano?.code}
             pickedPoint={coords}
             onMapClick={loadPointRiskPreview}
             heightClass="h-[290px]"
@@ -600,7 +619,7 @@ export function CircleFixedPinFormScreen({
       {previewError && !previewLoading && (
         <div
           role="status"
-          className="rounded-2xl border border-warning/40 bg-warning/15 px-4 py-3 text-xs font-semibold text-foreground"
+          className="rounded-2xl border border-warning/50 bg-card px-4 py-3 text-xs font-semibold text-foreground shadow-sm"
         >
           {previewError}
         </div>
@@ -726,16 +745,17 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
             type="button"
             variant="ghost"
             size="icon"
+            className="text-white hover:bg-white/15 hover:text-white"
             aria-label="Kembali ke peta lingkar"
             onClick={onBack}
           >
             <ArrowLeft className="size-5" />
           </Button>
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+            <h2 className="text-xl font-extrabold tracking-tight text-white">
               Bagikan Ringkasan Keluarga
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-white/85">
               Ringkasan kondisi keluarga siap kirim ke grup WhatsApp atau posko,
               tanpa menyertakan koordinat GPS mentah.
             </p>
@@ -746,6 +766,7 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Muat ulang ringkasan"
           disabled={loading}
           onClick={() => void loadShareText()}
@@ -760,7 +781,7 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
@@ -820,7 +841,8 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
           ) : null}
 
           <p className="text-[11px] text-muted-foreground">
-            Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
+            Sumber: {OFFICIAL_ATTRIBUTION.provider} · Diperbarui{" "}
+            {formatWibClock(new Date().toISOString())} WIB ·{" "}
             {OFFICIAL_ATTRIBUTION.disclaimer}
           </p>
         </CardContent>

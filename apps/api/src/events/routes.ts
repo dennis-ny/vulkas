@@ -113,6 +113,7 @@ export function createEventRoutes(options: EventRoutesOptions = {}) {
         unsubscribe = hub.subscribeCitizen({
           deviceId: device.id,
           volcanoCode: device.nearestVolcanoCode,
+          inHazardZone: device.insidePrimaryZone || device.inSectorWarning,
           send: async (msg: SseMessage) => {
             if (closed) return;
             await stream.writeSSE({

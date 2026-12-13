@@ -161,7 +161,7 @@ Gunakan struktur ini untuk layar utama (**Explore / Peta Geohazard**):
 ## 7. Varian Konteks Antar-Portal (Sinkronisasi Ekosistem)
 
 ### A. Portal Operator Desktop (`/operator` — Radar Evakuasi & Disposisi PIC)
-* **Top Navigation Bar:** Latar solid `#0F0B2C` (*Deep Midnight Navy*), teks `#FFFFFF`, tab aktif berbentuk kapsul berlatar `#FED41E` dengan teks `#0F0B2C` Bold (`Radar Evakuasi` · `Disposisi Rekomendasi & PIC` · `Pantauan 3D`), serta tombol aksi `★ Simulasi Drill` berlatar `#303CEC`.
+* **Header Dashboard:** Latar putih `#FFFFFF`, teks `#0F0B2C`, dan aset logo `Vulkas-logo.png` pada desktop dan seluler. Tab aktif berbentuk kapsul berlatar `#FED41E` dengan teks `#0F0B2C` Bold. Tombol aksi `★ Simulasi Drill` memakai `#303CEC` dan beralih ke `#FED41E` saat latihan aktif.
 * **Canvas & Surface:** Latar halaman `#F6F6FA`, kartu konten `#FFFFFF` (`border-radius: 20px–24px`), kartu metrik *color-blocked* (`#303CEC`, `#0F0B2C`, `#F65A4B`).
 * **Pita Simulasi Latihan (Drill Ribbon):** Latar `#FED41E` penuh dengan teks `#0F0B2C` ExtraBold agar operator dan warga selalu dapat membedakan simulasi latihan dari status resmi MAGMA.
 
@@ -181,4 +181,4 @@ Gunakan struktur ini untuk layar utama (**Explore / Peta Geohazard**):
 Saat men-generate layar di **Google Stitch**, gunakan instruksi tambahan ini bersama dokumen di atas:
 * **Map Screen (Portal Warga):** *"Design a mobile geohazard map screen with a full-bleed light minimal map, floating top status pills, translucent radial hazard zones in `#F65A4B` and `#F2994A` with floating white pill labels, a floating white preview card above the dock, and a 4-tab floating white pill bottom navigation bar (`Risiko Saya`, `Lingkar Keluarga`, `Peta 3D`, `Rekomendasi`)."*
 * **Detail / Bottom Sheet Screen:** *"Design a mobile bottom sheet over a `#0F0B2C` backdrop with `28px` top radius, a `#303CEC` hero status card containing a `#FED41E` badge, a rounded bar chart using `#303CEC` and `#FED41E`, clean toggle switches, and a full-width `#0F0B2C` pill CTA button."*
-* **Operator Dashboard Screen:** *"Design a bold editorial desktop Pusdalops dashboard with a `#0F0B2C` top bar (`#FED41E` active pill tab), color-blocked stat cards (`#303CEC`, `#0F0B2C`, `#F65A4B`) on a `#F6F6FA` canvas, clean `#FFFFFF` 24px-rounded panels, and a mandatory MAGMA attribution footer."*
+* **Operator Dashboard Screen:** *"Design a bold editorial desktop Pusdalops dashboard with a white top bar, `#0F0B2C` text, a `#FED41E` active pill tab, color-blocked stat cards (`#303CEC`, `#0F0B2C`, `#F65A4B`) on a `#F6F6FA` canvas, clean `#FFFFFF` 24px-rounded panels, and a mandatory MAGMA attribution footer."*

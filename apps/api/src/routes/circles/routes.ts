@@ -47,10 +47,14 @@ import {
 const DEFAULT_APP_ORIGIN = "http://localhost:4321";
 const MAX_CODE_ATTEMPTS = 5;
 const TOUCH_THROTTLE_MS = 60_000;
+export const SLIDING_COOKIE_THRESHOLD_MS = 24 * 60 * 60_000; // 1 hari
 
 export const CREATE_RATE_LIMIT = { limit: 5, windowMs: 60 * 60_000 };
 export const JOIN_RATE_LIMIT = { limit: 10, windowMs: 15 * 60_000 };
 export const CODE_FAILURE_LIMIT = { limit: 30, windowMs: 60 * 60_000 };
+export const ME_RATE_LIMIT = { limit: 12, windowMs: 60_000 };
+export const STATE_RATE_LIMIT = { limit: 6, windowMs: 60_000 };
+export const MEMBER_ACTION_RATE_LIMIT = { limit: 30, windowMs: 60_000 };
 export const ADMIN_ACTION_RATE_LIMIT = { limit: 30, windowMs: 60_000 };
 
 const idParamSchema = z.string().trim().min(1).max(128);
@@ -91,6 +95,9 @@ export interface CircleRoutesOptions {
   createRateLimit?: { limit: number; windowMs: number };
   joinRateLimit?: { limit: number; windowMs: number };
   codeFailureLimit?: { limit: number; windowMs: number };
+  meRateLimit?: { limit: number; windowMs: number };
+  stateRateLimit?: { limit: number; windowMs: number };
+  memberActionRateLimit?: { limit: number; windowMs: number };
   adminRateLimit?: { limit: number; windowMs: number };
   locationRateLimitMs?: number;
 }
@@ -142,6 +149,17 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
   const failCfg = options.codeFailureLimit ?? CODE_FAILURE_LIMIT;
 
   const codeFailures = new Map<string, { count: number; resetAt: number }>();
+  const codeFailuresCleanup = setInterval(() => {
+    const t = now();
+    for (const [ip, bucket] of codeFailures.entries()) {
+      if (bucket.resetAt <= t) {
+        codeFailures.delete(ip);
+      }
+    }
+  }, Math.min(failCfg.windowMs, 5 * 60_000));
+  if (typeof codeFailuresCleanup.unref === "function") {
+    codeFailuresCleanup.unref();
+  }
 
   const router = new Hono();
 
@@ -162,6 +180,48 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
 
   function clientIp(c: import("hono").Context): string {
     return extractClientIp(c, { trustProxy: options.trustProxy });
+  }
+
+  function sessionOrIpKey(c: import("hono").Context): string {
+    const raw = readSessionCookie(c, "circle", isProd);
+    if (raw) {
+      return `sess:${hashSessionToken(raw).toString("hex").slice(0, 24)}`;
+    }
+    return `ip:${clientIp(c)}`;
+  }
+
+  const meRateLimiter = createRateLimiter({
+    ...(options.meRateLimit ?? ME_RATE_LIMIT),
+    keyGenerator: sessionOrIpKey,
+    now,
+  });
+
+  const stateRateLimiter = createRateLimiter({
+    ...(options.stateRateLimit ?? STATE_RATE_LIMIT),
+    keyGenerator: sessionOrIpKey,
+    now,
+  });
+
+  const memberActionRateLimiter = createRateLimiter({
+    ...(options.memberActionRateLimit ?? MEMBER_ACTION_RATE_LIMIT),
+    keyGenerator: sessionOrIpKey,
+    now,
+  });
+
+  async function touchAndSlideSession(
+    c: import("hono").Context,
+    rawToken: string,
+    session: { id: string; lastSeenAt: Date },
+    memberId: string,
+  ) {
+    const nowMs = now();
+    const elapsedMs = nowMs - session.lastSeenAt.getTime();
+    if (elapsedMs >= SLIDING_COOKIE_THRESHOLD_MS) {
+      setSessionCookie(c, "circle", rawToken, isProd);
+    }
+    if (elapsedMs >= TOUCH_THROTTLE_MS) {
+      await store.touchSession(session.id, memberId, new Date(nowMs));
+    }
   }
 
   function failureCount(ip: string): number {
@@ -327,64 +387,70 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
             404,
           );
         }
-        const pendingForTarget = await store.findPendingDeviceChange(
-          circle.id,
-          existingMember.id,
-          nowDate,
-        );
-        if (pendingForTarget) {
-          return c.json(
-            {
-              error: "REQUEST_ALREADY_PENDING",
-              message: `Permintaan untuk ${existingMember.nickname} sudah dikirim, tunggu persetujuan pengelola.`,
-            },
-            409,
-          );
-        }
         targetMemberId = existingMember.id;
-      }
-
-      if (
-        (await store.countPendingRequests(circle.id, nowDate)) >=
-        MAX_PENDING_REQUESTS
-      ) {
-        return c.json(
-          {
-            error: "TOO_MANY_PENDING",
-            message:
-              "Sudah ada terlalu banyak permintaan yang menunggu. Minta pengelola memproses permintaan terlebih dahulu.",
-          },
-          429,
-        );
       }
 
       // Cabut sesi lama perangkat ini sebelum membuat sesi baru
       await revokeCurrentSession(c);
 
       const token = generateSessionToken();
-      const request = await store.createJoinRequestWithSession({
+      const joined = await store.joinCircleDirectly({
         circleId: circle.id,
         nickname: body.nickname,
         nicknameNorm,
         type: body.type,
         targetMemberId,
-        verificationCode: String(randomInt(10, 100)),
         deviceLabel: parseDeviceLabel(c.req.header("user-agent")),
-        expiresAt: new Date(nowDate.getTime() + JOIN_REQUEST_TTL_MS),
         tokenHash: hashSessionToken(token),
         now: nowDate,
       });
 
+      if (!joined.ok) {
+        if (joined.code === "CIRCLE_FULL") {
+          return c.json(
+            {
+              error: "CIRCLE_FULL",
+              message: `Lingkar sudah penuh (maksimal ${MAX_CIRCLE_MEMBERS} anggota).`,
+            },
+            409,
+          );
+        }
+        if (joined.code === "NAME_TAKEN") {
+          return c.json(
+            {
+              error: "NAME_TAKEN",
+              message: `Nama '${body.nickname}' sudah ada di lingkar ini. Kalau Anda ganti HP, pilih 'Saya sudah pernah bergabung'.`,
+            },
+            409,
+          );
+        }
+        return c.json(
+          {
+            error: "NAME_NOT_FOUND",
+            message: `Nama '${body.nickname}' tidak ada di lingkar ini.`,
+          },
+          404,
+        );
+      }
+
       setSessionCookie(c, "circle", token, isProd);
       return c.json(
-        { state: "pending", request: serializeRequest(request) },
+        {
+          state: "active",
+          circle: { id: circle.id, name: circle.name },
+          member: {
+            id: joined.member.id,
+            nickname: joined.member.nickname,
+            role: joined.member.role,
+          },
+        },
         201,
       );
     },
   );
 
   // ── GET /api/circles/me ──────────────────────────────────────────────
-  router.get("/me", async (c) => {
+  router.get("/me", meRateLimiter, async (c) => {
     const raw = readSessionCookie(c, "circle", isProd);
     if (!raw) return c.json({ state: "anonymous" });
 
@@ -411,9 +477,7 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
         clearSessionCookie(c, "circle", isProd);
         return c.json({ state: "anonymous" });
       }
-      if (nowDate.getTime() - session.lastSeenAt.getTime() >= TOUCH_THROTTLE_MS) {
-        await store.touchSession(session.id, member.id, nowDate);
-      }
+      await touchAndSlideSession(c, raw, session, member.id);
       return c.json({
         state: "active",
         circle: {
@@ -502,6 +566,10 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
       };
     }
 
+    if (raw) {
+      await touchAndSlideSession(c, raw, session, member.id);
+    }
+
     return { ok: true as const, session, member };
   }
 
@@ -525,7 +593,7 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
 
   const adminRateLimiter = createRateLimiter({
     ...(options.adminRateLimit ?? ADMIN_ACTION_RATE_LIMIT),
-    trustProxy: options.trustProxy,
+    keyGenerator: sessionOrIpKey,
     now,
   });
 
@@ -728,7 +796,7 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
   });
 
   // ── DELETE /api/circles/membership (keluar lingkar, semua anggota) ───
-  router.delete("/membership", async (c) => {
+  router.delete("/membership", memberActionRateLimiter, async (c) => {
     const auth = await requireActiveMember(c);
     if (!auth.ok) return auth.response;
 
@@ -816,6 +884,8 @@ export function createCircleRoutes(options: CircleRoutesOptions = {}) {
     locationRateLimitMs:
       options.locationRateLimitMs ?? CIRCLE_LOCATION_RATE_LIMIT_MS,
     requireActiveMember,
+    stateRateLimiter,
+    memberActionRateLimiter,
   });
 
   return router;

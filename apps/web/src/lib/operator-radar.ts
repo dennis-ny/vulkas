@@ -6,7 +6,7 @@ import type {
 } from "@vulkas/shared";
 import { fetchVolcano3dList, type Volcano3dItem } from "./volcano3d-api";
 
-export type OperatorRole = "admin" | "operator";
+export type OperatorRole = "admin" | "operator" | "instansi";
 
 export interface OperatorUserDto {
   id: string;
@@ -720,9 +720,14 @@ export async function fetchAllVolcanoSelectorOptions(): Promise<{
   };
 }
 
+export type DrillParticipantMode = "real" | "simulated";
+
 export async function startOperatorDrill(input: {
   volcano_code: string;
   duration_minutes: 5 | 10 | 15;
+  mode?: DrillParticipantMode;
+  simulated_count?: number;
+  broadcast_all?: boolean;
 }): Promise<{ ok: true; drillId: string } | { ok: false; message: string }> {
   try {
     const res = await fetch("/api/operator/drills", {

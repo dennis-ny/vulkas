@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import {
   accuracyMSchema,
+  bearingDeg,
+  bearingToSector,
   CIRCLE_CODE_ALPHABET,
+  haversineKm,
   indonesiaLatSchema,
   indonesiaLngSchema,
   safetyStatusSchema,
@@ -19,16 +22,22 @@ import {
   readSessionCookie,
   setSessionCookie,
 } from "../../middleware";
-import { readVapidConfigFromEnv, type VapidConfig } from "../../push";
+import {
+  FCM_ENDPOINT_PREFIX,
+  readVapidConfigFromEnv,
+  type VapidConfig,
+} from "../../push";
 import { evaluateEmergencyMobility } from "./mobility";
 import {
   buildCitizenRiskProfile,
+  evaluateZonesFromRecommendation,
   type CitizenRiskProfile,
 } from "./risk";
 import {
   createPrismaCitizenStore,
   type CitizenDeviceRecord,
   type CitizenStore,
+  type VolcanoCacheRecord,
 } from "./store";
 
 export const LOCATION_RATE_LIMIT_MS = 15_000; // 1 kiriman per 15 detik per perangkat
@@ -83,7 +92,7 @@ const pushEndpointSchema = z
     { message: "endpoint Web Push harus berupa URL HTTPS yang valid." },
   );
 
-const pushSubscribeBodySchema = z
+const webPushSubscribeBodySchema = z
   .object({
     endpoint: pushEndpointSchema,
     expirationTime: z.number().finite().nullable().optional(),
@@ -104,6 +113,22 @@ const pushSubscribeBodySchema = z
   })
   .strict();
 
+const androidFcmSubscribeBodySchema = z
+  .object({
+    platform: z.literal("android_fcm"),
+    fcm_token: z
+      .string()
+      .trim()
+      .min(20, "fcm_token tidak valid.")
+      .max(512, "fcm_token terlalu panjang."),
+  })
+  .strict();
+
+const pushSubscribeBodySchema = z.union([
+  webPushSubscribeBodySchema,
+  androidFcmSubscribeBodySchema,
+]);
+
 export function generatePublicTag(): string {
   const bytes = randomBytes(4);
   let tag = "";
@@ -111,6 +136,40 @@ export function generatePublicTag(): string {
     tag += CIRCLE_CODE_ALPHABET[bytes[i]! & 31]!;
   }
   return tag;
+}
+
+function evaluateTargetVolcanoZoneForCoords(
+  lat: number,
+  lng: number,
+  volcano: VolcanoCacheRecord | undefined,
+): {
+  distanceKm: number | null;
+  primaryRadiusKm: number | null;
+  inSectorWarning: boolean;
+} {
+  if (!volcano) {
+    return {
+      distanceKm: null,
+      primaryRadiusKm: null,
+      inSectorWarning: false,
+    };
+  }
+  const distanceKm =
+    Math.round(haversineKm([volcano.lng, volcano.lat], [lng, lat]) * 100) / 100;
+  const bearing =
+    Math.round(bearingDeg([volcano.lng, volcano.lat], [lng, lat]) * 10) / 10;
+  const sectorName = bearingToSector(bearing);
+  const exclusion = evaluateZonesFromRecommendation(
+    distanceKm,
+    bearing,
+    sectorName,
+    volcano.latestRecommendation ?? null,
+  );
+  return {
+    distanceKm,
+    primaryRadiusKm: exclusion.primary_radius_km,
+    inSectorWarning: exclusion.in_sector_warning,
+  };
 }
 
 function serializeDevice(device: CitizenDeviceRecord) {
@@ -141,6 +200,11 @@ export interface CitizenRoutesOptions {
   locationRateLimitMs?: number;
   riskBuilder?: typeof buildCitizenRiskProfile;
   vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
+  onLocationChanged?: (event: {
+    deviceId: string;
+    volcanoCode: string | null;
+    inHazardZone: boolean;
+  }) => void | Promise<void>;
   onPinUpdated?: (event: {
     volcanoCode: string;
     deviceId: string;
@@ -218,13 +282,21 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
       });
     }
 
-    const activeEmergency = device.nearestVolcanoCode
+    const nowDate = new Date(now());
+    const rawEmergency = device.nearestVolcanoCode
       ? await store.getActiveEmergencyForVolcano(
           device.nearestVolcanoCode,
           device.id,
-          new Date(now()),
+          nowDate,
         )
       : null;
+    const inHazardZone = device.insidePrimaryZone || device.inSectorWarning;
+    const activeEmergency =
+      (rawEmergency && (inHazardZone || rawEmergency.my_state !== null)
+        ? rawEmergency
+        : null) ??
+      (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
+      null;
 
     return c.json({
       registered: true,
@@ -370,6 +442,10 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
           ? riskProfile.volcano.code
           : null;
 
+      const inHazardZone =
+        riskProfile.exclusion.inside_primary_zone ||
+        riskProfile.exclusion.in_sector_warning;
+
       await store.updateDeviceLocation(device.id, {
         nearestVolcanoCode: nearestCode,
         lat,
@@ -385,13 +461,27 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         lastSeenAt: nowDate,
       });
 
-      let activeEmergency = nearestCode
+      if (options.onLocationChanged) {
+        await options.onLocationChanged({
+          deviceId: device.id,
+          volcanoCode: nearestCode,
+          inHazardZone,
+        });
+      }
+
+      const rawEmergency = nearestCode
         ? await store.getActiveEmergencyForVolcano(
             nearestCode,
             device.id,
             nowDate,
           )
         : null;
+      let activeEmergency =
+        (rawEmergency && (inHazardZone || rawEmergency.my_state !== null)
+          ? rawEmergency
+          : null) ??
+        (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
+        null;
 
       // Evaluasi anti-status-basi (evaluateEmergencyMobility) jika ada emergency state aktif
       if (activeEmergency) {
@@ -400,6 +490,32 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
           existingEmergency &&
           existingEmergency.incidentRef === activeEmergency.incident_ref
         ) {
+          // Gunakan jarak & zona terhadap gunung sasaran insiden aktif (penting saat broadcast_all jauh dari gunung)
+          const targetVolcanoCode = activeEmergency.volcano.code;
+          const matchesRiskVolcano =
+            riskProfile.volcano?.code === targetVolcanoCode;
+          const targetZone = matchesRiskVolcano
+            ? {
+                distanceKm: riskProfile.volcano?.distance_km ?? null,
+                primaryRadiusKm: riskProfile.exclusion.primary_radius_km,
+                inSectorWarning: riskProfile.exclusion.in_sector_warning,
+              }
+            : evaluateTargetVolcanoZoneForCoords(
+                lat,
+                lng,
+                volcanoes.find((v) => v.code === targetVolcanoCode),
+              );
+
+          const isCurrentlyInTargetZone =
+            (targetZone.primaryRadiusKm !== null &&
+              targetZone.distanceKm !== null &&
+              targetZone.distanceKm <= targetZone.primaryRadiusKm) ||
+            targetZone.inSectorWarning;
+
+          const hasReconfirmedOutside =
+            existingEmergency.reconfirmedAt.getTime() >
+            existingEmergency.reportedAt.getTime();
+
           const mobility = evaluateEmergencyMobility({
             reportedStatus: existingEmergency.reportedStatus,
             anchorLat: existingEmergency.anchorLat,
@@ -407,13 +523,18 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
             anchorDistanceKm: existingEmergency.anchorDistanceKm,
             newLat: lat,
             newLng: lng,
-            newDistanceKm: riskProfile.volcano?.distance_km ?? null,
-            primaryRadiusKm: riskProfile.exclusion.primary_radius_km,
-            inSectorWarning: riskProfile.exclusion.in_sector_warning,
+            newDistanceKm: targetZone.distanceKm,
+            primaryRadiusKm: targetZone.primaryRadiusKm,
+            inSectorWarning: targetZone.inSectorWarning,
+            skipAutoExit: hasReconfirmedOutside && !isCurrentlyInTargetZone,
           });
 
+          // Jika warga masuk kembali ke dalam zona bahaya, izinkan auto-exit berjalan lagi bila kelak keluar
           const updatedState = await store.upsertEmergencyState({
             ...existingEmergency,
+            reportedAt: isCurrentlyInTargetZone
+              ? existingEmergency.reconfirmedAt
+              : existingEmergency.reportedAt,
             mobilityState: mobility.mobilityState,
             displacementM: mobility.displacementM,
           });
@@ -490,9 +611,10 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
       const body = c.req.valid("json");
       const nowDate = new Date(now());
 
+      const volcanoes = await store.listVolcanoesWithRecommendations();
+
       // Jika koordinat baru ikut dikirim, perbarui lokasi perangkat lebih dulu
       if (body.lat !== undefined && body.lng !== undefined) {
-        const volcanoes = await store.listVolcanoesWithRecommendations();
         const rp = riskBuilder({
           lat: body.lat,
           lng: body.lng,
@@ -518,12 +640,63 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         if (updatedDevice) {
           device = updatedDevice;
         }
+        if (options.onLocationChanged) {
+          await options.onLocationChanged({
+            deviceId: device.id,
+            volcanoCode: nearestCode,
+            inHazardZone:
+              rp.exclusion.inside_primary_zone ||
+              rp.exclusion.in_sector_warning,
+          });
+        }
       }
 
+      const broadcastDrill = await store.getActiveBroadcastDrill?.(
+        device.id,
+        nowDate,
+      );
       const volcanoCode =
+        (broadcastDrill && broadcastDrill.incident_ref === body.incident_ref
+          ? broadcastDrill.volcano.code
+          : null) ??
         device.nearestVolcanoCode ??
         body.incident_ref.match(/^LIVE-L4-([A-Z0-9]{2,6})-/)?.[1] ??
         "UNKNOWN";
+
+      const targetVolcano = volcanoes.find((v) => v.code === volcanoCode);
+      const targetZone =
+        device.lat !== null && device.lng !== null && targetVolcano
+          ? evaluateTargetVolcanoZoneForCoords(
+              device.lat,
+              device.lng,
+              targetVolcano,
+            )
+          : {
+              distanceKm: device.distanceKm,
+              primaryRadiusKm: null,
+              inSectorWarning: device.inSectorWarning,
+            };
+      const isCurrentlyOutsideTargetZone =
+        targetZone.primaryRadiusKm !== null &&
+        targetZone.distanceKm !== null &&
+        targetZone.distanceKm > targetZone.primaryRadiusKm &&
+        !targetZone.inSectorWarning;
+
+      const existingState = await store.getEmergencyState(device.id);
+      const isReconfirmOutside =
+        existingState !== null &&
+        existingState.incidentRef === body.incident_ref &&
+        (existingState.mobilityState === "auto_exited_zone" ||
+          isCurrentlyOutsideTargetZone) &&
+        (body.status === "need_help" || body.status === "evacuating");
+
+      // Pastikan reconfirmedAt > reportedAt saat warga rekonfirmasi tetap di luar zona, agar heartbeat GPS
+      // berikutnya tidak menimpa statusnya kembali ke auto_exited_zone.
+      const reportedAtDate = isReconfirmOutside
+        ? existingState.reportedAt.getTime() < nowDate.getTime()
+          ? existingState.reportedAt
+          : new Date(nowDate.getTime() - 1)
+        : nowDate;
 
       const isNeedHelp = body.status === "need_help";
       const savedState = await store.upsertEmergencyState({
@@ -531,10 +704,12 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         volcanoCode,
         incidentRef: body.incident_ref,
         reportedStatus: body.status,
-        reportedAt: nowDate,
+        reportedAt: reportedAtDate,
         anchorLat: isNeedHelp ? device.lat : null,
         anchorLng: isNeedHelp ? device.lng : null,
-        anchorDistanceKm: isNeedHelp ? device.distanceKm : null,
+        anchorDistanceKm: isNeedHelp
+          ? (targetZone.distanceKm ?? device.distanceKm)
+          : null,
         mobilityState: "stationary",
         displacementM: 0,
         reconfirmedAt: nowDate,
@@ -594,13 +769,21 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
 
       const body = c.req.valid("json");
       const nowDate = new Date(now());
+      const subscription =
+        "fcm_token" in body
+          ? {
+              endpoint: `${FCM_ENDPOINT_PREFIX}${body.fcm_token}`,
+              p256dh: "fcm",
+              auth: "fcm",
+            }
+          : {
+              endpoint: body.endpoint,
+              p256dh: body.keys.p256dh,
+              auth: body.keys.auth,
+            };
       const updated = await store.savePushSubscription(
         device.id,
-        {
-          endpoint: body.endpoint,
-          p256dh: body.keys.p256dh,
-          auth: body.keys.auth,
-        },
+        subscription,
         nowDate,
       );
       if (!updated) {

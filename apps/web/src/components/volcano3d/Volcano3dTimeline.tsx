@@ -8,7 +8,7 @@ import {
   Play,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button } from "@/components/ui";
 import {
   fetchVolcano3dHistory,
@@ -34,27 +34,28 @@ export interface Volcano3dTimelineProps {
   detail: Volcano3dDetail | null;
   initialMode?: TimelineMode;
   onAshChange: (ash: AshPlumeData | null, chip: AshChipInfo | null) => void;
+  onClose?: () => void;
 }
 
 function vonaColorClass(color: string | null): string {
   switch ((color ?? "").toUpperCase()) {
     case "RED":
-      return "bg-[#f65a4b] text-white";
+      return "bg-destructive text-white";
     case "ORANGE":
-      return "bg-[#f2994a] text-[#0f0b2c]";
+      return "bg-alert text-ink";
     case "YELLOW":
-      return "bg-[#fed41e] text-[#0f0b2c]";
+      return "bg-accent text-ink";
     case "GREEN":
-      return "bg-[#3c8558] text-white";
+      return "bg-safe text-white";
     default:
-      return "bg-[#2a2456] text-white";
+      return "bg-secondary text-white";
   }
 }
 
 function typeBadgeClass(type: Volcano3dHistoryEvent["type"]): string {
-  if (type === "VEN") return "bg-[#f65a4b] text-white";
-  if (type === "VONA") return "bg-[#fed41e] text-[#0f0b2c]";
-  return "bg-[#303cec] text-white";
+  if (type === "VEN") return "bg-destructive text-white";
+  if (type === "VONA") return "bg-accent text-ink";
+  return "bg-primary text-white";
 }
 
 function isWithinDays(isoUtc: string, maxDays: number): boolean {
@@ -63,11 +64,12 @@ function isWithinDays(isoUtc: string, maxDays: number): boolean {
   return Date.now() - ts <= maxDays * 24 * 60 * 60 * 1000;
 }
 
-export function Volcano3dTimeline({
+export const Volcano3dTimeline = memo(function Volcano3dTimeline({
   volcanoCode,
   detail,
   initialMode = "live",
   onAshChange,
+  onClose,
 }: Volcano3dTimelineProps) {
   const todayUtc = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -240,14 +242,14 @@ export function Volcano3dTimeline({
       <section
         id="timeline"
         aria-label="Timeline kejadian"
-        className="pointer-events-auto absolute inset-x-3 bottom-3 z-10 mx-auto max-h-[46%] max-w-[860px] overflow-y-auto rounded-[20px] border border-[#2a2456] bg-[#0f0b2c]/95 p-3 text-xs text-white shadow-[0_8px_24px_rgba(15,11,44,0.45)]"
+        className="w-full space-y-2.5 text-xs text-white"
       >
-        {/* Baris atas: Segmented Mode Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Baris atas: Segmented Mode Switcher + Tombol Tutup X */}
+        <div className="flex items-center justify-between gap-2">
           <div
             role="group"
             aria-label="Mode timeline"
-            className="inline-flex rounded-full border border-[#2a2456] bg-[#18133d] p-0.5"
+            className="inline-flex rounded-full border border-border bg-card p-0.5"
           >
             <button
               type="button"
@@ -257,8 +259,8 @@ export function Volcano3dTimeline({
               className={cn(
                 "cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
                 mode === "live"
-                  ? "bg-[#fed41e] text-[#0f0b2c]"
-                  : "text-[#b6b3cc] hover:text-white",
+                  ? "bg-accent text-ink"
+                  : "text-muted-foreground hover:text-white",
               )}
             >
               Terkini (Live)
@@ -271,33 +273,46 @@ export function Volcano3dTimeline({
               className={cn(
                 "cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
                 mode === "replay"
-                  ? "bg-[#fed41e] text-[#0f0b2c]"
-                  : "text-[#b6b3cc] hover:text-white",
+                  ? "bg-accent text-ink"
+                  : "text-muted-foreground hover:text-white",
               )}
             >
               Replay Riwayat Asli
             </button>
           </div>
 
-          {mode === "replay" && history && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {history.counts.map((c) => (
-                <span
-                  key={c.type}
-                  className="rounded-full bg-[#18133d] px-2 py-0.5 text-[10px] font-bold text-[#e7ecf2]"
-                >
-                  {c.type} {c.shown}
-                  {c.total > c.shown ? `/${c.total}` : ""}
-                </span>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            {mode === "replay" && history && (
+              <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+                {history.counts.map((c) => (
+                  <span
+                    key={c.type}
+                    className="rounded-full bg-card px-2 py-0.5 text-[10px] font-bold text-foreground/90"
+                  >
+                    {c.type} {c.shown}
+                    {c.total > c.shown ? `/${c.total}` : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {onClose && (
+              <button
+                type="button"
+                aria-label="Tutup timeline"
+                onClick={onClose}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Body: Mode Live */}
         {mode === "live" && (
           <div id="tl-live" className="mt-2">
-            <p id="tl-live-info" className="text-[11px] text-[#b6b3cc]">
+            <p id="tl-live-info" className="text-[11px] text-muted-foreground">
               {!detail ? (
                 "Memuat status VONA terkini…"
               ) : liveHasRecentAsh && liveVona ? (
@@ -338,7 +353,7 @@ export function Volcano3dTimeline({
           <div id="tl-replay" className="mt-2.5 space-y-2.5">
             {/* Filter Rentang Tanggal Opsional */}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#b6b3cc]">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span>Dari</span>
                 <input
                   id="tl-start"
@@ -347,10 +362,10 @@ export function Volcano3dTimeline({
                   max={todayUtc}
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="h-7 rounded-full border border-[#2a2456] bg-[#18133d] px-2.5 text-[11px] text-white focus:border-[#303cec] focus:outline-none"
+                  className="h-7 rounded-full border border-border bg-card px-2.5 text-[11px] text-white focus:border-primary focus:outline-none"
                 />
               </label>
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#b6b3cc]">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span>s/d</span>
                 <input
                   id="tl-end"
@@ -359,7 +374,7 @@ export function Volcano3dTimeline({
                   max={todayUtc}
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="h-7 rounded-full border border-[#2a2456] bg-[#18133d] px-2.5 text-[11px] text-white focus:border-[#303cec] focus:outline-none"
+                  className="h-7 rounded-full border border-border bg-card px-2.5 text-[11px] text-white focus:border-primary focus:outline-none"
                 />
               </label>
               <Button
@@ -377,18 +392,18 @@ export function Volcano3dTimeline({
                   "Muat"
                 )}
               </Button>
-              <span className="text-[10px] text-[#b6b3cc]">
+              <span className="text-[10px] text-muted-foreground">
                 Kosongkan tanggal untuk riwayat terbaru (UTC).
               </span>
             </div>
 
             {dateError && (
-              <p className="text-[11px] font-semibold text-[#f65a4b]">
+              <p className="text-[11px] font-semibold text-destructive">
                 {dateError}
               </p>
             )}
             {replayError && (
-              <p className="text-[11px] font-semibold text-[#f65a4b]">
+              <p className="text-[11px] font-semibold text-destructive">
                 {replayError}
               </p>
             )}
@@ -401,7 +416,7 @@ export function Volcano3dTimeline({
                 aria-label="Kejadian sebelumnya"
                 disabled={events.length === 0 || index <= 0}
                 onClick={() => handleStep(-1)}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-[#2a2456] bg-[#18133d] text-white hover:bg-[#2a2456] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-white hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="size-3.5" aria-hidden="true" />
               </button>
@@ -415,8 +430,8 @@ export function Volcano3dTimeline({
                 className={cn(
                   "inline-flex size-7 cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-not-allowed disabled:opacity-40",
                   playing
-                    ? "bg-[#fed41e] text-[#0f0b2c]"
-                    : "bg-[#303cec] text-white",
+                    ? "bg-accent text-ink"
+                    : "border border-white/20 bg-ink text-white",
                 )}
               >
                 {playing ? (
@@ -432,7 +447,7 @@ export function Volcano3dTimeline({
                 aria-label="Kejadian berikutnya"
                 disabled={events.length === 0 || index >= events.length - 1}
                 onClick={() => handleStep(1)}
-                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-[#2a2456] bg-[#18133d] text-white hover:bg-[#2a2456] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-white hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="size-3.5" aria-hidden="true" />
               </button>
@@ -451,25 +466,25 @@ export function Volcano3dTimeline({
                   setPlaying(false);
                   setIndex(Number(e.target.value));
                 }}
-                className="min-w-[120px] flex-1 cursor-pointer accent-[#fed41e] disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-w-[120px] flex-1 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40"
               />
 
               <span
                 id="tl-pos"
-                className="min-w-[44px] text-right text-[11px] font-bold text-[#b6b3cc]"
+                className="min-w-[44px] text-right text-[11px] font-bold text-muted-foreground"
               >
                 {events.length > 0 ? `${index + 1} / ${events.length}` : "0 / 0"}
               </span>
             </div>
 
             {hasTruncatedCounts && (
-              <p className="text-[10px] text-[#b6b3cc]">
+              <p className="text-[10px] text-muted-foreground">
                 Menampilkan halaman pertama tiap jenis (terbaru).
               </p>
             )}
 
             {history?.warnings && history.warnings.length > 0 && (
-              <p className="rounded-xl border border-[#f2994a]/40 bg-[#f2994a]/15 px-2.5 py-1 text-[10px] text-[#fed41e]">
+              <p className="rounded-xl border border-alert/40 bg-alert/15 px-2.5 py-1 text-[10px] text-accent">
                 {history.warnings.join(" · ")}
               </p>
             )}
@@ -478,14 +493,14 @@ export function Volcano3dTimeline({
             <div
               id="tl-banner"
               aria-live="polite"
-              className="rounded-2xl border border-[#2a2456] bg-[#18133d] p-2.5"
+              className="rounded-2xl border border-border bg-card p-2.5"
             >
               {loadingReplay ? (
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   Memuat riwayat VAR/VEN/VONA…
                 </p>
               ) : !currentEvent ? (
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   Tidak ada kejadian VAR/VEN/VONA tercatat untuk {volcanoCode}{" "}
                   pada rentang tanggal tersebut. Kosongkan tanggal lalu klik{" "}
                   <strong className="text-white">Muat</strong> untuk menampilkan
@@ -521,7 +536,7 @@ export function Volcano3dTimeline({
                         currentEvent.level_at_time && (
                           <Badge
                             variant="secondary"
-                            className="bg-[#2a2456] px-2 py-0.5 text-[10px] text-white"
+                            className="bg-secondary px-2 py-0.5 text-[10px] text-white"
                           >
                             {currentEvent.level_at_time}
                           </Badge>
@@ -538,7 +553,7 @@ export function Volcano3dTimeline({
                             caption: currentEvent.time_label,
                           })
                         }
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#303cec] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#2430d4]"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-white hover:bg-primary/90"
                       >
                         <Camera className="size-3" aria-hidden="true" />
                         <span>
@@ -548,7 +563,7 @@ export function Volcano3dTimeline({
                     )}
                   </div>
 
-                  <p className="line-clamp-3 text-[11px] leading-relaxed text-[#e7ecf2]">
+                  <p className="line-clamp-3 text-[11px] leading-relaxed text-foreground/90">
                     {currentEvent.type === "VONA"
                       ? currentEvent.description || currentEvent.summary
                       : currentEvent.visual ||
@@ -557,7 +572,7 @@ export function Volcano3dTimeline({
                   </p>
 
                   {currentEvent.ash && (
-                    <p className="text-[10px] font-semibold text-[#fed41e]">
+                    <p className="text-[10px] font-semibold text-accent">
                       Kolom abu: ±{" "}
                       {currentEvent.ash.above_summit_m.toLocaleString("id-ID")}{" "}
                       m di atas puncak
@@ -582,19 +597,19 @@ export function Volcano3dTimeline({
           role="dialog"
           aria-modal="true"
           aria-labelledby="photo-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f0b2c]/90 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4"
           onClick={() => setPhotoModal(null)}
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-[#2a2456] bg-[#18133d] text-white"
+            className="w-full max-w-2xl overflow-hidden rounded-[24px] border border-border bg-card text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#2a2456] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <div>
                 <h2 id="photo-modal-title" className="text-sm font-extrabold">
                   {photoModal.title}
                 </h2>
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   {photoModal.caption}
                 </p>
               </div>
@@ -602,19 +617,19 @@ export function Volcano3dTimeline({
                 type="button"
                 aria-label="Tutup"
                 onClick={() => setPhotoModal(null)}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#0f0b2c] text-white hover:bg-[#2a2456]"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-background text-white hover:bg-secondary"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="bg-[#0f0b2c] p-3">
+            <div className="bg-background p-3">
               <img
                 src={photoModal.url}
                 alt={photoModal.title}
                 className="max-h-[65dvh] w-full rounded-2xl object-contain"
               />
             </div>
-            <p className="border-t border-[#2a2456] px-4 py-2.5 text-[11px] text-[#b6b3cc]">
+            <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
               Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
               {OFFICIAL_ATTRIBUTION.disclaimer}
             </p>
@@ -623,4 +638,4 @@ export function Volcano3dTimeline({
       )}
     </>
   );
-}
+});

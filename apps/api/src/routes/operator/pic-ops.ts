@@ -331,8 +331,10 @@ export function createOperatorWorkloadRoutes(
   router.use("*", ...guards);
 
   router.get("/", async (c) => {
-    const items = await store.getWorkload();
-    return c.json({ items });
+    const [items, usesAgencyTasks] = await Promise.all([
+      store.getWorkload(), store.usesAgencyTasks?.(),
+    ]);
+    return c.json({ items, uses_agency_tasks: usesAgencyTasks });
   });
 
   return router;
@@ -472,6 +474,27 @@ export function createOperatorAgenciesRoutes(
       return c.json({ agency: res.agency });
     },
   );
+
+  router.delete("/:id", requireAdmin(), adminRateLimiter, async (c) => {
+    const id = c.req.param("id");
+    if (!AGENCY_ID_RE.test(id)) {
+      return c.json(
+        {
+          error: "VALIDATION_ERROR",
+          message: "Format ID instansi tidak valid.",
+        },
+        400,
+      );
+    }
+
+    const actor = c.get("operator")!;
+    const res = await store.deleteAgency(id, actor.id, new Date(now()));
+    if (!res.ok) {
+      return c.json({ error: res.error, message: res.message }, res.status);
+    }
+
+    return c.json({ deleted: res.deleted, agency: res.agency });
+  });
 
   return router;
 }

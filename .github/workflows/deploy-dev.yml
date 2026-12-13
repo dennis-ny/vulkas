@@ -1,0 +1,56 @@
+name: Deploy Production (VULKAS - dev)
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: vulkas-dev-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - name: Pull latest dev & deploy production containers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DEPLOY_DIR="${HOME}/apps/vulkas"
+          cd "${DEPLOY_DIR}"
+
+          echo "==> Syncing branch dev..."
+          git fetch origin dev
+          git checkout dev
+          git reset --hard origin/dev
+
+          echo "==> Building & restarting production containers (+ Traefik & VPN)..."
+          docker compose -f compose.prod.yaml -f compose.traefik.yaml --profile vpn up -d --build --remove-orphans
+
+          echo "==> Checking container status..."
+          docker compose -f compose.prod.yaml -f compose.traefik.yaml ps
+
+          echo "==> Waiting for /api/health via vulkas_gateway..."
+          for i in $(seq 1 20); do
+            if docker exec vulkas_gateway wget -qO- http://127.0.0.1:8080/api/health > /dev/null 2>&1; then
+              echo "==> Health check /api/health OK!"
+              break
+            fi
+            if [ "$i" -eq 20 ]; then
+              echo "==> Health check /api/health gagal setelah 40 detik!"
+              docker compose -f compose.prod.yaml -f compose.traefik.yaml logs --tail=30 api gateway
+              exit 1
+            fi
+            echo "Menunggu vulkas_api & vulkas_gateway siap... ($i/20)"
+            sleep 2
+          done
+
+          echo "==> Pruning dangling Docker images..."
+          docker image prune -f
+
+          echo "==> Deploy VULKAS selesai!"

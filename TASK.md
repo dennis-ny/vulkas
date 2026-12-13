@@ -330,6 +330,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Warga dapat masuk ke aplikasi dalam < 10 detik tanpa kolom email/password, dan aplikasi tetap berjalan tanpa memblokir layar walaupun izin GPS ditolak.
 
+- [x] Tindak lanjut RADAR-05 pada `fix/RADAR-05-compact-agreement`. Buat W-01 sebagai dialog responsif dengan aksi tetap terlihat.
+
 ### - [x] RADAR-06: [Radar-UI Warga] Tab Utama Peta *Risiko Saya* (`W-02`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #79 | **Branch:** `feat/RADAR-06-citizen-my-risk-map-ui` | **Depends on:** `RADAR-05`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-02`), `docs/design_system_magma_geohazard_google_stitch.md`
@@ -340,6 +342,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Jalankan pengiriman lokasi adaptif saat aplikasi terlihat (`watchPosition` hemat baterai di kondisi normal, beralih ke interval darurat 30–45 detik saat alarm aktif).
 - **Kriteria Selesai (Acceptance Criteria):**
   - Peta menampilkan atribusi `© OpenStreetMap contributors` & footer atribusi MAGMA, serta seluruh teks risiko menampilkan fakta terukur tanpa vonis *"Zona Aman"*.
+
+- [x] Tindak lanjut RADAR-06 pada `feat/RADAR-06-my-risk-volcano-catalog`. Tampilkan seluruh katalog puncak di peta utama Risiko Saya.
 
 ### - [x] RADAR-07: [Radar-UI Warga] Layar Alarm Darurat Penuh Level IV, Sirene, & Konfirmasi Anti-Basi (`W-03` & `W-04`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #80 | **Branch:** `feat/RADAR-07-citizen-emergency-alarm-ui` | **Depends on:** `RADAR-02, RADAR-06`
@@ -364,6 +368,20 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Bangun panel samping Detail Titik Warga (`R-02`, dengan tombol *Salin Koordinat*) dan modal Admin *Mulai / Hentikan Simulasi Latihan Level IV* (`R-03`), tersambung live ke SSE `/api/events/operator`.
 - **Kriteria Selesai (Acceptance Criteria):**
   - Titik warga dan angka statistik di Dashboard berubah secara *real-time* tanpa reload halaman ketika warga merespons alarm atau bergerak keluar radius.
+
+---
+
+- [x] Tindak lanjut RADAR-08 pada `fix/RADAR-08-operator-freshness`. Jaga konsistensi pilihan gunung dan tampilkan kesegaran koneksi/data Radar.
+
+- [x] Tindak lanjut RADAR-08 pada `feat/RADAR-08-operator-volcano-catalog`. Render puncak katalog pada Radar Operator dan hubungkan penanda ke pemilih gunung.
+
+### - [x] RADAR-09: Sesuaikan header, peringatan peta, dan warna panel operator
+- **Epic:** `epic:radar-evakuasi` | **Branch:** `feat/RADAR-09-operator-dashboard-polish` | **Depends on:** `RADAR-08, PIC-10`
+- **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`, `R-03`)
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Header dashboard putih dan memakai aset logo VULKAS yang baru. Menu profil dan modal Simulasi menggunakan warna design system.
+  - Di desktop, ikon peringatan mengembang menjadi panel di peta. Ikon berubah menjadi tombol silang untuk menutup panel.
+  - Di seluler, ikon peringatan membuka dialog yang dapat ditutup lewat area di luarnya atau tombol Esc. Kedua tampilan memuat semua peringatan aktif dan tombol Fokus per gunung. Pita latihan tetap menandai simulasi.
 
 ---
 
@@ -421,6 +439,10 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Kata *"Aman"* di layar peta maupun daftar anggota hanya pernah muncul sebagai status laporan manusia beserta nama pelapor dan jamnya.
 
+- [x] Tindak lanjut CIRCLE-05 pada `feat/CIRCLE-05-all-volcanoes-on-risk-map`. Tampilkan seluruh puncak dari katalog pada peta S-19.
+
+- [x] Tindak lanjut CIRCLE-05 pada `feat/CIRCLE-05-family-volcano-catalog`. Tampilkan katalog puncak pada peta utama Lingkar Keluarga.
+
 ### - [x] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #87 | **Branch:** `feat/CIRCLE-06-circle-checkin-status-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-09`, `S-10`, `S-11`, `S-18`)
@@ -440,6 +462,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Bangun `S-16` (pratinjau teks ringkasan kondisi keluarga tanpa koordinat lokasi + tombol *Kirim ke WhatsApp* & *Salin teks*).
 - **Kriteria Selesai (Acceptance Criteria):**
   - Mengetuk titik di peta pada `S-13` langsung menampilkan kartu pratinjau profil risiko titik tersebut sebelum tombol *Simpan* ditekan.
+
+- [x] Tindak lanjut audit CIRCLE-05/06/07 dan RADAR-07 pada `fix/CIRCLE-p0-audit-fixes`. Tampilkan placeholder lokasi di Lingkar baru, tampilkan puncak dan radius resmi di S-13/S-19, dan sinkronkan laporan insiden yang sama antara W-03 dan S-18.
 
 ### - [x] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #89 | **Branch:** `feat/CIRCLE-08-circle-manager-settings-ui` | **Depends on:** `CIRCLE-02, CIRCLE-05`
@@ -551,6 +575,35 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ---
 
+### - [x] PIC-09: Hapus antarmuka Rekomendasi Publik dan Disposisi PIC
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-09-remove-recommendations-ui` | **Depends on:** `PIC-02, PIC-03, PIC-04, PIC-08`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md`, `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Hapus tab Rekomendasi di Portal Warga serta tab Disposisi PIC di Dashboard Pusdalops, termasuk layar dan klien API khusus kedua tab.
+  - Login, administrasi akun operator, Radar Evakuasi, Lingkar Keluarga, Peta 3D, dan kontrak API rekomendasi tetap tersedia.
+- **Koreksi cakupan:** PIC-10 memulihkan Disposisi PIC di Dashboard Pusdalops. Penghapusan antarmuka berlaku untuk tab Rekomendasi Portal Warga.
+
+### - [x] PIC-10: Pulihkan Disposisi Rekomendasi di Dashboard Pusdalops
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-10-restore-operator-recommendations` | **Depends on:** `PIC-04, PIC-05, PIC-06, PIC-07, PIC-09`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-02`–`S-11`), `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Pulihkan tab Disposisi Rekomendasi & PIC dan seluruh alur operator beserta pembatasan sesi dan peran yang sudah ada.
+  - Portal Warga tetap memiliki tab Risiko Saya, Lingkar Keluarga, dan Peta 3D. Tautan Portal Publik dari halaman login menuju beranda.
+
+### - [x] PIC-11 — Akun dan penugasan instansi
+- **Branch** `dev` sesuai permintaan, implementasi lokal tanpa commit.
+- [x] Admin membuat akun terikat satu instansi. Akses ke data internal operator dibatasi di server.
+- [x] Terima, kembalikan, laporkan progres dan selesaikan tugas per instansi serta versi.
+- [x] Tampilkan progres di detail PIC, catat riwayat dan hitung beban aktif.
+- [x] Uji dengan PostgreSQL terisolasi dan browser. Aktivasi database bersama terpisah.
+- [Panduan portal instansi](docs/dokumentasi-kode/06-rekomendasi-pic/portal-instansi.md)
+
+### - [x] PIC-12 — Peta penugasan instansi
+- **Branch** `dev`
+- Sinkronkan daftar tugas, titik kejadian, radius yang tersedia dan jarak GPS lokal. Pertahankan pembatasan akses instansi.
+
+---
+
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)
 
 ### - [x] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA
@@ -575,6 +628,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ### - [x] SIM-03: [3D-UI] Kanvas MapLibre 3D Terrain, Crop Per Gunung, Basemap Switcher, & Kontrol Kamera
 - **Epic:** `epic:simulasi-3d` | **Owner:** `Dev-D` | **Priority:** `P1` | **Issue:** #101 | **Branch:** `feat/SIM-03-volcano3d-terrain-camera-ui` | **Depends on:** `SETUP-08, SIM-01`
+- **Optimasi lanjutan:** `perf/volcano3d-optimization` menambahkan cache disk DEM, pemuatan MapLibre sesuai kebutuhan, mode Low GPU dan transisi basemap.
 - **Referensi Dokumen:** `docs/simulasi_3d/spec-teknis-gunung-api-3d.md` (Bagian 15.1, 15.2, & 15.5), `docs/simulasi_3d/stitch-prompts-gunung-api-3d.md`
 - **Tujuan Singkat:** Membangun kanvas topografi 3D nyata yang mulus dan hemat GPU untuk 69 gunung api dengan tema Dark Midnight Navy **VULKAS**.
 - **Rincian Pekerjaan:**
@@ -636,7 +690,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ## Fase 3 — Integrasi Akhir, PWA, Audit Keamanan (7%), & Pengumpulan (`P2`)
 
-### - [ ] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
+### - [x] FINAL-01: Konfigurasi PWA Manifest, Ikon **VULKAS**, & Service Worker (`@vite-pwa/astro`)
 - **Epic:** `epic:compliance` | **Owner:** `Dev-A` | **Priority:** `P2` | **Issue:** #107 | **Branch:** `feat/FINAL-01-pwa-service-worker` | **Depends on:** `RADAR-07, CIRCLE-09, PIC-08, SIM-07`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 11.4), `docs/radar_evakuasi/radar-evakuasi-technical-spec.md`
 - **Tujuan Singkat:** Menjadikan aplikasi warga dapat di-install ke layar utama ponsel sebagai PWA penuh dengan dukungan Web Push dan cache aset statis yang aman.
@@ -715,3 +769,5 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Izinkan operator memasang/menghapus pin lokasi Posko Pengungsian / Titik Kumpul di luar zona bahaya pada peta Radar Evakuasi dan mengunduh/menyalin daftar koordinat titik warga *Butuh Bantuan* yang sedang disaring.
 - **Kriteria Selesai (Acceptance Criteria):**
   - Operator dapat menambahkan pin posko di peta dan mengekspor daftar koordinat warga prioritas dengan sanitasi CSV yang aman.
+
+- [x] Tindak lanjut RADAR-06/CIRCLE-05 pada `feat/RADAR-06-my-risk-volcano-catalog`. Ketuk puncak untuk melihat informasi gunung, kembali ke gunung terdekat melalui GPS, dan popup informasi yang sama di Lingkar Keluarga.

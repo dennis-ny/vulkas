@@ -23,6 +23,7 @@ interface CitizenSubscriber {
   id: string;
   deviceId: string;
   volcanoCode: string | null;
+  inHazardZone: boolean;
   send: SseSender;
 }
 
@@ -42,15 +43,29 @@ export interface SseBroadcastHub {
   subscribeCitizen(input: {
     deviceId: string;
     volcanoCode: string | null;
+    inHazardZone?: boolean;
     send: SseSender;
   }): () => void;
-  updateCitizenVolcano(deviceId: string, volcanoCode: string | null): void;
+  updateCitizenVolcano(
+    deviceId: string,
+    volcanoCode: string | null,
+    inHazardZone?: boolean,
+  ): void;
   subscribeOperator(input: {
     operatorId: string;
     send: SseSender;
   }): () => void;
   broadcastToVolcano(
     volcanoCode: string,
+    event: CitizenSseEventName,
+    payload: unknown,
+  ): number;
+  broadcastToVolcanoZone(
+    volcanoCode: string,
+    event: CitizenSseEventName,
+    payload: unknown,
+  ): number;
+  broadcastToAllCitizens(
     event: CitizenSseEventName,
     payload: unknown,
   ): number;
@@ -148,6 +163,7 @@ export function createSseBroadcastHub(): SseBroadcastHub {
         id: randomUUID(),
         deviceId: input.deviceId,
         volcanoCode: normalizeVolcanoCode(input.volcanoCode),
+        inHazardZone: input.inHazardZone ?? true,
         send: input.send,
       };
 
@@ -166,11 +182,14 @@ export function createSseBroadcastHub(): SseBroadcastHub {
       };
     },
 
-    updateCitizenVolcano(deviceId, volcanoCode) {
+    updateCitizenVolcano(deviceId, volcanoCode, inHazardZone) {
       const devSet = citizensByDevice.get(deviceId);
       if (!devSet) return;
       const nextCode = normalizeVolcanoCode(volcanoCode);
       for (const sub of devSet) {
+        if (inHazardZone !== undefined) {
+          sub.inHazardZone = inHazardZone;
+        }
         if (sub.volcanoCode === nextCode) continue;
         removeFromVolcanoIndex(sub);
         sub.volcanoCode = nextCode;
@@ -205,6 +224,47 @@ export function createSseBroadcastHub(): SseBroadcastHub {
 
       let delivered = 0;
       for (const sub of Array.from(bucket)) {
+        if (deliverSafely(sub.id, sub.send, msg, removeCitizen)) {
+          delivered += 1;
+        }
+      }
+      return delivered;
+    },
+
+    broadcastToVolcanoZone(volcanoCode, event, payload) {
+      const normalized = normalizeVolcanoCode(volcanoCode);
+      if (!normalized) return 0;
+
+      const bucket = citizensByVolcano.get(normalized);
+      if (!bucket || bucket.size === 0) return 0;
+
+      const msg: SseMessage = {
+        id: nextEventId(),
+        event,
+        data: JSON.stringify(payload),
+      };
+
+      let delivered = 0;
+      for (const sub of Array.from(bucket)) {
+        if (!sub.inHazardZone) continue;
+        if (deliverSafely(sub.id, sub.send, msg, removeCitizen)) {
+          delivered += 1;
+        }
+      }
+      return delivered;
+    },
+
+    broadcastToAllCitizens(event, payload) {
+      if (citizenById.size === 0) return 0;
+
+      const msg: SseMessage = {
+        id: nextEventId(),
+        event,
+        data: JSON.stringify(payload),
+      };
+
+      let delivered = 0;
+      for (const sub of Array.from(citizenById.values())) {
         if (deliverSafely(sub.id, sub.send, msg, removeCitizen)) {
           delivered += 1;
         }

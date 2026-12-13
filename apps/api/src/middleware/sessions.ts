@@ -316,7 +316,7 @@ export function resolveOperatorSession(
   };
 }
 
-export function requireOperator(): MiddlewareHandler<{
+export function requireOperator(allowAgency = false): MiddlewareHandler<{
   Variables: Partial<VulkasSessionVariables>;
 }> {
   return async (c, next) => {
@@ -329,6 +329,9 @@ export function requireOperator(): MiddlewareHandler<{
         },
         401,
       );
+    }
+    if (op.role === "instansi" && !allowAgency) {
+      return c.json({ error: "FORBIDDEN", message: "Khusus operator dan admin." }, 403);
     }
     await next();
   };

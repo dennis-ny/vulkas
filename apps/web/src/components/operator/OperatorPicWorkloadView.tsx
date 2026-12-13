@@ -38,6 +38,7 @@ export function OperatorPicWorkloadView({
   onUnauthorized,
   onSelectAgency,
 }: OperatorPicWorkloadViewProps) {
+  const [usesAgencyTasks, setUsesAgencyTasks] = useState(false);
   const [items, setItems] = useState<PicWorkloadItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,6 +63,7 @@ export function OperatorPicWorkloadView({
         }
         setErrorMessage(null);
         setItems(res.data.items);
+        setUsesAgencyTasks(!!res.data.uses_agency_tasks);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -89,8 +91,10 @@ export function OperatorPicWorkloadView({
             Beban Kerja Instansi
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Tugas aktif dihitung dari rekomendasi yang tidak diarsip, baik
-            berstatus usulan maupun disetujui. Ketuk kartu untuk menyaring
+            {usesAgencyTasks
+              ? "Tugas aktif mencakup tugas utama dan pendukung yang sudah diterima atau sedang diproses."
+              : "Beban dihitung dari seluruh penugasan utama pada rekomendasi aktif."}{" "}
+            Ketuk kartu untuk menyaring
             antrean rekomendasi.
           </p>
         </div>

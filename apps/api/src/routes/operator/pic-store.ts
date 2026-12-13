@@ -1,3 +1,4 @@
+import { activeLoads, progressFor } from "../../pic/agency-tasks";
 import type {
   AssignmentOrigin,
   AssignmentStatus,
@@ -273,6 +274,7 @@ export interface RecommendationDetailResult {
     active_count: number;
     over_capacity: boolean;
   } | null;
+  agency_progress?: Awaited<ReturnType<typeof progressFor>>;
   history: Array<{
     id: string;
     at: string;
@@ -987,12 +989,7 @@ export function createPrismaOperatorPicStore(
 
       if (assignment) {
         const [activeCount, names] = await Promise.all([
-          db.assignment.count({
-            where: {
-              primaryAgencyId: assignment.primaryAgencyId,
-              recommendation: { isCurrent: true },
-            },
-          }),
+          activeLoads(db, assignment.primaryAgencyId).then(rows => rows.length),
           loadOperatorNames([assignment.approvedBy, assignment.updatedBy]),
         ]);
         operatorNames = names;
@@ -1040,6 +1037,8 @@ export function createPrismaOperatorPicStore(
           ? serializeAssignmentDetail(assignment, pts, agencies, operatorNames)
           : null,
         primary_workload: primaryWorkload,
+        agency_progress: row.isCurrent && row.assignment?.status === "approved" && row.assignment.basedOnHash === row.contentHash
+          ? await progressFor(db, row.assignment) : [],
         history: auditRows.map((a) => ({
           id: String(a.id),
           at: a.at.toISOString(),

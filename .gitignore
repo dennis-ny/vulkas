@@ -19,3 +19,14 @@ npm-debug.log*
 # OS & Editor
 .DS_Store
 Thumbs.db
+
+# Runtime DEM terrain cache
+/apps/api/cache/dem/
+
+# Capacitor Android & Firebase secrets (NEVER commit)
+mobile/node_modules/
+mobile/android/
+*.keystore
+*.jks
+*.apk
+!apps/web/public/vulkas.apk

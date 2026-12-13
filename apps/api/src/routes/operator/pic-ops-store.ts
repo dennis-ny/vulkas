@@ -1,3 +1,4 @@
+import { activeLoads, tasksInstalled } from "../../pic/agency-tasks";
 import { randomBytes } from "node:crypto";
 import type {
   AssignmentOrigin,
@@ -282,6 +283,7 @@ export interface PublicRecommendationAssignment {
   actions: string[];
   approved_on: string | null;
   under_review: boolean;
+  verified: boolean;
 }
 
 export interface PublicRecommendationItem {
@@ -331,6 +333,7 @@ export interface PublicRecommendationDetailResult {
 
 export interface OperatorPicOpsStore {
   getWorkload(): Promise<AgencyWorkloadItem[]>;
+  usesAgencyTasks?(): Promise<boolean>;
   listAgencies(): Promise<AgencyApiItem[]>;
   createAgency(
     input: CreateAgencyInput,
@@ -343,6 +346,14 @@ export interface OperatorPicOpsStore {
     actorId: string,
     nowDate?: Date,
   ): Promise<AgencyMutationResult>;
+  deleteAgency(
+    id: string,
+    actorId: string,
+    nowDate?: Date,
+  ): Promise<
+    | { ok: true; deleted: boolean; agency: AgencyApiItem }
+    | { ok: false; status: 404 | 409; error: string; message: string }
+  >;
   getSystemStatus(nowDate?: Date): Promise<SystemStatusResult>;
   queryExportDataset(
     params: ExportQueryParams,
@@ -712,8 +723,8 @@ function buildPublicActions(
 
 /**
  * Allowlist ketat untuk respons publik (Bagian 7.11 & AC-12).
- * Tidak pernah menyertakan priority, sla, reason, note, origin, model, nama operator,
- * maupun penugasan berstatus `proposed`.
+ * Tidak pernah menyertakan priority, sla, reason, note, origin, model, nama operator.
+ * Penugasan `proposed` (usulan AI) ikut tampil dengan verified: false.
  */
 export function toPublicRecommendationItem(
   rec: PicOpsRecommendationRecord,
@@ -722,9 +733,7 @@ export function toPublicRecommendationItem(
 ): PublicRecommendationItem {
   let publicAssignment: PublicRecommendationAssignment | null = null;
 
-  if (
-    assignment &&
-    (assignment.status === "approved" || assignment.status === "needs_review")
+  if (assignment && (assignment.status === "approved" || assignment.status === "needs_review" || assignment.status === "proposed")
   ) {
     const primary = agencyMap.get(assignment.primaryAgencyId);
     publicAssignment = {
@@ -739,7 +748,8 @@ export function toPublicRecommendationItem(
       approved_on: assignment.approvedAt
         ? wibDateKey(assignment.approvedAt.getTime())
         : null,
-      under_review: assignment.status === "needs_review",
+            under_review: assignment.status === "needs_review",
+      verified: assignment.status !== "proposed",
     };
   }
 
@@ -1057,13 +1067,11 @@ export function createPrismaOperatorPicOpsStore(
   env: Record<string, string | undefined> = process.env,
 ): OperatorPicOpsStore {
   return {
+    usesAgencyTasks: () => tasksInstalled(db),
     async getWorkload() {
       const [agencies, assignments] = await Promise.all([
         db.agency.findMany(),
-        db.assignment.findMany({
-          where: { recommendation: { isCurrent: true } },
-          select: { primaryAgencyId: true, priority: true },
-        }),
+        activeLoads(db),
       ]);
 
       return buildWorkloadList(agencies.map(mapPrismaAgency), assignments);
@@ -1074,16 +1082,12 @@ export function createPrismaOperatorPicOpsStore(
         db.agency.findMany({
           orderBy: [{ active: "desc" }, { name: "asc" }],
         }),
-        db.assignment.groupBy({
-          by: ["primaryAgencyId"],
-          where: { recommendation: { isCurrent: true } },
-          _count: { _all: true },
-        }),
+        activeLoads(db),
       ]);
-
-      const countMap = new Map(
-        groupedCounts.map((g) => [g.primaryAgencyId, g._count._all]),
-      );
+      const countMap = new Map<string, number>();
+      for (const {primaryAgencyId: id} of groupedCounts) {
+        countMap.set(id, (countMap.get(id) ?? 0) + 1);
+      }
 
       return agencies.map((ag) =>
         toAgencyApiItem(mapPrismaAgency(ag), countMap.get(ag.id) ?? 0),
@@ -1217,12 +1221,7 @@ export function createPrismaOperatorPicOpsStore(
           },
         });
 
-        const activeAssignmentsCount = await tx.assignment.count({
-          where: {
-            primaryAgencyId: id,
-            recommendation: { isCurrent: true },
-          },
-        });
+        const activeAssignmentsCount = (await activeLoads(tx, id)).length;
 
         return {
           ok: true,
@@ -1230,6 +1229,84 @@ export function createPrismaOperatorPicOpsStore(
             mapPrismaAgency(updated),
             activeAssignmentsCount,
           ),
+        };
+      });
+    },
+
+    async deleteAgency(id, actorId, nowDate = new Date()) {
+      return db.$transaction(async (tx) => {
+        const existing = await tx.agency.findUnique({ where: { id } });
+        if (!existing) {
+          return {
+            ok: false,
+            status: 404,
+            error: "NOT_FOUND",
+            message: "Instansi tidak ditemukan.",
+          };
+        }
+
+        if (existing.active) {
+          const activeCount = await tx.agency.count({
+            where: { active: true },
+          });
+          if (activeCount <= 1) {
+            return {
+              ok: false,
+              status: 409,
+              error: "LAST_ACTIVE_AGENCY",
+              message: "Minimal harus ada 1 instansi aktif.",
+            };
+          }
+        }
+
+        const refCount = await tx.assignment.count({
+          where: {
+            OR: [
+              { primaryAgencyId: id },
+              { supportAgencyIds: { array_contains: [id] } },
+            ],
+          },
+        });
+
+        const linked = await tasksInstalled(tx) && (
+          await tx.agencyAccount.count({where:{agencyId:id}}) > 0 ||
+          await tx.agencyTask.count({where:{agencyId:id}}) > 0
+        );
+        if (refCount > 0 || linked) {
+          const updated = await tx.agency.update({
+            where: { id },
+            data: { active: false },
+          });
+          await tx.auditLog.create({
+            data: {
+              at: nowDate,
+              operatorId: actorId,
+              action: "agency_deactivate",
+              target: id,
+              detail: { name: updated.name, reason: "referenced_by_assignments" },
+            },
+          });
+          return {
+            ok: true,
+            deleted: false,
+            agency: toAgencyApiItem(mapPrismaAgency(updated), (await activeLoads(tx, id)).length),
+          };
+        }
+
+        await tx.agency.delete({ where: { id } });
+        await tx.auditLog.create({
+          data: {
+            at: nowDate,
+            operatorId: actorId,
+            action: "agency_delete",
+            target: id,
+            detail: { name: existing.name },
+          },
+        });
+        return {
+          ok: true,
+          deleted: true,
+          agency: toAgencyApiItem(mapPrismaAgency(existing), 0),
         };
       });
     },
@@ -1702,6 +1779,75 @@ export function createMemoryPicOpsStore(
       return {
         ok: true,
         agency: toAgencyApiItem(updated, countActiveAssignmentsFor(id)),
+      };
+    },
+
+    async deleteAgency(id, actorId, nowDate = new Date()) {
+      const existing = agencies.get(id);
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          error: "NOT_FOUND",
+          message: "Instansi tidak ditemukan.",
+        };
+      }
+
+      if (existing.active) {
+        let activeCount = 0;
+        for (const ag of agencies.values()) {
+          if (ag.active) activeCount += 1;
+        }
+        if (activeCount <= 1) {
+          return {
+            ok: false,
+            status: 409,
+            error: "LAST_ACTIVE_AGENCY",
+            message: "Minimal harus ada 1 instansi aktif.",
+          };
+        }
+      }
+
+      let refCount = 0;
+      for (const a of assignments.values()) {
+        if (a.primaryAgencyId === id || a.supportAgencyIds.includes(id)) {
+          refCount += 1;
+        }
+      }
+
+      if (refCount > 0) {
+        const updated: PicOpsAgencyRecord = {
+          ...existing,
+          active: false,
+          updatedAt: nowDate,
+        };
+        agencies.set(id, updated);
+        auditLogs.push({
+          at: nowDate,
+          operatorId: actorId,
+          action: "agency_deactivate",
+          target: id,
+          detail: { name: updated.name, reason: "referenced_by_assignments" },
+        });
+        return {
+          ok: true,
+          deleted: false,
+          agency: toAgencyApiItem(updated, refCount),
+        };
+      }
+
+      agencies.delete(id);
+      auditLogs.push({
+        at: nowDate,
+        operatorId: actorId,
+        action: "agency_delete",
+        target: id,
+        detail: { name: existing.name },
+      });
+      return {
+        ok: true,
+        deleted: true,
+        agency: toAgencyApiItem(existing, 0),
       };
     },
 

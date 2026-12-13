@@ -7,8 +7,11 @@ import {
   createMemoryGeohazardCacheStore,
   type RiskVolcanoRecord,
 } from "../../risk";
+import type { SyncActivityEvent, SyncEventListener } from "../../worker";
 import {
+  attachCircleEmergencyListener,
   createCircleRoutes,
+  createGeohazardPurgeScheduler,
   createHistoryPurgeScheduler,
   createMemoryCircleStateStore,
   createMemoryCircleStore,
@@ -106,7 +109,12 @@ function buildHarness(initialNowMs = Date.parse("2026-12-12T10:00:00.000Z")) {
       const m = set.match(new RegExp(`${COOKIE}=([^;]*)`));
       if (m) cookie = m[1] ? `${COOKIE}=${m[1]}` : "";
       const text = await res.text();
-      return { status: res.status, text, json: text ? JSON.parse(text) : null };
+      return {
+        status: res.status,
+        text,
+        json: text ? JSON.parse(text) : null,
+        set,
+      };
     }
     return { call };
   }
@@ -128,7 +136,7 @@ function buildHarness(initialNowMs = Date.parse("2026-12-12T10:00:00.000Z")) {
 }
 
 describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & Share Text", () => {
-  it("outbox lama tidak menimpa posisi baru, mencatat history hanya bila pindah >= 50m / >= 5 mnt, dan mendukung check-in pin & with_member", async () => {
+  it("outbox lama tidak menimpa posisi baru, mencatat history hanya bila pindah >= 50m / >= 5 mnt, dan mendukung check-in pin", async () => {
     const h = buildHarness();
 
     // Buat lingkar + anggota Ayah (admin) & Ibu (member)
@@ -156,15 +164,13 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
 
     const ibu = h.device();
-    await ibu.call("POST", "/join", {
+    const joined = await ibu.call("POST", "/join", {
       code: rawCode,
       nickname: "Ibu",
       type: "new",
       consent: true,
     });
-    const reqId = h.store.listAllRequests()[0]!.id;
-    const approved = await ayah.call("POST", `/join-requests/${reqId}/approve`);
-    const ibuId = approved.json.member.id as string;
+    const ibuId = joined.json.member.id as string;
     h.stateStore.seedMember({
       id: ibuId,
       circleId,
@@ -230,7 +236,7 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
     expect(resAncient.status).toBe(400);
 
-    // 6. Buat pin tetap & check-in dengan pin + with_member + safety-status
+    // 6. Buat pin tetap & check-in dengan pin + safety-status
     const pinRes = await ayah.call("POST", "/pins", {
       label: "Ladang Kopi",
       lat: -8.155,
@@ -242,28 +248,6 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     // Ibu check-in di pin Ladang Kopi
     expect(
       (await ibu.call("POST", "/checkin", { type: "pin", pin_id: pinId })).status,
-    ).toBe(204);
-
-    // Ayah menandai dirinya sendiri bersama? Tidak boleh (400); Ibu menandai Ayah bersama Ibu (204)
-    expect(
-      (
-        await ayah.call("POST", "/checkin", {
-          type: "with_member",
-          member_id: ayahId,
-          with_member_id: ayahId,
-        })
-      ).status,
-    ).toBe(400);
-
-    h.advanceMs(60_000);
-    expect(
-      (
-        await ibu.call("POST", "/checkin", {
-          type: "with_member",
-          member_id: ayahId,
-          with_member_id: ibuId,
-        })
-      ).status,
     ).toBe(204);
 
     // Ibu melapor status keselamatan "safe" untuk dirinya sendiri
@@ -298,10 +282,11 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
       true,
     );
 
-    const ayahRow = stateAdmin.json.members.find(
-      (m: { id: string }) => m.id === ayahId,
+    const ibuRow = stateAdmin.json.members.find(
+      (m: { id: string }) => m.id === ibuId,
     );
-    expect(ayahRow.risk_profile.status_line).toContain("Ayah — bersama Ibu");
+    expect(ibuRow.location.source).toBe("pin");
+    expect(ibuRow.location.pin_label).toBe("Ladang Kopi");
 
     // Anggota biasa tidak menerima pending_requests atau kode lingkar
     const stateMember = await ibu.call("GET", "/state");
@@ -451,11 +436,17 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
 
     // Picu Mode Darurat untuk Semeru -> hanya Lingkar 1 yang terdampak!
+    h.stateStore.seedVolcanoes([{
+      ...SEMERU,
+      statusLevel: 4,
+      statusLabel: "Level IV (Awas)",
+      statusSince: h.getNow(),
+    }]);
     const triggered = await h.stateStore.triggerCircleEmergencyMode({
       volcanoCode: "SMR",
       volcanoLat: SEMERU.lat,
       volcanoLng: SEMERU.lng,
-      reason: "Kenaikan ke Level IV (Awas)",
+      reason: "Status naik ke Level IV (Awas)",
       now: h.getNow(),
     });
     expect(triggered.affectedCircleIds).toEqual([c1.json.circle.id]);
@@ -463,6 +454,7 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     const state1 = await d1.call("GET", "/state");
     expect(state1.json.emergency.active).toBe(true);
     expect(state1.json.emergency.volcano_code).toBe("SMR");
+    expect(state1.json.emergency.radar_incident_ref).toBe("LIVE-L4-SMR-2026-12-12");
     expect(state1.json.emergency.banner_text).toContain("G. Semeru");
 
     const state2 = await d2.call("GET", "/state");
@@ -484,5 +476,132 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     const deletedAfterEmergency = await purgeJob.runOnce();
     expect(deletedAfterEmergency).toBe(1);
     expect(h.stateStore.getHistory(c1.json.member.id)).toHaveLength(0);
+  });
+
+  it("attachCircleEmergencyListener memicu Mode Darurat dari event sync worker & J8 membersihkan geohazard_cache > 7 hari", async () => {
+    const h = buildHarness();
+    const d1 = h.device();
+    const c1 = await d1.call("POST", "/", {
+      circle_name: "Keluarga Lereng",
+      nickname: "Ibu",
+      consent: true,
+    });
+    h.stateStore.seedCircle({
+      id: c1.json.circle.id,
+      name: "Keluarga Lereng",
+      code: (c1.json.circle.code as string).replace("-", ""),
+    });
+    h.stateStore.seedMember({
+      id: c1.json.member.id,
+      circleId: c1.json.circle.id,
+      nickname: "Ibu",
+      role: "admin",
+    });
+    await d1.call("POST", "/location", {
+      lat: -8.17,
+      lng: 112.96,
+      recorded_at: h.getNow().toISOString(),
+    });
+
+    const listeners = new Set<SyncEventListener>();
+    const fakeWorker = {
+      onEvent(fn: SyncEventListener) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    };
+    const emit = async (ev: SyncActivityEvent) => {
+      for (const fn of listeners) await fn(ev);
+    };
+
+    const unsubscribe = attachCircleEmergencyListener(fakeWorker, {
+      stateStore: h.stateStore,
+      getVolcanoCoords: async (code) =>
+        code === "SMR" ? { lat: SEMERU.lat, lng: SEMERU.lng } : null,
+      logger: { info: () => {}, warn: () => {} },
+    });
+
+    await emit({
+      type: "new_ven",
+      venId: "ven-999",
+      volcanoCode: "SMR",
+      publishedAt: h.getNow(),
+      detectedAt: h.getNow(),
+    });
+    unsubscribe();
+
+    const state = await d1.call("GET", "/state");
+    expect(state.json.emergency.active).toBe(true);
+    expect(state.json.emergency.volcano_code).toBe("SMR");
+    expect(state.json.emergency.reason).toContain("Informasi Letusan");
+    expect(state.json.emergency.radar_incident_ref).toBeNull();
+
+    // Uji J8: purge geohazard_cache > 7 hari
+    const geoStore = createMemoryGeohazardCacheStore();
+    geoStore.seed("-8.170,112.960", { provinsi: "Jawa Timur" }, h.getNow());
+    const geoPurge = createGeohazardPurgeScheduler({
+      cacheStore: geoStore,
+      now: () => h.getNow().getTime() + 8 * 24 * 60 * 60_000,
+    });
+    expect(await geoPurge.runOnce()).toBe(1);
+    expect(geoStore.size()).toBe(0);
+  });
+
+  it("sliding cookie > 1 hari di /state, rate limiter /state (6/mnt) & /me (12/mnt), dan format sumber gunung di share-text", async () => {
+    const h = buildHarness();
+    const d1 = h.device();
+    const c1 = await d1.call("POST", "/", {
+      circle_name: "Keluarga Merapi",
+      nickname: "Ayah",
+      consent: true,
+    });
+    h.stateStore.seedCircle({
+      id: c1.json.circle.id,
+      name: "Keluarga Merapi",
+      code: (c1.json.circle.code as string).replace("-", ""),
+    });
+    h.stateStore.seedMember({
+      id: c1.json.member.id,
+      circleId: c1.json.circle.id,
+      nickname: "Ayah",
+      role: "admin",
+    });
+
+    await d1.call("POST", "/location", {
+      lat: -8.17,
+      lng: 112.96,
+      recorded_at: h.getNow().toISOString(),
+    });
+
+    // Verifikasi share-text menyertakan gunung, level resmi, tanggal sejak, & rekomendasi (Bagian 7.12)
+    const share = await d1.call("GET", "/share-text");
+    expect(share.status).toBe(200);
+    expect(share.json.text).toContain("G. Semeru");
+    expect(share.json.text).toContain("Level III (Siaga)");
+    expect(share.json.text).toContain("sejak");
+    expect(share.json.text).toContain("rekomendasi VAR");
+    expect(share.json.text).not.toContain("-8.17");
+
+    // Maju 25 jam -> GET /state memicu sliding cookie (Set-Cookie ulang)
+    h.advanceMs(25 * 60 * 60_000);
+    const afterDay = await d1.call("GET", "/state");
+    expect(afterDay.status).toBe(200);
+    expect(afterDay.set).toContain(`${COOKIE}=`);
+
+    // Rate limit GET /state: 6 per menit per sesi (call 1 sudah dipakai di atas -> 5 lagi OK, ke-7 -> 429)
+    for (let i = 0; i < 5; i++) {
+      expect((await d1.call("GET", "/state")).status).toBe(200);
+    }
+    const seventhState = await d1.call("GET", "/state");
+    expect(seventhState.status).toBe(429);
+    expect(seventhState.json.error).toBe("RATE_LIMITED");
+
+    // Rate limit GET /me: 12 per menit per sesi -> ke-13 -> 429
+    for (let i = 0; i < 12; i++) {
+      expect((await d1.call("GET", "/me")).status).toBe(200);
+    }
+    const thirteenthMe = await d1.call("GET", "/me");
+    expect(thirteenthMe.status).toBe(429);
+    expect(thirteenthMe.json.error).toBe("RATE_LIMITED");
   });
 });

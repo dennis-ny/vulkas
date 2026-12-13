@@ -29,8 +29,11 @@ import {
   attachEmergencyPushToSyncWorker,
   createDrillEmergencyPushHandler,
   createEmergencyPushSender,
+  FCM_ENDPOINT_PREFIX,
+  readFcmConfigFromEnv,
   readVapidConfigFromEnv,
   type EmergencyPushPayload,
+  type FcmConfig,
   type VapidConfig,
 } from "./index";
 
@@ -81,10 +84,20 @@ function createVolcanoFixture(
       source: "VAR",
       sourceRef: "202612120000",
       publishedAt: new Date("2026-12-12T00:00:00Z"),
-      recommendation: "1. Radius 5 km dari kawah/puncak.",
+      recommendation:
+        "1. Sektor tenggara 13 km. 2. Radius 5 km dari kawah/puncak.",
       extracted: {
         main_radius_km: 5,
-        zones: [{ type: "circle", radius_km: 5 }],
+        zones: [
+          { type: "circle", radius_km: 5 },
+          {
+            type: "sector",
+            radius_km: 13,
+            directions: ["tenggara"],
+            arcs: [{ from: 112.5, to: 157.5 }],
+            along: "Besuk Kobokan (aliran lava & awan panas)",
+          },
+        ],
       },
       extractionStatus: "heuristic",
     },
@@ -354,7 +367,10 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
       expect(sRes.status).toBe(200);
     }
 
-    // Warga 1 & 2 di kawasan Semeru (<= 30 km); Warga 3 di Merapi (bukan target)
+    // Warga 1 di dalam radius 5 km (-8.14, 112.95 ≈ 4.7 km);
+    // Warga 2 di sektor tenggara 13 km Besuk Kobokan (-8.15, 112.96 ≈ 6.3 km, di luar radius 5 km tapi masuk sektor lava/awan panas);
+    // Warga 3 di barat 13.4 km (< 40 km, tetapi DI LUAR radius 5 km & sektor tenggara -> TIDAK boleh dapat notif);
+    // Warga 4 di Merapi (bukan target).
     await registerCitizenWithPush(
       -8.14,
       112.95,
@@ -364,6 +380,11 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
       -8.15,
       112.96,
       "https://push.example.test/smr-2",
+    );
+    await registerCitizenWithPush(
+      -8.10,
+      112.80,
+      "https://push.example.test/smr-outside-zone",
     );
     await registerCitizenWithPush(
       -7.55,
@@ -694,6 +715,148 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
     expect(sentPayloads[0]!.title).not.toContain("[SIMULASI LATIHAN]");
   });
 
+  it("hook attachEmergencyPushToSyncWorker memicu notif letusan (new_ven) segar hanya ke warga di zona, dan mengabaikan VEN lama (> 30 mnt)", async () => {
+    const keys = generateVAPIDKeys();
+    const store = createMemoryCitizenStore({
+      volcanoes: [createVolcanoFixture("SMR", "Semeru", -8.108, 112.922, 3)],
+    });
+    const nowMs = Date.UTC(2026, 11, 13, 12, 0, 0);
+    const nowDate = new Date(nowMs);
+
+    // Perangkat di dalam sektor bahaya -> dapat notif letusan segar
+    const devInside = await store.createDevice({
+      sessionTokenHash: randomBytes(32),
+      publicTag: "IN01",
+      vulnerability: "general",
+      consentGivenAt: nowDate,
+      now: nowDate,
+    });
+    await store.updateDeviceLocation(devInside.id, {
+      nearestVolcanoCode: "SMR",
+      lat: -8.16,
+      lng: 112.97,
+      accuracyM: 10,
+      distanceKm: 7.8,
+      bearingDeg: 135,
+      sectorName: "tenggara",
+      insidePrimaryZone: false,
+      inSectorWarning: true,
+      gridKey: "-8.160,112.970",
+      locationUpdatedAt: nowDate,
+      lastSeenAt: nowDate,
+    });
+    await store.savePushSubscription(
+      devInside.id,
+      { endpoint: "https://push.example.test/smr-sector", ...generateBrowserPushKeys() },
+      nowDate,
+    );
+
+    // Perangkat dekat Semeru (15 km barat), DI LUAR radius & sektor -> TIDAK dapat notif
+    const devOutside = await store.createDevice({
+      sessionTokenHash: randomBytes(32),
+      publicTag: "OUT1",
+      vulnerability: "general",
+      consentGivenAt: nowDate,
+      now: nowDate,
+    });
+    await store.updateDeviceLocation(devOutside.id, {
+      nearestVolcanoCode: "SMR",
+      lat: -8.10,
+      lng: 112.78,
+      accuracyM: 10,
+      distanceKm: 15.6,
+      bearingDeg: 270,
+      sectorName: "barat",
+      insidePrimaryZone: false,
+      inSectorWarning: false,
+      gridKey: "-8.100,112.780",
+      locationUpdatedAt: nowDate,
+      lastSeenAt: nowDate,
+    });
+    await store.savePushSubscription(
+      devOutside.id,
+      { endpoint: "https://push.example.test/smr-outside", ...generateBrowserPushKeys() },
+      nowDate,
+    );
+
+    const delivered: Array<{ endpoint: string; payload: EmergencyPushPayload }> = [];
+    const sender = createEmergencyPushSender({
+      store,
+      vapidConfig: {
+        subject: "mailto:tim@example.id",
+        publicKey: keys.publicKey,
+        privateKey: keys.privateKey,
+      },
+      transport: {
+        async sendNotification(sub, payload) {
+          delivered.push({
+            endpoint: sub.endpoint,
+            payload: JSON.parse(payload) as EmergencyPushPayload,
+          });
+          return { statusCode: 201, body: "", headers: {} };
+        },
+      },
+    });
+
+    const syncStorage: SyncStorage = {
+      async getSyncState() { return null; },
+      async listSyncStates() { return []; },
+      async saveSyncState() {},
+      async countVolcanoes() { return 1; },
+      async getVolcanoLevels() { return new Map([["SMR", 3]]); },
+      async upsertVolcano() {},
+      async getVolcanoRecommendationRef() { return null; },
+      async upsertVolcanoRecommendation() {},
+      async upsertRecommendation() {},
+      async hasSeenEvent() { return false; },
+      async markEventSeen() {},
+    };
+
+    const worker = createMagmaSyncWorker({
+      storage: syncStorage,
+      minCallDelayMs: 0,
+      now: () => nowMs,
+      provider: {
+        async fetchVolcanoList() { return []; },
+        async fetchVarAll() { return []; },
+        async fetchVenPage1() {
+          return [
+            {
+              id: "ven-fresh-1",
+              code_ga: "SMR",
+              nama_gunung_api: "Semeru",
+              tingkat_aktivitas: "Level III (Siaga)",
+              iso_datetime: "2026-12-13T11:50:00Z", // 10 menit sebelum nowMs (12:00Z)
+              time_zone: "WIB",
+              rekomendasi: "Radius 5 km dan sektor tenggara 13 km.",
+            },
+            {
+              id: "ven-stale-2",
+              code_ga: "SMR",
+              nama_gunung_api: "Semeru",
+              tingkat_aktivitas: "Level III (Siaga)",
+              iso_datetime: "2026-12-13T08:00:00Z", // 4 jam sebelum nowMs -> diabaikan
+              time_zone: "WIB",
+              rekomendasi: "Radius 5 km dan sektor tenggara 13 km.",
+            },
+          ];
+        },
+        async fetchVonaPage1() { return []; },
+        async fetchGroundMovement() { return []; },
+        async fetchEarthquake() { return []; },
+      },
+    });
+
+    attachEmergencyPushToSyncWorker(worker, sender, undefined, { store });
+    const venRes = await worker.syncVEN();
+    expect(venRes.ok).toBe(true);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.endpoint).toBe("https://push.example.test/smr-sector");
+    expect(delivered[0]!.payload.title).toContain("Informasi Letusan Baru");
+    expect(delivered[0]!.payload.data.official_status_level).toBe(3);
+    expect(delivered[0]!.payload.data.is_drill).toBe(false);
+  });
+
   it("createPrismaCitizenStore menjalankan savePushSubscription, listPushSubscribersByVolcano, dan clearPushSubscription dengan benar", async () => {
     const calls: Array<{ op: string; args: unknown }> = [];
     const mockRow = {
@@ -935,5 +1098,130 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
       drillJson.drill.incident_ref,
     );
     expect(delivered[0]!.payload.data.official_status_level).toBe(3);
+  });
+
+  it("mendukung registrasi token native Android FCM (fcm://) dan pengiriman FCM HTTP v1 serta cleanup UNREGISTERED", async () => {
+    expect(readFcmConfigFromEnv({})).toBeNull();
+    expect(
+      readFcmConfigFromEnv({
+        FCM_PROJECT_ID: "vulkas-test",
+        FCM_CLIENT_EMAIL: "fcm@vulkas-test.iam.gserviceaccount.com",
+        FCM_PRIVATE_KEY: "not-a-pem",
+      }),
+    ).toBeNull();
+
+    const parsedFcm = readFcmConfigFromEnv({
+      FCM_PROJECT_ID: "vulkas-test",
+      FCM_CLIENT_EMAIL: "fcm@vulkas-test.iam.gserviceaccount.com",
+      FCM_PRIVATE_KEY:
+        "-----BEGIN PRIVATE KEY-----\\nFAKEKEY\\n-----END PRIVATE KEY-----\\n",
+    });
+    expect(parsedFcm).not.toBeNull();
+    expect(parsedFcm!.privateKey).toContain("\nFAKEKEY\n");
+
+    const store = createMemoryCitizenStore({
+      volcanoes: [createVolcanoFixture("SMR", "Semeru", -8.108, 112.922, 3)],
+    });
+
+    const app = new Hono();
+    app.use("*", securityHeaders());
+    app.use("/api/*", csrfOriginGuard({ appOrigin: TEST_ORIGIN }));
+    app.route("/api/citizen", createCitizenRoutes({ store, isProd: false }));
+
+    const profileRes = await app.request("/api/citizen/profile", {
+      method: "POST",
+      headers: { Origin: TEST_ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true, vulnerability: "general" }),
+    });
+    expect(profileRes.status).toBe(201);
+    const cookie = extractCookiePair(profileRes, "dev_citizen");
+
+    const locRes = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: -8.14, lng: 112.95, accuracy_m: 12 }),
+    });
+    expect(locRes.status).toBe(200);
+
+    // 1) Daftar token FCM Android via /api/citizen/push-subscribe
+    const fakeToken = "fcm_android_token_sample_1234567890abcdef";
+    const subRes = await app.request("/api/citizen/push-subscribe", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        platform: "android_fcm",
+        fcm_token: fakeToken,
+      }),
+    });
+    expect(subRes.status).toBe(200);
+
+    const subscribers = await store.listPushSubscribersByVolcano("SMR");
+    expect(subscribers).toHaveLength(1);
+    expect(subscribers[0]!.pushEndpoint).toBe(
+      `${FCM_ENDPOINT_PREFIX}${fakeToken}`,
+    );
+
+    // 2) Kirim alert ke subscriber fcm:// tanpa VAPID (FCM-only) -> sukses
+    const fcmDeliveries: Array<{ token: string; title: string }> = [];
+    const fcmConfig: FcmConfig = {
+      projectId: "vulkas-test",
+      clientEmail: "fcm@vulkas-test.iam.gserviceaccount.com",
+      privateKey: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n",
+    };
+
+    const sender = createEmergencyPushSender({
+      store,
+      vapidConfig: null,
+      fcmConfig,
+      fcmTransport: {
+        async sendEmergencyDataMessage(_cfg, token, payload) {
+          fcmDeliveries.push({ token, title: payload.title });
+          return "sent";
+        },
+      },
+    });
+    expect(sender.isConfigured()).toBe(true);
+
+    const res = await sender.sendEmergencyAlert({
+      volcanoCode: "SMR",
+      volcanoName: "Semeru",
+      officialStatusLevel: 3,
+      isDrill: true,
+      incidentRef: "DRILL-SMR-FCM-1",
+    });
+    expect(res.skipped).toBe(false);
+    expect(res.sent).toBe(1);
+    expect(fcmDeliveries).toHaveLength(1);
+    expect(fcmDeliveries[0]!.token).toBe(fakeToken);
+    expect(fcmDeliveries[0]!.title).toContain("[SIMULASI LATIHAN]");
+
+    // 3) Token UNREGISTERED ("cleaned") otomatis dihapus dari store
+    const cleanupSender = createEmergencyPushSender({
+      store,
+      vapidConfig: null,
+      fcmConfig,
+      fcmTransport: {
+        async sendEmergencyDataMessage() {
+          return "cleaned";
+        },
+      },
+    });
+    const cleanupRes = await cleanupSender.sendEmergencyAlert({
+      volcanoCode: "SMR",
+      volcanoName: "Semeru",
+      officialStatusLevel: 3,
+      isDrill: true,
+      incidentRef: "DRILL-SMR-FCM-2",
+    });
+    expect(cleanupRes.cleanedUp).toBe(1);
+    expect(await store.listPushSubscribersByVolcano("SMR")).toHaveLength(0);
   });
 });

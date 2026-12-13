@@ -254,7 +254,11 @@ export async function joinCircle(input: {
   type: "new" | "device_change";
   consent: true;
 }): Promise<
-  | { ok: true; request: CirclePendingRequestDto }
+  | {
+      ok: true;
+      circle: { id: string; name: string };
+      member: { id: string; nickname: string; role: "admin" | "member" };
+    }
   | { ok: false; error?: string; message: string }
 > {
   try {
@@ -270,21 +274,22 @@ export async function joinCircle(input: {
     const body = (await res.json().catch(() => null)) as
       | {
           state?: string;
-          request?: CirclePendingRequestDto;
+          circle?: { id: string; name: string };
+          member?: { id: string; nickname: string; role: "admin" | "member" };
           error?: string;
           message?: string;
         }
       | null;
-    if (!res.ok || !body?.request) {
+    if (!res.ok || !body?.circle || !body?.member) {
       return {
         ok: false,
         error: body?.error,
         message:
           body?.message ??
-          "Gagal mengirim permintaan bergabung. Silakan coba lagi.",
+          "Gagal bergabung ke lingkar. Silakan coba lagi.",
       };
     }
-    return { ok: true, request: body.request };
+    return { ok: true, circle: body.circle, member: body.member };
   } catch {
     return {
       ok: false,
@@ -395,14 +400,12 @@ export interface CircleMemberStateDto {
   is_me: boolean;
   last_seen_at: string;
   location: {
-    source: "gps" | "pin" | "with_member";
+    source: "gps" | "pin";
     lat: number | null;
     lng: number | null;
     accuracy_m: number | null;
     pin_id: string | null;
     pin_label: string | null;
-    with_member_id: string | null;
-    with_member_name: string | null;
     recorded_at: string;
     age_ms: number | null;
     stale_24h: boolean;
@@ -451,6 +454,7 @@ export interface CircleStateResponse {
     volcano_name: string | null;
     reason: string | null;
     banner_text: string | null;
+    radar_incident_ref?: string | null;
   };
   members: CircleMemberStateDto[];
   fixed_pins: CirclePinStateDto[];
@@ -705,7 +709,7 @@ export const GEOHAZARD_GLOSSARY: readonly GlossaryEntry[] = [
 ] as const;
 
 // ============================================================================
-// CIRCLE-06: Check-in (S-09, S-11), Lapor Kondisi (S-10), & Mode Darurat (S-18)
+// CIRCLE-06: Check-in (S-09), Lapor Kondisi (S-10), & Mode Darurat (S-18)
 // ============================================================================
 
 export type CircleCheckinPayload =
@@ -719,11 +723,6 @@ export type CircleCheckinPayload =
   | {
       type: "pin";
       pin_id: string;
-    }
-  | {
-      type: "with_member";
-      member_id: string;
-      with_member_id: string;
     };
 
 const SAFETY_STATUS_LABEL_MAP: Record<
@@ -948,6 +947,35 @@ export function formatClockHHmm(isoOrDate: string | Date = new Date()): string {
 }
 
 /**
+ * Format tanggal Indonesia singkat: `"2026-07-15"` -> `"15 Jul 2026"`.
+ */
+export function formatDateId(
+  isoOrDate: string | Date | null | undefined,
+): string {
+  if (!isoOrDate) return "";
+  const raw =
+    typeof isoOrDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(isoOrDate.trim())
+      ? `${isoOrDate.trim()}T00:00:00+07:00`
+      : isoOrDate;
+  const d = typeof raw === "string" ? new Date(raw) : raw;
+  if (Number.isNaN(d.getTime())) {
+    return typeof isoOrDate === "string" ? isoOrDate : "";
+  }
+  try {
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(d);
+  } catch {
+    return typeof isoOrDate === "string"
+      ? isoOrDate.slice(0, 10)
+      : d.toISOString().slice(0, 10);
+  }
+}
+
+/**
  * Menentukan apakah layar S-18 (Laporan Kondisi Darurat Lingkar) harus muncul otomatis:
  * aktif saat lingkar dalam Mode Darurat dan anggota saat ini belum melapor sejak mode dimulai.
  */
@@ -977,6 +1005,7 @@ export function shouldShowEmergencyReportPrompt(
 // ============================================================================
 
 export const MAX_CIRCLE_FIXED_PINS = 10;
+export const MAX_FIXED_PIN_LABEL_LENGTH = 30;
 
 export const FIXED_PIN_LABEL_PRESETS = [
   "Rumah",
@@ -990,6 +1019,7 @@ export type FixedPinLabelPreset = (typeof FIXED_PIN_LABEL_PRESETS)[number];
 
 /**
  * Menyusun label titik tetap dari chip pilihan siap pakai atau teks kustom.
+ * Maksimal 30 karakter agar selaras dengan validasi backend (`pinLabelSchema`).
  */
 export function composeFixedPinLabel(
   preset: FixedPinLabelPreset,
@@ -997,10 +1027,12 @@ export function composeFixedPinLabel(
 ): string | null {
   const cleanCustom = customText.trim();
   if (preset === "Lainnya") {
-    return cleanCustom.length > 0 ? cleanCustom.slice(0, 40) : null;
+    return cleanCustom.length > 0
+      ? cleanCustom.slice(0, MAX_FIXED_PIN_LABEL_LENGTH)
+      : null;
   }
   if (cleanCustom.length > 0) {
-    return `${preset} – ${cleanCustom}`.slice(0, 40);
+    return `${preset} – ${cleanCustom}`.slice(0, MAX_FIXED_PIN_LABEL_LENGTH);
   }
   return preset;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { sourcesSchema } from "@vulkas/shared";
 import {
+  createLiveMagmaSyncDataProvider,
   createMagmaSyncWorker,
   createMemorySyncStorage,
   createPostmanSyncDataProvider,
@@ -256,6 +257,13 @@ describe("CORE-04: MagmaSyncWorker seeding, mutex, pacing, stale_sources, & hook
       isLevelIV: true,
     });
 
+    smrLevel = 2;
+    await worker.syncVolcanoes();
+    await worker.syncVolcanoes();
+    expect(events.filter((e) => e.type === "volcano_status_lowered")).toEqual([
+      expect.objectContaining({ type: "volcano_status_lowered", volcanoCode: "SMR" }),
+    ]);
+
     // VEN baru -> memicu new_ven tepat 1x (siklus kedua deduped)
     await worker.syncVEN();
     await worker.syncVEN();
@@ -280,5 +288,112 @@ describe("CORE-04: MagmaSyncWorker seeding, mutex, pacing, stale_sources, & hook
     expect(eqRes.ok && eqRes.processed === 1).toBe(true);
     expect(storage.recommendations.get("GT-gt-001")?.priority).toBe("Tinggi");
     expect(storage.recommendations.get("GEMPA-eq-001")?.priority).toBe("Kritis");
+  });
+
+  it("createLiveMagmaSyncDataProvider memakai magmaClient.apiV2 saat kredensial tersedia dan fallback snapshot bila tidak ada kredensial", async () => {
+    const calledPaths: string[] = [];
+    const fallbackCalls: string[] = [];
+    const fallbackProvider: SyncDataProvider = {
+      fetchVolcanoList: async () => {
+        fallbackCalls.push("volcano_list");
+        return [{ ga_code: "SNAP" }];
+      },
+      fetchVarAll: async () => {
+        fallbackCalls.push("var");
+        return [{ code: "SNAP" }];
+      },
+      fetchVenPage1: async () => {
+        fallbackCalls.push("ven");
+        return [{ id: "snap-ven" }];
+      },
+      fetchVonaPage1: async () => {
+        fallbackCalls.push("vona");
+        return [{ uuid: "snap-vona" }];
+      },
+      fetchGroundMovement: async () => {
+        fallbackCalls.push("gt");
+        return [{ id: "snap-gt" }];
+      },
+      fetchEarthquake: async () => {
+        fallbackCalls.push("eq");
+        return [{ id: "snap-eq" }];
+      },
+    };
+
+    // 1) Kredensial tersedia -> memanggil magmaClient.apiV2 ke 6 endpoint resmi
+    const liveProvider = createLiveMagmaSyncDataProvider({
+      magmaClient: {
+        getConfigStatus: () => ({
+          hasCredentials: true,
+          credentialsProblem: null,
+          defaultMode: "LIVE API",
+          baseUrl: "https://vsi.esdm.go.id/data",
+          allowLogin: true,
+        }),
+        apiV2: async <T = unknown>(pathname: string): Promise<T> => {
+          calledPaths.push(pathname);
+          if (pathname === "/api/v2/volcano/list") {
+            return [{ ga_code: "SMR" }] as T;
+          }
+          if (pathname === "/api/v2/volcano/ven") {
+            return { data: { data: [{ id: "live-ven-1" }] } } as T;
+          }
+          return { data: [{ id: `live:${pathname}` }] } as T;
+        },
+      },
+      fallbackProvider,
+    });
+
+    expect(await liveProvider.fetchVolcanoList()).toEqual([{ ga_code: "SMR" }]);
+    expect(await liveProvider.fetchVarAll()).toEqual([
+      { id: "live:/api/v2/volcano/var" },
+    ]);
+    expect(await liveProvider.fetchVenPage1()).toEqual([{ id: "live-ven-1" }]);
+    expect(await liveProvider.fetchVonaPage1()).toEqual([
+      { id: "live:/api/v2/volcano/vona" },
+    ]);
+    expect(await liveProvider.fetchGroundMovement()).toEqual([
+      { id: "live:/api/v2/ground-movement" },
+    ]);
+    expect(await liveProvider.fetchEarthquake()).toEqual([
+      { id: "live:/api/v2/earthquake-tsunami" },
+    ]);
+    expect(calledPaths).toEqual([
+      "/api/v2/volcano/list",
+      "/api/v2/volcano/var",
+      "/api/v2/volcano/ven",
+      "/api/v2/volcano/vona",
+      "/api/v2/ground-movement",
+      "/api/v2/earthquake-tsunami",
+    ]);
+    expect(fallbackCalls).toHaveLength(0);
+
+    // 2) Kredensial kosong -> fallback ke snapshot Postman tanpa menyentuh apiV2
+    let apiV2Touched = false;
+    const snapshotModeProvider = createLiveMagmaSyncDataProvider({
+      magmaClient: {
+        getConfigStatus: () => ({
+          hasCredentials: false,
+          credentialsProblem: null,
+          defaultMode: "SNAPSHOT LOKAL",
+          baseUrl: "https://vsi.esdm.go.id/data",
+          allowLogin: false,
+        }),
+        apiV2: async () => {
+          apiV2Touched = true;
+          throw new Error("Harus tidak dipanggil tanpa kredensial");
+        },
+      },
+      fallbackProvider,
+    });
+
+    expect(await snapshotModeProvider.fetchVolcanoList()).toEqual([
+      { ga_code: "SNAP" },
+    ]);
+    expect(await snapshotModeProvider.fetchVenPage1()).toEqual([
+      { id: "snap-ven" },
+    ]);
+    expect(apiV2Touched).toBe(false);
+    expect(fallbackCalls).toEqual(["volcano_list", "ven"]);
   });
 });

@@ -1,19 +1,15 @@
 import type { VulnerabilityCategory } from "@vulkas/shared";
-import { Loader2, MapPin, Mountain, ShieldCheck } from "lucide-react";
+import { Loader2, MapPin, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import {
-  AttributionFooter,
-  type DataSourceMode,
-} from "@/components/shared";
+import { ApkDownloadButton, type DataSourceMode } from "@/components/shared";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Checkbox,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
 } from "@/components/ui";
 import {
   CITIZEN_LOCATION_CONSENT_TEXT,
@@ -153,142 +149,123 @@ export function CitizenOnboardingScreen({
       device: null,
       riskProfile: null,
       notice:
-        "Anda masuk tanpa mengaktifkan lokasi GPS. Anda tetap dapat melihat daftar gunung, rekomendasi resmi, peta 3D, dan Lingkar Keluarga.",
+        "Anda masuk tanpa mengaktifkan lokasi GPS. Anda tetap dapat melihat daftar gunung dan Peta 3D serta mengakses Lingkar Keluarga.",
     });
   }
 
   return (
-    <div
-      data-screen="W-01"
-      className="flex min-h-dvh flex-col bg-background text-foreground"
-    >
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-5 px-4 py-8">
-        {/* Header identitas ringkas + badge Tanpa Daftar Akun */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant="accent" className="px-3.5 py-1.5 text-xs">
-              Tanpa Daftar Akun
-            </Badge>
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight text-foreground">
-              <span className="inline-flex size-6 items-center justify-center rounded-full bg-ink text-accent">
-                <Mountain className="size-3.5" aria-hidden="true" />
+    <Dialog open>
+      <DialogContent
+        data-screen="W-01"
+        showCloseButton={false}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+        className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-[24px] bg-white p-0 text-ink"
+      >
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <header className="space-y-2.5 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center">
+                <img
+                  src="/Vulkas-logo.png"
+                  alt="VULKAS"
+                  className="h-7 w-auto object-contain"
+                />
               </span>
-              VULKAS
-            </span>
-          </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ApkDownloadButton />
+                <Badge variant="accent" className="px-3 py-1 text-xs">
+                  Tanpa Daftar Akun
+                </Badge>
+              </div>
+            </div>
+            <DialogTitle>Deteksi Risiko Gunung Api di Sekitar Anda</DialogTitle>
+            <DialogDescription>
+              Ketahui jarak Anda dari puncak gunung api dan terima peringatan
+              saat aktivitas meningkat.
+            </DialogDescription>
+          </header>
 
-          <h1 className="text-[28px] font-extrabold leading-[1.18] tracking-tight text-foreground">
-            Deteksi Risiko Gunung Api di Sekitar Anda
-          </h1>
-
-          <p className="text-[15px] leading-relaxed text-muted-foreground">
-            Ketahui jarak posisi Anda dari puncak gunung api dan terima
-            peringatan darurat layar penuh saat aktivitas meningkat.
-          </p>
-        </div>
-
-        {/* Kartu Kategori Kerentanan Pribadi (1-ketukan, 2x2 grid) */}
-        <Card className="border-border/80">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Kategori Saya (Opsional)</CardTitle>
-            <CardDescription className="text-sm">
-              Membantu petugas mengenali kebutuhan prioritas bila terjadi
-              evakuasi darurat.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <VulnerabilityPicker
-              value={vulnerability}
-              onChange={setVulnerability}
-              disabled={submitting}
-            />
-            <p className="rounded-2xl bg-background px-3.5 py-2.5 text-xs font-medium text-muted-foreground">
-              Pilihan aktif:{" "}
-              <span className="font-bold text-foreground">
-                {selectedOption.label}
-              </span>{" "}
-              — {selectedOption.description}.
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Kartu Kotak Centang Persetujuan Lokasi Berjenjang (Teks Baku Bagian 7) */}
-        <Card className="border-border/80">
-          <CardContent className="p-4">
-            <label
-              htmlFor="citizen-consent-checkbox"
-              className="flex cursor-pointer items-start gap-3"
-            >
-              <Checkbox
-                id="citizen-consent-checkbox"
-                checked={consentChecked}
-                onCheckedChange={(checked) => {
-                  setConsentChecked(checked === true);
-                  if (checked === true) setConsentError(null);
-                }}
-                disabled={submitting}
-                className="mt-0.5"
-              />
-              <span className="space-y-1.5 text-[13px] leading-relaxed text-foreground">
-                <span className="flex items-center gap-1.5 font-bold">
-                  <ShieldCheck
-                    className="size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  Persetujuan Lokasi Anonim Berjenjang
-                </span>
-                <span className="block text-muted-foreground">
-                  {CITIZEN_LOCATION_CONSENT_TEXT}
-                </span>
-              </span>
-            </label>
-            {consentError && (
-              <p
-                role="alert"
-                className="mt-2.5 rounded-xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
-              >
-                {consentError}
+          <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 sm:px-6">
+            <section aria-labelledby="onboarding-category-title" className="min-w-0 space-y-2 rounded-[24px] border border-border bg-white p-4">
+              <h2 id="onboarding-category-title" className="text-sm font-extrabold">
+                Kategori Saya (Opsional)
+              </h2>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Membantu petugas mengenali kebutuhan prioritas saat evakuasi.
               </p>
-            )}
-          </CardContent>
-        </Card>
+              <VulnerabilityPicker
+                value={vulnerability}
+                onChange={setVulnerability}
+                disabled={submitting}
+                className="gap-1.5 [&_button]:min-h-11 [&_button]:gap-1 [&_button]:px-2 [&_button]:py-2 [&_button>span]:gap-1 [&_.truncate]:whitespace-normal [&_.truncate]:text-xs"
+              />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {selectedOption.description}.
+              </p>
+            </section>
 
-        {/* Aksi Utama & Sekunder */}
-        <div className="space-y-2.5 pt-1">
-          <Button
-            type="button"
-            size="default"
-            className="w-full"
-            disabled={submitting}
-            onClick={handleActivateLocation}
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Mengaktifkan Lokasi...</span>
-              </>
-            ) : (
-              <>
-                <MapPin className="size-4" aria-hidden="true" />
-                <span>Aktifkan Lokasi &amp; Mulai</span>
-              </>
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full text-muted-foreground hover:text-foreground"
-            disabled={submitting}
-            onClick={handleEnterWithoutLocation}
-          >
-            Masuk Tanpa Lokasi
-          </Button>
+            <section className="min-w-0 rounded-[24px] border border-border bg-white p-4">
+              <label htmlFor="citizen-consent-checkbox" className="flex cursor-pointer items-start gap-2.5">
+                <Checkbox
+                  id="citizen-consent-checkbox"
+                  checked={consentChecked}
+                  onCheckedChange={(checked) => {
+                    setConsentChecked(checked === true);
+                    if (checked === true) setConsentError(null);
+                  }}
+                  disabled={submitting}
+                  className="mt-0.5"
+                />
+                <span className="min-w-0 space-y-1.5 text-[13px] leading-relaxed">
+                  <span className="flex items-start gap-1.5 font-bold">
+                    <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                    Persetujuan Lokasi Anonim Berjenjang
+                  </span>
+                  <span className="block text-muted-foreground">{CITIZEN_LOCATION_CONSENT_TEXT}</span>
+                </span>
+              </label>
+            </section>
+          </div>
         </div>
-      </main>
 
-      <AttributionFooter updatedAt={updatedAt} dataMode={dataMode} />
-    </div>
+        <div className="shrink-0 border-t border-border bg-white p-3 sm:px-6">
+          {consentError && (
+            <p role="alert" className="mb-2 text-xs font-semibold text-destructive">
+              {consentError}
+            </p>
+          )}
+          <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-3">
+            <Button
+              type="button"
+              className="min-h-11 w-full"
+              disabled={submitting}
+              onClick={handleActivateLocation}
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  Mengaktifkan Lokasi...
+                </>
+              ) : (
+                <>
+                  <MapPin className="size-4" aria-hidden="true" />
+                  Aktifkan Lokasi &amp; Mulai
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full"
+              disabled={submitting}
+              onClick={handleEnterWithoutLocation}
+            >
+              Masuk Tanpa Lokasi
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

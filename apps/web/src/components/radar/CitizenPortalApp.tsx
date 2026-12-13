@@ -1,10 +1,10 @@
-import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleTabApp } from "@/components/circle";
-import { CitizenPortalShell } from "@/components/portal/CitizenPortalShell";
-import { PublicRecommendationsTab } from "@/components/public";
-import type { DataSourceMode } from "@/components/shared";
-import { Toaster, toast } from "@/components/ui";
+import {
+  CitizenPortalShell,
+  type CitizenTabId,
+} from "@/components/portal/CitizenPortalShell";
+import { type DataSourceMode, PwaInstallBanner } from "@/components/shared";
+import { toast, Toaster } from "@/components/ui";
 import {
   type ActiveEmergencyDto,
   type CitizenDeviceDto,
@@ -22,6 +22,13 @@ import {
   SAFETY_STATUS_LABELS,
   shouldShowFullScreenAlarm,
 } from "@/lib/emergency-alarm";
+import { initCapacitorEmergencyBridge } from "@/lib/capacitor-bridge";
+import {
+  clearEmergencyNotifications,
+  syncEmergencyStatusNotification,
+} from "@/lib/pwa";
+import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CitizenEmergencyAlarmOverlay } from "./CitizenEmergencyAlarmOverlay";
 import { CitizenMyRiskView } from "./CitizenMyRiskView";
 import {
@@ -46,15 +53,34 @@ export function CitizenPortalApp({
   initialDataMode = "snapshot",
 }: CitizenPortalAppProps) {
   const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<CitizenTabId>("risiko");
   const [showOnboarding, setShowOnboarding] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("tab");
+    if (param === "risiko" || param === "keluarga" || param === "peta-3d") {
+      setActiveTab(param);
+    }
+  }, []);
+
+  const handleTabChange = useCallback((tab: CitizenTabId) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url);
+    }
+  }, []);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [manualAlarmOpen, setManualAlarmOpen] = useState(false);
 
   const [device, setDevice] = useState<CitizenDeviceDto | null>(null);
   const [vulnerability, setVulnerability] =
     useState<VulnerabilityCategory>("general");
-  const [riskProfile, setRiskProfile] =
-    useState<CitizenRiskProfileDto | null>(null);
+  const [riskProfile, setRiskProfile] = useState<CitizenRiskProfileDto | null>(
+    null,
+  );
   const [activeEmergency, setActiveEmergency] =
     useState<ActiveEmergencyDto | null>(null);
   const [lastKnownCoords, setLastKnownCoords] = useState<{
@@ -90,6 +116,9 @@ export function CitizenPortalApp({
       } else {
         setDrillActive(false);
         setDrillVolcanoName(undefined);
+        if (!emergency) {
+          void clearEmergencyNotifications();
+        }
       }
     },
     [],
@@ -110,6 +139,9 @@ export function CitizenPortalApp({
         const nextEmergency = me.active_emergency ?? null;
         setActiveEmergency(nextEmergency);
         syncDrillBanner(nextEmergency);
+        if (!nextEmergency) {
+          setManualAlarmOpen(false);
+        }
         setShowOnboarding(false);
         setRecheckClockMs(Date.now());
       }
@@ -146,6 +178,91 @@ export function CitizenPortalApp({
       active = false;
     };
   }, [applyMeResponse]);
+
+  // Tangani klik notifikasi Web Push dari Service Worker agar langsung memfokuskan layar darurat
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const handleSwMessage = (event: MessageEvent) => {
+      if (
+        event.data &&
+        (event.data.type === "VULKAS_PUSH_CLICK" ||
+          event.data.type === "VULKAS_PUSH_RECEIVED")
+      ) {
+        void fetchCitizenMe().then((me) => {
+          applyMeResponse(me);
+          if (me?.active_emergency && !me.active_emergency.my_state) {
+            setManualAlarmOpen(true);
+          }
+        });
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+    };
+  }, [applyMeResponse]);
+
+  // Jembatan Capacitor Android APK (registrasi token FCM native + Full-Screen Intent alarm; no-op di browser)
+  useEffect(() => {
+    if (!device?.id) return;
+    return initCapacitorEmergencyBridge({
+      onEmergencySignal: () => {
+        void fetchCitizenMe().then((me) => {
+          applyMeResponse(me);
+          if (me?.active_emergency && !me.active_emergency.my_state) {
+            setManualAlarmOpen(true);
+          }
+        });
+      },
+    });
+  }, [device?.id, applyMeResponse]);
+
+  // Sinkronkan notifikasi persisten di mobile (tetap tampil untuk need_help / evacuating sampai keluar zona atau diubah ke safe)
+  const emergencyIncidentRef = activeEmergency?.incident_ref ?? null;
+  const emergencyReportedStatus =
+    activeEmergency?.my_state?.reported_status ?? null;
+  const emergencyMobilityState =
+    activeEmergency?.my_state?.mobility_state ?? null;
+  const emergencyPromptReconfirm = activeEmergency?.prompt_reconfirm ?? null;
+  useEffect(() => {
+    if (!hydrated) return;
+    void syncEmergencyStatusNotification(activeEmergencyRef.current);
+  }, [
+    hydrated,
+    emergencyIncidentRef,
+    emergencyReportedStatus,
+    emergencyMobilityState,
+    emergencyPromptReconfirm,
+  ]);
+
+  // Sinkronisasi cepat saat tab kembali aktif & polling ringan (4 dtk) HANYA ketika darurat/drill sedang aktif
+  // agar pita kuning & overlay langsung hilang walau SSE mobile sempat terputus oleh proxy/jaringan
+  const hasActiveEmergency = activeEmergency !== null;
+  useEffect(() => {
+    if (!device?.id || typeof window === "undefined") return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchCitizenMe().then((me) => applyMeResponse(me));
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    if (hasActiveEmergency) {
+      pollTimer = setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        void fetchCitizenMe().then((me) => applyMeResponse(me));
+      }, 4_000);
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      if (pollTimer !== null) clearInterval(pollTimer);
+    };
+  }, [device?.id, hasActiveEmergency, applyMeResponse]);
 
   // Koneksi SSE 1-arah `/api/events/citizen` selama perangkat warga terdaftar
   const registeredDeviceId = device?.id ?? null;
@@ -196,6 +313,7 @@ export function CitizenPortalApp({
         setManualAlarmOpen(false);
         setDismissedExitedIncident(null);
         setDismissedStaleIncident(null);
+        void clearEmergencyNotifications();
         toast.info(
           cleared.is_drill
             ? "Simulasi latihan evakuasi telah dihentikan oleh Pusdalops."
@@ -250,8 +368,9 @@ export function CitizenPortalApp({
   }, [registeredDeviceId, applyMeResponse]);
 
   // Sinkronkan ulang saat durasi simulasi drill berakhir otomatis
-  const drillExpiresAt =
-    activeEmergency?.is_drill ? activeEmergency.drill_expires_at : null;
+  const drillExpiresAt = activeEmergency?.is_drill
+    ? activeEmergency.drill_expires_at
+    : null;
   useEffect(() => {
     if (!drillExpiresAt) return;
     const expiresMs = Date.parse(drillExpiresAt);
@@ -339,9 +458,7 @@ export function CitizenPortalApp({
       setRecheckClockMs(Date.now());
       if (response.sources) {
         setUpdatedAt(response.sources.updated_at);
-        setDataMode(
-          response.sources.mode === "LIVE API" ? "live" : "snapshot",
-        );
+        setDataMode(response.sources.mode === "LIVE API" ? "live" : "snapshot");
       }
     },
     [syncDrillBanner],
@@ -355,7 +472,7 @@ export function CitizenPortalApp({
   }) {
     const saved = payload.result.emergency_state;
     setActiveEmergency((prev) =>
-      prev
+      prev?.incident_ref === saved.incident_ref
         ? {
             ...prev,
             my_state: {
@@ -380,8 +497,7 @@ export function CitizenPortalApp({
       prev
         ? {
             ...prev,
-            distance_km:
-              saved.anchor_distance_km ?? prev.distance_km,
+            distance_km: saved.anchor_distance_km ?? prev.distance_km,
             location_updated_at: saved.reconfirmed_at,
           }
         : prev,
@@ -480,59 +596,74 @@ export function CitizenPortalApp({
     );
   }
 
-  if (showOnboarding) {
-    return (
-      <>
-        <Toaster />
-        <CitizenOnboardingScreen
-          initialVulnerability={vulnerability}
-          updatedAt={updatedAt}
-          dataMode={dataMode}
-          onComplete={handleOnboardingComplete}
-        />
-      </>
-    );
-  }
-
   const risikoPanel = (
-    <CitizenMyRiskView
-      device={device}
-      vulnerability={vulnerability}
-      riskProfile={riskProfile}
-      activeEmergency={activeEmergency}
-      externalUserCoords={lastKnownCoords}
-      locationNotice={locationNotice}
-      onOpenProfile={() => setProfileSheetOpen(true)}
-      onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
-      onLocationUpdated={handleLocationUpdated}
-      onLocationErrorNotice={setLocationNotice}
-    />
+    <div className="space-y-4">
+      <PwaInstallBanner
+        deviceRegistered={Boolean(device)}
+        serverPushSubscribed={Boolean(device?.push_subscribed)}
+        onPushMessage={(msg, ok) => {
+          if (ok) {
+            toast.success(msg);
+          } else {
+            toast.error(msg);
+          }
+        }}
+      />
+      <CitizenMyRiskView
+        device={device}
+        vulnerability={vulnerability}
+        riskProfile={riskProfile}
+        activeEmergency={activeEmergency}
+        externalUserCoords={lastKnownCoords}
+        locationNotice={locationNotice}
+        onOpenProfile={() => setProfileSheetOpen(true)}
+        onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
+        onOpenFamilyTab={() => handleTabChange("keluarga")}
+        onLocationUpdated={handleLocationUpdated}
+        onLocationErrorNotice={setLocationNotice}
+      />
+    </div>
   );
+
+  const peta3dVolcanoCode =
+    riskProfile?.volcano?.code ??
+    device?.nearest_volcano_code ??
+    activeEmergency?.volcano.code ??
+    "SMR";
 
   return (
     <>
       <Toaster />
 
       <CitizenPortalShell
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
         dataMode={dataMode}
         updatedAt={updatedAt}
         drillActive={drillActive}
         drillVolcanoName={drillVolcanoName}
         panels={{
           risiko: risikoPanel,
-          keluarga: <CircleTabApp />,
-          rekomendasi: (
-            <PublicRecommendationsTab
-              onSourcesChange={(sources) => {
-                setUpdatedAt(sources.updated_at);
-                setDataMode(
-                  sources.mode === "LIVE API" ? "live" : "snapshot",
-                );
-              }}
+          keluarga: <CircleTabApp radarEmergency={activeEmergency} />,
+          "peta-3d": (
+            <iframe
+              src={`/3d?embed=1&code=${encodeURIComponent(peta3dVolcanoCode)}`}
+              title="Peta Topografi 3D Gunung Api"
+              className="absolute inset-0 block h-full w-full border-0 bg-ink"
+              allow="geolocation"
             />
           ),
         }}
       />
+
+      {showOnboarding && (
+        <CitizenOnboardingScreen
+          initialVulnerability={vulnerability}
+          updatedAt={updatedAt}
+          dataMode={dataMode}
+          onComplete={handleOnboardingComplete}
+        />
+      )}
 
       <CitizenProfileSheet
         open={profileSheetOpen}

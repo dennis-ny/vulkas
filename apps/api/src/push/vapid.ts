@@ -11,6 +11,14 @@ import {
 import type { CitizenStore, PushSubscriberRecord } from "../routes/citizen/store";
 import type { DrillEmergencyAlertEvent } from "../routes/operator/drills";
 import type { MagmaSyncWorker } from "../worker/sync-worker";
+import {
+  defaultFcmTransport,
+  extractFcmToken,
+  isFcmEndpoint,
+  readFcmConfigFromEnv,
+  type FcmConfig,
+  type FcmTransport,
+} from "./fcm";
 
 export const PUSH_NOTIFICATION_TTL_SEC = 300;
 export const PUSH_BATCH_SIZE = 20;
@@ -27,9 +35,11 @@ export interface EmergencyPushInput {
   officialStatusLevel: number;
   officialStatusLabel?: string;
   isDrill: boolean;
+  isEruptionVen?: boolean;
   incidentRef: string;
   drillId?: string | null;
   drillExpiresAt?: Date | string | null;
+  broadcastAll?: boolean;
 }
 
 export interface EmergencyPushPayload {
@@ -82,10 +92,14 @@ export interface EmergencyPushLogger {
 export interface EmergencyPushSenderOptions {
   store: Pick<
     CitizenStore,
-    "listPushSubscribersByVolcano" | "clearPushSubscription"
+    | "listPushSubscribersByVolcano"
+    | "listAllPushSubscribers"
+    | "clearPushSubscription"
   >;
   vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
+  fcmConfig?: FcmConfig | null | (() => FcmConfig | null);
   transport?: PushTransport;
+  fcmTransport?: FcmTransport;
   logger?: EmergencyPushLogger;
   batchSize?: number;
 }
@@ -189,6 +203,31 @@ export function buildEmergencyPushPayload(
     };
   }
 
+  if (input.isEruptionVen) {
+    return {
+      title: `Informasi Letusan Baru: G. ${input.volcanoName}`,
+      body: `Terpantau letusan (VEN) pada G. ${input.volcanoName} (${statusLabel}). Posisi Anda berada di dalam zona rekomendasi resmi. Segera periksa jarak dan patuhi arahan PVMBG/BPBD.`,
+      tag: `vulkas-ven-${input.volcanoCode}`,
+      requireInteraction: true,
+      renotify: true,
+      vibrate: [500, 200, 500, 200, 1000],
+      data: {
+        type: "emergency_alert",
+        is_drill: false,
+        drill_id: null,
+        drill_expires_at: null,
+        incident_ref: input.incidentRef,
+        volcano_code: input.volcanoCode,
+        volcano_name: input.volcanoName,
+        official_status_level: input.officialStatusLevel,
+        official_status_label: statusLabel,
+        url: "/?alert=1",
+        attribution: `Sumber: ${OFFICIAL_ATTRIBUTION.provider}`,
+        disclaimer: OFFICIAL_ATTRIBUTION.disclaimer,
+      },
+    };
+  }
+
   return {
     title: `Peringatan Darurat Level IV: G. ${input.volcanoName}`,
     body: `Status G. ${input.volcanoName} (${input.volcanoCode}) berada pada ${statusLabel}. Ketuk untuk melihat jarak ke radius rekomendasi resmi dan laporkan kondisi Anda.`,
@@ -241,6 +280,7 @@ export function createEmergencyPushSender(
   options: EmergencyPushSenderOptions,
 ): EmergencyPushSender {
   const transport = options.transport ?? defaultTransport;
+  const fcmTransport = options.fcmTransport ?? defaultFcmTransport;
   const logger = options.logger ?? defaultLogger;
   const batchSize = Math.max(1, options.batchSize ?? PUSH_BATCH_SIZE);
 
@@ -254,11 +294,54 @@ export function createEmergencyPushSender(
     return readVapidConfigFromEnv();
   }
 
+  function resolveFcmConfig(): FcmConfig | null {
+    if (typeof options.fcmConfig === "function") {
+      return options.fcmConfig();
+    }
+    if (options.fcmConfig !== undefined) {
+      return options.fcmConfig;
+    }
+    return readFcmConfigFromEnv();
+  }
+
   async function deliverToSubscriber(
     subscriber: PushSubscriberRecord,
+    payload: EmergencyPushPayload,
     serializedPayload: string,
-    vapidConfig: VapidConfig,
+    vapidConfig: VapidConfig | null,
+    fcmConfig: FcmConfig | null,
   ): Promise<"sent" | "cleaned" | "failed"> {
+    if (isFcmEndpoint(subscriber.pushEndpoint)) {
+      if (!fcmConfig) {
+        return "failed";
+      }
+      const token = extractFcmToken(subscriber.pushEndpoint);
+      if (!token) {
+        await options.store.clearPushSubscription(subscriber.deviceId);
+        return "cleaned";
+      }
+      try {
+        const outcome = await fcmTransport.sendEmergencyDataMessage(
+          fcmConfig,
+          token,
+          payload,
+        );
+        if (outcome === "cleaned") {
+          await options.store.clearPushSubscription(subscriber.deviceId);
+        }
+        return outcome;
+      } catch (err) {
+        logger.warn(
+          `[push:fcm] gagal kirim ke perangkat ${subscriber.publicTag}: ${sanitizePushError(err)}`,
+        );
+        return "failed";
+      }
+    }
+
+    if (!vapidConfig) {
+      return "failed";
+    }
+
     try {
       await transport.sendNotification(
         {
@@ -291,7 +374,7 @@ export function createEmergencyPushSender(
 
   return {
     isConfigured() {
-      return resolveVapidConfig() !== null;
+      return resolveVapidConfig() !== null || resolveFcmConfig() !== null;
     },
 
     getPublicKey() {
@@ -300,7 +383,8 @@ export function createEmergencyPushSender(
 
     async sendEmergencyAlert(input) {
       const vapidConfig = resolveVapidConfig();
-      if (!vapidConfig) {
+      const fcmConfig = resolveFcmConfig();
+      if (!vapidConfig && !fcmConfig) {
         return {
           ok: true,
           skipped: true,
@@ -313,9 +397,10 @@ export function createEmergencyPushSender(
         };
       }
 
-      const subscribers = await options.store.listPushSubscribersByVolcano(
-        input.volcanoCode,
-      );
+      const subscribers =
+        input.broadcastAll && options.store.listAllPushSubscribers
+          ? await options.store.listAllPushSubscribers()
+          : await options.store.listPushSubscribersByVolcano(input.volcanoCode);
       const payload = buildEmergencyPushPayload(input);
       if (subscribers.length === 0) {
         return {
@@ -338,7 +423,13 @@ export function createEmergencyPushSender(
         const batch = subscribers.slice(i, i + batchSize);
         const outcomes = await Promise.all(
           batch.map((sub) =>
-            deliverToSubscriber(sub, serializedPayload, vapidConfig),
+            deliverToSubscriber(
+              sub,
+              payload,
+              serializedPayload,
+              vapidConfig,
+              fcmConfig,
+            ),
           ),
         );
         for (const outcome of outcomes) {
@@ -389,6 +480,7 @@ export function createDrillEmergencyPushHandler(
         incidentRef: event.incident_ref,
         drillId: event.drill_id,
         drillExpiresAt: event.expires_at,
+        broadcastAll: Boolean(event.broadcast_all),
       });
     } catch (err) {
       logger.error(
@@ -406,32 +498,63 @@ export function createDrillEmergencyPushHandler(
   };
 }
 
+const FRESH_VEN_MAX_AGE_MS = 30 * 60_000;
+
 /**
- * Menghubungkan hook kenaikan status gunung ke Level IV pada MagmaSyncWorker
- * agar otomatis memicu pengiriman Web Push ke warga kawasan gunung terkait.
+ * Menghubungkan hook kenaikan status gunung ke Level IV maupun letusan (VEN) segar
+ * pada MagmaSyncWorker agar otomatis memicu pengiriman push notification
+ * khusus ke perangkat warga di dalam radius larangan atau sektor bahaya gunung terkait.
  */
 export function attachEmergencyPushToSyncWorker(
   worker: Pick<MagmaSyncWorker, "onEvent">,
   pushSender: Pick<EmergencyPushSender, "sendEmergencyAlert">,
   logger: EmergencyPushLogger = defaultLogger,
+  options: {
+    store?: Pick<CitizenStore, "getVolcanoSummary">;
+  } = {},
 ): () => void {
   return worker.onEvent(async (event) => {
-    if (event.type !== "volcano_status_escalated" || !event.isLevelIV) {
+    if (event.type === "volcano_status_escalated" && event.isLevelIV) {
+      try {
+        await pushSender.sendEmergencyAlert({
+          volcanoCode: event.volcanoCode,
+          volcanoName: event.volcanoName,
+          officialStatusLevel: event.newLevel,
+          officialStatusLabel: VOLCANO_LEVEL_LABELS[4],
+          isDrill: false,
+          incidentRef: `LIVE-L4-${event.volcanoCode}-${event.detectedAt.toISOString().slice(0, 10)}`,
+        });
+      } catch (err) {
+        logger.error(
+          `[push] error hook Level IV ${event.volcanoCode}: ${sanitizePushError(err)}`,
+        );
+      }
       return;
     }
-    try {
-      await pushSender.sendEmergencyAlert({
-        volcanoCode: event.volcanoCode,
-        volcanoName: event.volcanoName,
-        officialStatusLevel: event.newLevel,
-        officialStatusLabel: VOLCANO_LEVEL_LABELS[4],
-        isDrill: false,
-        incidentRef: `LIVE-L4-${event.volcanoCode}-${event.detectedAt.toISOString().slice(0, 10)}`,
-      });
-    } catch (err) {
-      logger.error(
-        `[push] error hook Level IV ${event.volcanoCode}: ${sanitizePushError(err)}`,
-      );
+
+    if (event.type === "new_ven") {
+      const ageMs = event.detectedAt.getTime() - event.publishedAt.getTime();
+      if (ageMs > FRESH_VEN_MAX_AGE_MS || ageMs < -5 * 60_000) {
+        return;
+      }
+      try {
+        const volcano = await options.store?.getVolcanoSummary?.(
+          event.volcanoCode,
+        );
+        await pushSender.sendEmergencyAlert({
+          volcanoCode: event.volcanoCode,
+          volcanoName: volcano?.name ?? event.volcanoCode,
+          officialStatusLevel: volcano?.statusLevel ?? 3,
+          officialStatusLabel: volcano?.statusLabel,
+          isDrill: false,
+          isEruptionVen: true,
+          incidentRef: `VEN-${event.venId}`,
+        });
+      } catch (err) {
+        logger.error(
+          `[push] error hook VEN ${event.volcanoCode}: ${sanitizePushError(err)}`,
+        );
+      }
     }
   });
 }

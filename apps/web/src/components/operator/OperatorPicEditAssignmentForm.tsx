@@ -581,6 +581,11 @@ export function OperatorPicEditAssignmentForm({
             />
           </div>
 
+          {assignment?.status === "approved" && (
+            <p className="text-xs font-semibold text-muted-foreground">
+              Menyimpan perubahan membuat versi baru. Seluruh instansi penerima perlu mengonfirmasi ulang. Riwayat versi sebelumnya tetap tersimpan.
+            </p>
+          )}
           {/* 8. Aksi */}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <Button type="submit" variant="primary" disabled={submitting}>

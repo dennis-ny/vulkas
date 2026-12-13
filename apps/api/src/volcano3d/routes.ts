@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { MagmaError } from "../magma";
+import { getDemTile } from "./dem";
 import {
   createVolcano3dService,
   type Volcano3dService,
@@ -94,6 +95,21 @@ export function createVolcano3dRoutes(
     const code = validateCode(pathParam(c.req.param("code")));
     const result = await service.getWeather(code);
     return c.json(result);
+  });
+
+  router.get("/dem/:z/:x/:yFile", async (c) => {
+    const buf = await getDemTile(
+      c.req.param("z"),
+      c.req.param("x"),
+      c.req.param("yFile"),
+    );
+    return new Response(new Uint8Array(buf), {
+      status: 200,
+      headers: {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
   });
 
   router.get("/wms", async (c) => {

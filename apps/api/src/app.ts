@@ -1,3 +1,4 @@
+import { createAgencyRoutes } from "./routes/operator/agency";
 import type { DataMode } from "@vulkas/shared";
 import { Hono } from "hono";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
@@ -50,8 +51,10 @@ app.get("/api/health", (c) => {
   });
 });
 
-const citizenStore = createPrismaCitizenStore();
-const emergencyPushSender = createEmergencyPushSender({ store: citizenStore });
+export const citizenStore = createPrismaCitizenStore();
+export const emergencyPushSender = createEmergencyPushSender({
+  store: citizenStore,
+});
 const drillPushHandler = createDrillEmergencyPushHandler(emergencyPushSender, {
   async: true,
 });
@@ -63,13 +66,16 @@ app.route(
   "/api/citizen",
   createCitizenRoutes({
     store: citizenStore,
+    onLocationChanged: (ev) => {
+      sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode, ev.inHazardZone);
+    },
     onPinUpdated: (ev) => {
-      sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode);
       sseHub.broadcastToOperators("pin_updated", ev);
     },
   }),
 );
 app.route("/api/circles", createCircleRoutes());
+app.route("/api/operator/agency-tasks", createAgencyRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());
@@ -84,11 +90,15 @@ app.route(
   "/api/operator/drills",
   createOperatorDrillsRoutes({
     onEmergencyAlert: (ev) => {
-      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+      if (ev.broadcast_all) {
+        sseHub.broadcastToAllCitizens("emergency_alert", ev);
+      } else {
+        sseHub.broadcastToVolcanoZone(ev.volcano_code, "emergency_alert", ev);
+      }
       return drillPushHandler(ev);
     },
     onEmergencyCleared: (ev) => {
-      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_cleared", ev);
+      sseHub.broadcastToAllCitizens("emergency_cleared", ev);
     },
     onDrillChanged: (ev) => {
       sseHub.broadcastToOperators("drill_changed", ev);

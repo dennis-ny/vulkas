@@ -15,8 +15,14 @@ export interface AttributionFooterProps {
   dataMode?: DataSourceMode;
   /** Tampilkan disclaimer tambahan khusus fitur Disposisi PIC. */
   showPicDisclaimer?: boolean;
-  /** Gunakan varian gelap untuk halaman WebGL /3d (tanpa backdrop blur). */
-  variant?: "light" | "dark";
+  /** Varian warna footer: light (default), dark (Midnight Navy), atau primary (Electric Blue). */
+  variant?: "light" | "dark" | "primary";
+  /** Mode ringkas (selalu vertikal) untuk panel sempit seperti sidebar 400px. */
+  compact?: boolean;
+  /** Sembunyikan teks brand "VULKAS · MAGMA API Hackathon 2026" (sesuai relayout 3D v1.2). */
+  hideHackathonBrand?: boolean;
+  /** Padding vertikal rapat (±8 px) untuk footer peta layar penuh. */
+  dense?: boolean;
   className?: string;
 }
 
@@ -54,29 +60,42 @@ export function AttributionFooter({
   dataMode = "live",
   showPicDisclaimer = false,
   variant = "light",
+  compact = false,
+  hideHackathonBrand = false,
+  dense = false,
   className,
 }: AttributionFooterProps) {
   const isLive = dataMode === "live";
   const isDark = variant === "dark";
+  const isPrimary = variant === "primary";
 
   return (
     <footer
       data-slot="attribution-footer"
       className={cn(
-        "w-full border-t text-xs",
-        isDark
-          ? "border-[#2a2456] bg-[#0f0b2c] text-[#b6b3cc]"
-          : "border-border bg-card text-muted-foreground",
+        "w-full border-t",
+        dense ? "text-[10px] leading-tight" : "text-xs",
+        isPrimary
+          ? "border-white/20 bg-primary text-white/85"
+          : isDark
+            ? "border-[#2a2456] bg-[#0f0b2c] text-[#b6b3cc]"
+            : "border-border bg-card text-muted-foreground",
         className,
       )}
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={cn(
+          "flex flex-col",
+          dense ? "w-full gap-0.5 px-4 py-2" : "mx-auto max-w-7xl gap-2 px-4 py-4",
+          !compact && "sm:flex-row sm:items-center sm:justify-between",
+        )}
+      >
+        <div className={cn(dense ? "space-y-0.5" : "space-y-1.5")}>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             <span
               className={cn(
                 "font-bold",
-                isDark ? "text-white" : "text-foreground",
+                isDark || isPrimary ? "text-white" : "text-foreground",
               )}
             >
               Sumber: {OFFICIAL_ATTRIBUTION.provider}
@@ -84,26 +103,41 @@ export function AttributionFooter({
             <span aria-hidden="true">·</span>
             <span>Diperbarui {formatWibTimestamp(updatedAt)}</span>
             <Badge
-              variant={isLive ? "safe-soft" : "warning-soft"}
-              className="px-2.5 py-1 text-[10px]"
+              variant={
+                isPrimary
+                  ? isLive
+                    ? "safe"
+                    : "accent"
+                  : isLive
+                    ? "safe-soft"
+                    : "warning-soft"
+              }
+              className={dense ? "px-2 py-0.5 text-[9px]" : "px-2.5 py-1 text-[10px]"}
             >
               {isLive ? (
-                <Radio className="size-3" aria-hidden="true" />
+                <Radio className={dense ? "size-2.5" : "size-3"} aria-hidden="true" />
               ) : (
-                <Database className="size-3" aria-hidden="true" />
+                <Database className={dense ? "size-2.5" : "size-3"} aria-hidden="true" />
               )}
               <span>{isLive ? "LIVE API" : "SNAPSHOT LOKAL"}</span>
             </Badge>
           </div>
-          <p className="leading-relaxed">
+          <p className={dense ? "leading-snug" : "leading-relaxed"}>
             {OFFICIAL_ATTRIBUTION.disclaimer}
             {showPicDisclaimer ? ` ${PIC_DISCLAIMER_TEXT}` : ""}
           </p>
         </div>
 
-        <p className="shrink-0 text-[11px] font-semibold opacity-80">
-          VULKAS · MAGMA API Hackathon 2026
-        </p>
+        {!hideHackathonBrand && (
+          <p
+            className={cn(
+              "shrink-0 text-[11px] font-semibold opacity-80",
+              compact && "border-t border-border/60 pt-2",
+            )}
+          >
+            VULKAS · MAGMA API Hackathon 2026
+          </p>
+        )}
       </div>
     </footer>
   );

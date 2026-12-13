@@ -1,12 +1,8 @@
-import { Home, Lock, MapPinOff } from "lucide-react";
-import type * as maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  VULNERABILITY_COLOR_MAP,
   type OperatorRadarPinDto,
   type OperatorVolcanoRadarResponse,
-  VULNERABILITY_COLOR_MAP,
+  type VolcanoSelectorOption,
 } from "@/lib/operator-radar";
 import {
   classifyCitizenCompliance,
@@ -20,12 +16,39 @@ import {
   buildSectorZonesGeoJson,
   type VolcanoExtractedZone,
 } from "@/lib/radar-map-geo";
+import {
+  ChevronDown,
+  ChevronUp,
+  Crosshair,
+  Globe2,
+  Home,
+  Lock,
+  MapPinOff,
+  Minus,
+  Plus,
+} from "lucide-react";
+import type * as maplibregl from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface OperatorRadarMapProps {
   radarData: OperatorVolcanoRadarResponse | null;
+  volcanoOptions?: readonly VolcanoSelectorOption[];
+  onSelectVolcano?: (code: string) => void;
   pins: readonly OperatorRadarPinDto[];
   selectedPinTag: string | null;
   onSelectPin: (publicTag: string) => void;
+  /** Pin yang sedang disorot saat hover di daftar prioritas desktop. */
+  hoveredPinTag?: string | null;
+  /** Mode peta layar penuh untuk viewport mobile (< 768 px). */
+  fullScreen?: boolean;
+  /** Mode mengisi seluruh tinggi container induk untuk layout desktop baru. */
+  fillParent?: boolean;
+  /** Sembunyikan overlay desktop (legenda & toggle pojok) karena mobile memakai kontrol di atas bottom sheet. */
+  hideInlineOverlays?: boolean;
+  /** Counter pemicu untuk memusatkan ulang kamera peta ke puncak gunung terpilih. */
+  recenterTrigger?: number;
 }
 
 const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru
@@ -53,6 +76,9 @@ function createOsmStyle(): maplibregl.StyleSpecification {
   };
 }
 
+const SUMMIT_PIN_CLASS =
+  "flex items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] font-bold text-[#FED41E] shadow-lg";
+
 function createSummitMarkerElement(
   name: string,
   statusLabel: string,
@@ -67,7 +93,7 @@ function createSummitMarkerElement(
 
   const pin = document.createElement("div");
   pin.className =
-    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] text-[12px] font-bold text-[#FED41E] shadow-lg";
+    `${SUMMIT_PIN_CLASS} size-7 text-[12px]`;
   pin.textContent = "▲";
 
   wrap.appendChild(pill);
@@ -242,9 +268,16 @@ function createCitizenPinElement(
  */
 export function OperatorRadarMap({
   radarData,
+  volcanoOptions,
+  onSelectVolcano,
   pins,
   selectedPinTag,
   onSelectPin,
+  hoveredPinTag = null,
+  fullScreen = false,
+  fillParent = false,
+  hideInlineOverlays = false,
+  recenterTrigger = 0,
 }: OperatorRadarMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -255,9 +288,37 @@ export function OperatorRadarMap({
 
   const [mapError, setMapError] = useState(false);
   const [showVillages, setShowVillages] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setLegendOpen(window.innerWidth >= 1600);
+  }, []);
 
   const volcano = radarData?.volcano ?? null;
   const privacyLocked = radarData?.privacy_locked ?? false;
+
+  const catalogSummits = useMemo(
+    () => volcanoOptions?.filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng)),
+    [volcanoOptions],
+  );
+  const selectedVolcanoCode = volcano?.code;
+
+  async function showAllVolcanoes() {
+    const map = mapRef.current;
+    if (!map || !catalogSummits?.length) return;
+    const { LngLatBounds } = await import("maplibre-gl");
+    if (map !== mapRef.current) return;
+    const bounds = new LngLatBounds();
+    for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
+    map.fitBounds(bounds, {
+      padding: fullScreen
+        ? { top: 132, bottom: 240, left: 32, right: 32 }
+        : 48,
+      maxZoom: 11,
+      duration: 450,
+    });
+  }
 
   const nearbyVillages = useMemo(
     () => getNearbyVillagesForVolcano(volcano),
@@ -381,16 +442,46 @@ export function OperatorRadarMap({
     };
   }, []);
 
+  useEffect(() => {
+    if (!catalogSummits?.length || !onSelectVolcano) return;
+    let cancelled = false;
+    const markers: maplibregl.Marker[] = [];
+    void import("maplibre-gl").then((ml) => {
+      const map = mapRef.current;
+      if (!map || cancelled) return;
+
+      for (const summit of catalogSummits) {
+        if (summit.code === selectedVolcanoCode) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `${SUMMIT_PIN_CLASS} size-5 cursor-pointer text-[9px] hover:size-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
+        button.title = `G. ${summit.name} · ${summit.official_status_label}`;
+        button.setAttribute("aria-label", `Pilih G. ${summit.name}`);
+        button.textContent = "▲";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onSelectVolcano(summit.code);
+        });
+        markers.push(new ml.Marker({ element: button, anchor: "center" })
+          .setLngLat([summit.lng, summit.lat])
+          .addTo(map));
+      }
+    });
+    return () => {
+      cancelled = true;
+      for (const marker of markers) marker.remove();
+    };
+  }, [catalogSummits, selectedVolcanoCode, onSelectVolcano]);
+
   // Sinkronkan zona rekomendasi, marker gunung, dan titik warga
   useEffect(() => {
     let cancelled = false;
 
     async function syncMap() {
-      const map = mapRef.current;
-      if (!map || !volcano) return;
-
+      if (!volcano) return;
       const ml = await import("maplibre-gl");
-      if (cancelled || !mapRef.current) return;
+      const map = mapRef.current;
+      if (cancelled || !map) return;
 
       const apply = () => {
         if (cancelled || !mapRef.current) return;
@@ -462,7 +553,8 @@ export function OperatorRadarMap({
             const marker = new ml.Marker({
               element: createCitizenPinElement(
                 pin,
-                pin.public_tag === selectedPinTag,
+                pin.public_tag === selectedPinTag ||
+                  pin.public_tag === hoveredPinTag,
                 () => onSelectPin(pin.public_tag),
               ),
               anchor: "center",
@@ -499,6 +591,7 @@ export function OperatorRadarMap({
     privacyLocked,
     pins,
     selectedPinTag,
+    hoveredPinTag,
     onSelectPin,
     showVillages,
     nearbyVillages,
@@ -516,8 +609,28 @@ export function OperatorRadarMap({
     });
   }, [selectedPinTag, privacyLocked, pins]);
 
+  // Pusatkan ulang kamera ke puncak gunung saat tombol recenter ditekan (mobile)
+  useEffect(() => {
+    if (!recenterTrigger) return;
+    const map = mapRef.current;
+    if (!map || !volcano) return;
+    map.flyTo({
+      center: [volcano.lng, volcano.lat],
+      zoom: 11,
+      duration: 500,
+    });
+  }, [recenterTrigger, volcano]);
+
   return (
-    <div className="relative h-[460px] w-full overflow-hidden rounded-[24px] border border-border bg-muted shadow-card lg:h-[580px]">
+    <div
+      className={
+        fullScreen
+          ? "relative h-dvh w-full overflow-hidden bg-muted"
+          : fillParent
+            ? "relative h-full min-h-[400px] w-full overflow-hidden bg-muted"
+            : "relative h-[460px] w-full overflow-hidden rounded-[24px] border border-border bg-muted shadow-card lg:h-[580px]"
+      }
+    >
       {mapError ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
           <MapPinOff
@@ -536,11 +649,23 @@ export function OperatorRadarMap({
         <div ref={containerRef} className="h-full w-full" />
       )}
 
-      {/* Ringkasan Kepatuhan Evakuasi (Kiri Atas, hanya saat privasi terbuka) */}
-      {radarData && !privacyLocked && (
+      {!mapError && Boolean(catalogSummits?.length) && onSelectVolcano && (
+        <button
+          type="button"
+          aria-label="Tampilkan semua gunung"
+          onClick={() => void showAllVolcanoes()}
+          className={`absolute left-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground shadow-card hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${fullScreen ? "top-28" : "top-3"}`}
+        >
+          <Globe2 className="size-4" aria-hidden="true" />
+          Semua gunung
+        </button>
+      )}
+
+      {/* Ringkasan Kepatuhan Evakuasi (hanya mode legacy non-fillParent) */}
+      {!hideInlineOverlays && !fillParent && radarData && !privacyLocked && (
         <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F65A4B]/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
-            <span className="inline-flex size-4 items-center justify-center rounded-full bg-[#F65A4B] text-[9px] font-extrabold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-extrabold text-white">
               !
             </span>
             <span>
@@ -548,8 +673,8 @@ export function OperatorRadarMap({
               <strong>{complianceSummary.stayingInZone}</strong>
             </span>
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3C8558]/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
-            <span className="inline-flex size-4 items-center justify-center rounded-full bg-[#3C8558] text-[9px] font-extrabold text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-safe/40 bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-sm">
+            <span className="inline-flex size-4 items-center justify-center rounded-full bg-safe text-[9px] font-extrabold text-white">
               ↗
             </span>
             <span>
@@ -561,28 +686,28 @@ export function OperatorRadarMap({
       )}
 
       {/* Toggle Overlay Desa Terdekat (Kanan Atas) */}
-      {nearbyVillages.length > 0 && (
+      {!hideInlineOverlays && nearbyVillages.length > 0 && (
         <button
           type="button"
           aria-pressed={showVillages}
           onClick={() => setShowVillages((prev) => !prev)}
           className={`absolute right-3 top-3 z-10 inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm transition-colors ${
             showVillages
-              ? "border-[#0F0B2C] bg-[#0F0B2C] text-white"
+              ? "border-ink bg-ink text-white"
               : "border-border bg-card/95 text-foreground hover:bg-muted"
           }`}
         >
-          <Home className="size-3.5 text-[#FED41E]" aria-hidden="true" />
+          <Home className="size-3.5 text-accent" aria-hidden="true" />
           <span>Desa Terdekat ({nearbyVillages.length})</span>
         </button>
       )}
 
-      {/* Kartu Mode Privasi Lokasi Aktif (R-02: Level I / II tanpa VEN 24 jam & tanpa Drill) */}
-      {radarData && privacyLocked && (
-        <div className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-[#0F0B2C]/25 p-4">
+      {/* Kartu Mode Privasi (hanya pada mode legacy non-fillParent; pada fillParent tampil di panel kanan) */}
+      {!hideInlineOverlays && !fillParent && radarData && privacyLocked && (
+        <div className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-ink/25 p-4">
           <div
             data-slot="privacy-lock-card"
-            className="max-w-md rounded-[24px] border-2 border-[#0F0B2C] bg-card p-6 text-center shadow-floating"
+            className="max-w-md rounded-[24px] border-2 border-ink bg-card p-6 text-center shadow-floating"
           >
             <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary text-white">
               <Lock className="size-5" aria-hidden="true" />
@@ -608,34 +733,122 @@ export function OperatorRadarMap({
         </div>
       )}
 
-      {/* Legenda Peta Ringkas (Kiri Bawah) */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[320px] rounded-2xl border border-border/80 bg-card/95 px-3 py-2 text-[10px] font-semibold text-foreground shadow-card">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded-full bg-[#F65A4B]" /> Lansia
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded-full bg-[#F2994A]" /> Disabilitas
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded-full bg-[#8B5CF6]" /> Ibu Hamil
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded-full bg-[#303CEC]" /> Umum
-          </span>
+      {/* Legenda Peta Ringkas Dapat Dilipat (Kiri Bawah) */}
+      {!hideInlineOverlays && (
+        <div className="absolute bottom-3 left-3 z-10 max-w-[320px]">
+          {fillParent ? (
+            <div className="rounded-2xl border border-border/80 bg-card/95 text-[11px] font-semibold text-foreground shadow-card">
+              <button
+                type="button"
+                aria-expanded={legendOpen}
+                onClick={() => setLegendOpen((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-xs font-extrabold text-foreground"
+              >
+                <span>Legenda</span>
+                {legendOpen ? (
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronUp className="size-3.5" aria-hidden="true" />
+                )}
+              </button>
+              {legendOpen && (
+                <div className="border-t border-border/70 px-3 py-2 text-[10px]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="size-2.5 rounded-full bg-destructive" />{" "}
+                      Lansia
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="size-2.5 rounded-full bg-alert" />{" "}
+                      Disabilitas
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="size-2.5 rounded-full bg-info" /> Ibu
+                      Hamil
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="size-2.5 rounded-full bg-primary" /> Umum
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="pointer-events-none rounded-2xl border border-border/80 bg-card/95 px-3 py-2 text-[10px] font-semibold text-foreground shadow-card">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-destructive" />{" "}
+                  Lansia
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-alert" />{" "}
+                  Disabilitas
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-info" /> Ibu Hamil
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-primary" /> Umum
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground">
+                <span>● Denyut: Butuh Bantuan</span>
+                <span>↗ Bergerak Menjauh</span>
+                <span>◌ Meredup: Sinyal &gt; 15 mnt</span>
+                <span>✓ Aman/Keluar</span>
+              </div>
+            </div>
+          )}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground">
-          <span>● Denyut: Butuh Bantuan</span>
-          <span>↗ Bergerak Menjauh</span>
-          <span>◌ Meredup: Sinyal &gt; 15 mnt</span>
-          <span>✓ Aman/Keluar</span>
+      )}
+
+      {/* Kontrol Peta Kanan Bawah (◎ Recenter, +, -) pada mode fillParent */}
+      {!hideInlineOverlays && fillParent && (
+        <div className="absolute bottom-9 right-3 z-10 flex flex-col gap-1.5">
+          <button
+            type="button"
+            title="Pusatkan ke puncak gunung"
+            aria-label="Pusatkan peta ke puncak gunung"
+            onClick={() => {
+              const map = mapRef.current;
+              if (!map || !volcano) return;
+              map.flyTo({
+                center: [volcano.lng, volcano.lat],
+                zoom: 11,
+                duration: 500,
+              });
+            }}
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-card hover:bg-muted"
+          >
+            <Crosshair className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Perbesar peta"
+            aria-label="Perbesar peta"
+            onClick={() => mapRef.current?.zoomIn({ duration: 250 })}
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-card hover:bg-muted"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Perkecil peta"
+            aria-label="Perkecil peta"
+            onClick={() => mapRef.current?.zoomOut({ duration: 250 })}
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-card hover:bg-muted"
+          >
+            <Minus className="size-4" aria-hidden="true" />
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Kredit OpenStreetMap Wajib (Kanan Bawah) */}
-      <div className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-sm">
-        © OpenStreetMap contributors
-      </div>
+      {!hideInlineOverlays && (
+        <div className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-sm">
+          © OpenStreetMap contributors
+        </div>
+      )}
     </div>
   );
 }

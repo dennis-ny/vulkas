@@ -554,30 +554,19 @@ export function createPrismaCircleStateStore(
       const affectedCircleIds: string[] = [];
 
       for (const c of circles) {
-        const locByMember = new Map<string, LastLocationRecord>();
-        for (const m of c.members) {
-          if (m.lastLocation) locByMember.set(m.id, m.lastLocation);
-        }
-
         let affected = false;
 
-        // 1. Cek anggota dalam 7 hari terakhir (termasuk resolve with_member)
+        // 1. Cek anggota dalam 7 hari terakhir
         for (const m of c.members) {
           const loc = m.lastLocation;
           if (!loc || loc.recordedAt.getTime() < lookbackCutoff.getTime()) {
             continue;
           }
-          let lat = loc.lat;
-          let lng = loc.lng;
-          if (loc.source === "with_member" && loc.withMemberId) {
-            const hostLoc = locByMember.get(loc.withMemberId);
-            if (hostLoc && hostLoc.lat !== null && hostLoc.lng !== null) {
-              lat = hostLoc.lat;
-              lng = hostLoc.lng;
-            }
-          }
-          if (lat !== null && lng !== null) {
-            const d = haversineKm([input.volcanoLng, input.volcanoLat], [lng, lat]);
+          if (loc.lat !== null && loc.lng !== null) {
+            const d = haversineKm(
+              [input.volcanoLng, input.volcanoLat],
+              [loc.lng, loc.lat],
+            );
             if (d <= radiusKm) {
               affected = true;
               break;
@@ -923,17 +912,11 @@ export function createMemoryCircleStateStore(): MemoryCircleStateStore {
           if (!loc || loc.recordedAt.getTime() < lookbackCutoff.getTime()) {
             continue;
           }
-          let lat = loc.lat;
-          let lng = loc.lng;
-          if (loc.source === "with_member" && loc.withMemberId) {
-            const host = lastLocations.get(loc.withMemberId);
-            if (host && host.lat !== null && host.lng !== null) {
-              lat = host.lat;
-              lng = host.lng;
-            }
-          }
-          if (lat !== null && lng !== null) {
-            const d = haversineKm([input.volcanoLng, input.volcanoLat], [lng, lat]);
+          if (loc.lat !== null && loc.lng !== null) {
+            const d = haversineKm(
+              [input.volcanoLng, input.volcanoLat],
+              [loc.lng, loc.lat],
+            );
             if (d <= radiusKm) {
               affected = true;
               break;

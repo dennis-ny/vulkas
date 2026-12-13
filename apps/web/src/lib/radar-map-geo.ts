@@ -245,6 +245,8 @@ export async function fetchVolcanoMapDetail(
           province?: string | null;
           lat?: number;
           lng?: number;
+          level?: number;
+          level_label?: string;
           status_level?: number;
           status_label?: string;
           since_date?: string | null;
@@ -271,8 +273,8 @@ export async function fetchVolcanoMapDetail(
       province: v.province ?? null,
       lat: v.lat,
       lng: v.lng,
-      status_level: v.status_level ?? 1,
-      status_label: v.status_label ?? "Level I (Normal)",
+      status_level: v.status_level ?? v.level ?? 1,
+      status_label: v.status_label ?? v.level_label ?? "Level I (Normal)",
       since_date: v.since_date ?? null,
       primary_radius_km:
         typeof rek?.main_radius_km === "number" ? rek.main_radius_km : null,
