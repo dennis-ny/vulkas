@@ -1,4 +1,8 @@
-import { isCapacitorNativeApp } from "./capacitor-bridge";
+import type { ActiveEmergencyDto } from "./citizen-api";
+import {
+  isCapacitorNativeApp,
+  syncCapacitorActiveStatusNotification,
+} from "./capacitor-bridge";
 
 export type WebPushStatus =
   | "unsupported"
@@ -232,6 +236,7 @@ export async function syncExistingBrowserPushSubscription(): Promise<boolean> {
 }
 
 export async function clearEmergencyNotifications(): Promise<void> {
+  await syncCapacitorActiveStatusNotification({ active: false });
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return;
   }
@@ -240,12 +245,123 @@ export async function clearEmergencyNotifications(): Promise<void> {
     if (!reg || typeof reg.getNotifications !== "function") return;
     const notifications = await reg.getNotifications();
     for (const notif of notifications) {
-      if (!notif.tag || notif.tag.startsWith("vulkas-emergency")) {
+      if (!notif.tag || notif.tag.startsWith("vulkas-")) {
         notif.close();
       }
     }
   } catch {
     // Abaikan jika browser tidak mendukung getNotifications
+  }
+}
+
+export interface PersistentStatusNotificationPlan {
+  action: "keep_incoming" | "show" | "clear";
+  status?: "need_help" | "evacuating";
+  volcanoName?: string;
+  isDrill?: boolean;
+  title?: string;
+  body?: string;
+}
+
+/**
+ * Menentukan apakah notifikasi status aktif harus tetap ditampilkan (untuk status
+ * `need_help` / `evacuating` selama masih di zona) atau dihapus (`safe` / keluar zona / selesai).
+ */
+export function resolvePersistentNotificationPlan(
+  activeEmergency: ActiveEmergencyDto | null | undefined,
+): PersistentStatusNotificationPlan {
+  if (!activeEmergency) {
+    return { action: "clear" };
+  }
+
+  const state = activeEmergency.my_state;
+  if (!state) {
+    // Belum memilih kondisi: biarkan notifikasi alarm awal tetap utuh sampai warga merespons
+    return { action: "keep_incoming" };
+  }
+
+  const exitedZone =
+    state.mobility_state === "auto_exited_zone" ||
+    activeEmergency.prompt_reconfirm === "exited_zone";
+
+  if (
+    (state.reported_status === "need_help" ||
+      state.reported_status === "evacuating") &&
+    !exitedZone
+  ) {
+    const volcanoName = activeEmergency.volcano.name;
+    const prefix = activeEmergency.is_drill ? "[SIMULASI LATIHAN] " : "";
+    const title =
+      state.reported_status === "need_help"
+        ? `${prefix}Status: Butuh Bantuan Evakuasi — G. ${volcanoName}`
+        : `${prefix}Status: Sedang Mengungsi Mandiri — G. ${volcanoName}`;
+    const body =
+      state.reported_status === "need_help"
+        ? "Posisi & status Anda tercatat di Pusdalops. Ketuk untuk membuka Radar atau ubah kondisi setelah Anda di tempat aman."
+        : "Pantauan GPS aktif. Notifikasi akan hilang otomatis setelah Anda terdeteksi di luar zona atau memilih Sudah Aman.";
+
+    return {
+      action: "show",
+      status: state.reported_status,
+      volcanoName,
+      isDrill: activeEmergency.is_drill,
+      title,
+      body,
+    };
+  }
+
+  return { action: "clear" };
+}
+
+export async function syncEmergencyStatusNotification(
+  activeEmergency: ActiveEmergencyDto | null | undefined,
+): Promise<void> {
+  const plan = resolvePersistentNotificationPlan(activeEmergency);
+  if (plan.action === "keep_incoming") return;
+  if (plan.action === "clear") {
+    await clearEmergencyNotifications();
+    return;
+  }
+
+  await syncCapacitorActiveStatusNotification({
+    active: true,
+    status: plan.status,
+    volcanoName: plan.volcanoName,
+    isDrill: plan.isDrill,
+  });
+
+  if (
+    isCapacitorNativeApp() ||
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted"
+  ) {
+    return;
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    if (!reg || typeof reg.showNotification !== "function") return;
+    if (typeof reg.getNotifications === "function") {
+      const existing = await reg.getNotifications();
+      for (const notif of existing) {
+        if (notif.tag && notif.tag !== "vulkas-active-status") {
+          notif.close();
+        }
+      }
+    }
+    await reg.showNotification(plan.title ?? "Status Darurat VULKAS", {
+      body: plan.body,
+      tag: "vulkas-active-status",
+      icon: "/icons/vulkas-192.png",
+      badge: "/icons/vulkas-badge-96.png",
+      requireInteraction: true,
+      silent: true,
+      data: { url: "/" },
+    });
+  } catch {
+    // Abaikan bila Service Worker tidak mengizinkan showNotification
   }
 }
 

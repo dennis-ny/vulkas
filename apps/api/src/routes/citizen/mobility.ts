@@ -27,6 +27,8 @@ export interface EvaluateMobilityInput {
   newDistanceKm: number | null;
   primaryRadiusKm: number | null;
   inSectorWarning: boolean;
+  /** True bila warga sudah mengonfirmasi ulang tetap butuh bantuan/mengungsi di luar zona. */
+  skipAutoExit?: boolean;
 }
 
 export interface EvaluateMobilityResult {
@@ -45,7 +47,7 @@ export interface EvaluateMobilityResult {
 export function evaluateEmergencyMobility(
   input: EvaluateMobilityInput,
 ): EvaluateMobilityResult {
-  if (input.reportedStatus !== "need_help") {
+  if (input.reportedStatus === "safe") {
     return {
       mobilityState: "stationary",
       displacementM: 0,
@@ -70,7 +72,9 @@ export function evaluateEmergencyMobility(
       : 0;
 
   // 1) Sudah keluar dari radius larangan utama DAN tidak berada di sektor bahaya
+  //    (berlaku baik untuk warga "need_help" maupun "evacuating", kecuali sudah konfirmasi ulang di luar zona)
   if (
+    !input.skipAutoExit &&
     input.primaryRadiusKm !== null &&
     input.newDistanceKm !== null &&
     input.newDistanceKm > input.primaryRadiusKm &&
@@ -81,6 +85,15 @@ export function evaluateEmergencyMobility(
       displacementM,
       radialGainM,
       promptReconfirm: "exited_zone",
+    };
+  }
+
+  if (input.reportedStatus !== "need_help") {
+    return {
+      mobilityState: "stationary",
+      displacementM,
+      radialGainM,
+      promptReconfirm: null,
     };
   }
 
