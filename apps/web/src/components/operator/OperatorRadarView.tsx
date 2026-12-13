@@ -85,6 +85,7 @@ export interface OperatorRadarViewProps {
   loading: boolean;
   errorMessage: string | null;
   sseConnected: boolean;
+  radarReceivedAt: number | null;
   onSelectVolcano: (code: string) => void;
   onOpen3dTab?: (code: string) => void;
   onRefresh: () => void;
@@ -125,6 +126,7 @@ export function OperatorRadarView({
   loading,
   errorMessage,
   sseConnected,
+  radarReceivedAt,
   onSelectVolcano,
   onOpen3dTab,
   onRefresh,
@@ -280,14 +282,24 @@ export function OperatorRadarView({
   const selectedOption =
     volcanoOptions.find((v) => v.code === selectedVolcanoCode) ?? null;
 
+  const connectionStatus = (
+    <p role="status" className="bg-card px-3 py-2 text-xs font-semibold text-foreground">
+      <span className={sseConnected ? "text-safe" : "text-destructive"}>
+        {sseConnected ? "Koneksi live aktif" : "Koneksi live terputus atau menyambung"}
+      </span>
+      {" · "}
+      {radarReceivedAt
+        ? `Radar menerima data ${new Intl.DateTimeFormat("id-ID", {
+            timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit",
+          }).format(radarReceivedAt)} WIB`
+        : "Menunggu data Radar untuk gunung ini"}
+    </p>
+  );
+
   const totalDevices24h =
-    radarData?.summary.total_devices_24h ??
-    selectedOption?.total_devices_24h ??
-    0;
+radarData?.summary.total_devices_24h ?? "—";
   const vulnerableCount24h =
-    radarData?.summary.vulnerable_count_24h ??
-    selectedOption?.vulnerable_count_24h ??
-    0;
+radarData?.summary.vulnerable_count_24h ?? "—";
   const needHelpActiveCount =
     radarData?.stats?.by_bucket.need_help_active ?? 0;
   const insidePrimaryCount = radarData?.stats?.inside_primary_zone ?? 0;
@@ -404,20 +416,25 @@ export function OperatorRadarView({
               </span>
             </div>
           )}
-          <OperatorRadarMap
-            radarData={radarData}
-            pins={filteredPins}
-            selectedPinTag={selectedPinTag}
-            onSelectPin={(tag) => {
-              setSelectedPinTag(tag);
-              setSheetSnap("mid");
-            }}
-            fullScreen
-            hideInlineOverlays
-            recenterTrigger={recenterTrigger}
-          />
+          {radarData && (
+            <OperatorRadarMap
+              radarData={radarData}
+              pins={filteredPins}
+              selectedPinTag={selectedPinTag}
+              onSelectPin={(tag) => {
+                setSelectedPinTag(tag);
+                setSheetSnap("mid");
+              }}
+              fullScreen
+              hideInlineOverlays
+              recenterTrigger={recenterTrigger}
+            />
+          )}
         </div>
 
+        <div className="pointer-events-none absolute inset-x-3 top-20 z-20 flex justify-center">
+          <div className="overflow-hidden rounded-full border border-border shadow-sm">{connectionStatus}</div>
+        </div>
         {mobileWarningsDialog}
 
         {/* Draggable Bottom Sheet 3-Snap (Low 34% / Mid 56% / High 82%) */}
@@ -696,7 +713,7 @@ export function OperatorRadarView({
                       Dalam Radius
                     </span>
                     <span className="mt-1 block text-3xl font-extrabold leading-none tracking-tight text-foreground">
-                      {isPrivacyLocked ? "—" : insidePrimaryCount}
+                      {!radarData || isPrivacyLocked ? "—" : insidePrimaryCount}
                     </span>
                     {isPrivacyLocked && (
                       <span className="mt-0.5 block text-[11px] font-semibold text-muted-foreground">
@@ -719,7 +736,7 @@ export function OperatorRadarView({
                       Butuh Bantuan
                     </span>
                     <span className="mt-1 block text-3xl font-extrabold leading-none tracking-tight">
-                      {isPrivacyLocked ? "—" : needHelpActiveCount}
+                      {!radarData || isPrivacyLocked ? "—" : needHelpActiveCount}
                     </span>
                     {isPrivacyLocked && (
                       <span className="mt-0.5 block text-[11px] font-semibold text-white/85">
@@ -1234,6 +1251,7 @@ export function OperatorRadarView({
     >
       {/* KOLOM KIRI: Bilah Kawasan (atas) + Peta 2D (mengisi sisa tinggi) */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {connectionStatus}
         {errorMessage && (
           <div
             role="alert"
@@ -1421,7 +1439,7 @@ export function OperatorRadarView({
 
             <div className="flex h-16 items-center gap-3 rounded-[18px] border border-alert/40 bg-alert-soft px-3.5 text-foreground">
               <span className="text-[30px] font-extrabold leading-none tracking-tight text-foreground">
-                {desktopIsPrivacyLocked ? "—" : insidePrimaryCount}
+                {!radarData || desktopIsPrivacyLocked ? "—" : insidePrimaryCount}
               </span>
               <div className="min-w-0 leading-tight">
                 <span className="block truncate text-xs font-bold text-foreground">
@@ -1449,7 +1467,7 @@ export function OperatorRadarView({
 
             <div className="flex h-16 items-center gap-3 rounded-[18px] bg-destructive px-3.5 text-destructive-foreground shadow-sm">
               <span className="text-[30px] font-extrabold leading-none tracking-tight">
-                {desktopIsPrivacyLocked ? "—" : needHelpActiveCount}
+                {!radarData || desktopIsPrivacyLocked ? "—" : needHelpActiveCount}
               </span>
               <div className="min-w-0 leading-tight">
                 <span className="block truncate text-xs font-extrabold text-white">
@@ -1530,17 +1548,19 @@ export function OperatorRadarView({
               </span>
             </div>
           )}
-          <OperatorRadarMap
-            radarData={radarData}
-            pins={filteredPins}
-            selectedPinTag={selectedPinTag}
-            hoveredPinTag={hoveredPinTag}
-            onSelectPin={(tag) => {
-              setSelectedPinTag(tag);
-              setTabletDrawerOpen(true);
-            }}
-            fillParent
-          />
+          {radarData && (
+            <OperatorRadarMap
+              radarData={radarData}
+              pins={filteredPins}
+              selectedPinTag={selectedPinTag}
+              hoveredPinTag={hoveredPinTag}
+              onSelectPin={(tag) => {
+                setSelectedPinTag(tag);
+                setTabletDrawerOpen(true);
+              }}
+              fillParent
+            />
+          )}
         </div>
       </div>
 

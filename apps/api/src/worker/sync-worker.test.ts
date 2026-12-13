@@ -257,6 +257,13 @@ describe("CORE-04: MagmaSyncWorker seeding, mutex, pacing, stale_sources, & hook
       isLevelIV: true,
     });
 
+    smrLevel = 2;
+    await worker.syncVolcanoes();
+    await worker.syncVolcanoes();
+    expect(events.filter((e) => e.type === "volcano_status_lowered")).toEqual([
+      expect.objectContaining({ type: "volcano_status_lowered", volcanoCode: "SMR" }),
+    ]);
+
     // VEN baru -> memicu new_ven tepat 1x (siklus kedua deduped)
     await worker.syncVEN();
     await worker.syncVEN();

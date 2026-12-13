@@ -383,6 +383,7 @@ export function attachCircleEmergencyListener(
 
   return worker.onEvent(async (event: SyncActivityEvent) => {
     try {
+      if (event.type === "volcano_status_lowered") return;
       let reason: string;
       if (event.type === "volcano_status_escalated") {
         const levelKey = Math.min(4, Math.max(1, event.newLevel)) as VolcanoLevel;
