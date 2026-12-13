@@ -1,3 +1,4 @@
+import type { SourcesMetadata } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataSourceMode } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
@@ -20,7 +21,9 @@ import {
   type OperatorTabId,
 } from "./OperatorDashboardShell";
 import { OperatorDrillModal } from "./OperatorDrillModal";
-import { OperatorUsersView } from "./OperatorUsersView";
+import { OperatorPicUsersView } from "./OperatorPicUsersView";
+import { OperatorPicView } from "./OperatorPicView";
+import { OperatorRadarMap } from "./OperatorRadarMap";
 import { OperatorRadarView } from "./OperatorRadarView";
 import { useOperatorMobileViewport } from "./useOperatorMobileViewport";
 
@@ -30,6 +33,20 @@ export interface OperatorPortalAppProps {
 }
 
 const DEFAULT_VOLCANO_CODE = "SMR";
+const VALID_OPERATOR_TABS = new Set<OperatorTabId>([
+  "radar",
+  "disposisi",
+]);
+
+function readInitialOperatorTab(): OperatorTabId {
+  if (typeof window === "undefined") return "radar";
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  if (tab && VALID_OPERATOR_TABS.has(tab as OperatorTabId)) {
+    return tab as OperatorTabId;
+  }
+  return "radar";
+}
+
 /**
  * Orkestrator Dashboard Pusdalops (`/operator`):
  * - S-01 Masuk Operator bila belum terautentikasi
@@ -46,6 +63,10 @@ export function OperatorPortalApp({
   const [operator, setOperator] = useState<OperatorUserDto | null>(null);
 
   const [activeTab, setActiveTab] = useState<OperatorTabId>("radar");
+  useEffect(() => {
+    setActiveTab(readInitialOperatorTab());
+  }, []);
+
   const handleTabChange = useCallback((tab: OperatorTabId) => {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
@@ -75,6 +96,8 @@ export function OperatorPortalApp({
   const [mobileActiveSubPage, setMobileActiveSubPage] = useState<
     "operators" | null
   >(null);
+  const [mobileHideBottomNav, setMobileHideBottomNav] = useState(false);
+  const [disposisiBadgeCount, setDisposisiBadgeCount] = useState(0);
   const isMobile = useOperatorMobileViewport();
 
   const selectedCodeRef = useRef(selectedVolcanoCode);
@@ -321,6 +344,11 @@ export function OperatorPortalApp({
     setOperator(null);
   }, []);
 
+  const handleSourcesChange = useCallback((sources: SourcesMetadata) => {
+    setUpdatedAt(sources.updated_at);
+    setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
+  }, []);
+
   if (!authChecked) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background px-4 text-sm font-semibold text-muted-foreground">
@@ -373,6 +401,31 @@ export function OperatorPortalApp({
     />
   );
 
+  const disposisiPanel = (
+    <OperatorPicView
+      isAdmin={isAdmin}
+      currentOperatorId={operator.id}
+      onUnauthorized={handleUnauthorized}
+      onSourcesChange={handleSourcesChange}
+      onMobileHideBottomNavChange={setMobileHideBottomNav}
+      onMobileBadgeCountChange={setDisposisiBadgeCount}
+      updatedAt={updatedAt}
+      dataMode={dataMode}
+      mobileBackgroundMap={
+        isMobile ? (
+          <OperatorRadarMap
+            radarData={radarData}
+            pins={radarData?.pins ?? []}
+            selectedPinTag={null}
+            onSelectPin={() => {}}
+            fullScreen
+            hideInlineOverlays
+          />
+        ) : undefined
+      }
+    />
+  );
+
   const pantauan3dPanel =
     activeTab !== "pantauan-3d" ? null : isMobile ? (
       <div className="fixed inset-0 z-0 bg-ink">
@@ -413,22 +466,12 @@ export function OperatorPortalApp({
 
   const mobileSubPageContent =
     mobileActiveSubPage === "operators" && isAdmin ? (
-      <OperatorUsersView
+      <OperatorPicUsersView
         isAdmin={isAdmin}
         currentOperatorId={operator.id}
         onUnauthorized={handleUnauthorized}
       />
     ) : null;
-
-  const mobileCriticalVolcanoes = (overview?.critical_volcanoes ?? []).map(
-    (v) => ({
-      code: v.code,
-      name: v.name,
-      officialStatusLabel: v.official_status_label,
-      officialStatusLevel: v.official_status_level,
-      hasDrill: v.active_drill !== null,
-    }),
-  );
 
   const mobileRadarBadgeCount = radarData?.privacy_locked
     ? 0
@@ -442,6 +485,7 @@ export function OperatorPortalApp({
         activeTab={activeTab}
         onTabChange={(tab) => {
           setMobileActiveSubPage(null);
+          setMobileHideBottomNav(false);
           handleTabChange(tab);
         }}
         operatorLabel={`${operator.display_name} · ${isAdmin ? "Admin" : "Operator"}`}
@@ -457,9 +501,10 @@ export function OperatorPortalApp({
         mobileVolcanoOptions={volcanoOptions}
         mobileSelectedVolcanoCode={selectedVolcanoCode}
         onMobileSelectVolcano={handleSelectVolcano}
-        mobileCriticalVolcanoes={mobileCriticalVolcanoes}
         mobileRadarBadgeCount={mobileRadarBadgeCount}
+        mobileDisposisiBadgeCount={disposisiBadgeCount}
         mobileSseConnected={sseConnected}
+        mobileHideBottomNav={mobileHideBottomNav}
         mobileActiveSubPage={mobileActiveSubPage}
         onMobileOpenSubPage={setMobileActiveSubPage}
         mobileSubPageContent={mobileSubPageContent}
@@ -469,6 +514,7 @@ export function OperatorPortalApp({
         mobileDrillOfficialStatus={activeDrillVolcano?.official_status_label}
         panels={{
           radar: radarPanel,
+          disposisi: disposisiPanel,
           "pantauan-3d": pantauan3dPanel,
         }}
       />

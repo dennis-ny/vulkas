@@ -5,11 +5,16 @@ import { cn } from "@/lib/utils";
 
 export type DataSourceMode = "live" | "snapshot";
 
+export const PIC_DISCLAIMER_TEXT =
+  "Usulan pembagian PIC bersifat dukungan koordinasi operasional dan bukan keputusan resmi PVMBG.";
+
 export interface AttributionFooterProps {
   /** Timestamp pembaruan data terakhir (ISO string atau Date). */
   updatedAt?: string | Date | null;
   /** Mode sumber data dari backend: LIVE API atau SNAPSHOT LOKAL. */
   dataMode?: DataSourceMode;
+  /** Tampilkan disclaimer tambahan khusus fitur Disposisi PIC. */
+  showPicDisclaimer?: boolean;
   /** Varian warna footer: light (default), dark (Midnight Navy), atau primary (Electric Blue). */
   variant?: "light" | "dark" | "primary";
   /** Mode ringkas (selalu vertikal) untuk panel sempit seperti sidebar 400px. */
@@ -47,12 +52,13 @@ function formatWibTimestamp(value?: string | Date | null): string {
  * - Menampilkan "Sumber: MAGMA Indonesia, PVMBG"
  * - Waktu pembaruan data
  * - Indikator LIVE API / SNAPSHOT LOKAL
- * - Disclaimer resmi PVMBG
+ * - Disclaimer resmi PVMBG (dan opsi disclaimer PIC)
  * - Tanpa logo PVMBG, Badan Geologi, Kementerian ESDM, atau instansi pemerintah lainnya.
  */
 export function AttributionFooter({
   updatedAt,
   dataMode = "live",
+  showPicDisclaimer = false,
   variant = "light",
   compact = false,
   hideHackathonBrand = false,
@@ -118,6 +124,7 @@ export function AttributionFooter({
           </div>
           <p className={dense ? "leading-snug" : "leading-relaxed"}>
             {OFFICIAL_ATTRIBUTION.disclaimer}
+            {showPicDisclaimer ? ` ${PIC_DISCLAIMER_TEXT}` : ""}
           </p>
         </div>
 
