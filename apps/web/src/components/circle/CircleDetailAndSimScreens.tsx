@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -37,7 +37,7 @@ import {
   CircleBottomSheet,
   type CircleSheetSnap,
 } from "./CircleBottomSheet";
-import { CircleMapCanvas } from "./CircleMapCanvas";
+import { CirclePointPickerMap } from "./CirclePointPickerMap";
 
 function formatLocationSourceLabel(
   loc: CircleMemberStateDto["location"],
@@ -432,7 +432,13 @@ export function CircleRecommendationScreen({
 // S-19: Simulasi Cek Risiko Titik Peta (Tanpa Menyimpan Data)
 // ============================================================================
 
-export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
+export function CirclePointSimScreen({
+  onBack,
+  contextVolcanoCode,
+}: {
+  onBack: () => void;
+  contextVolcanoCode?: string | null;
+}) {
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(
     null,
   );
@@ -441,13 +447,17 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [snap, setSnap] = useState<CircleSheetSnap>("mid");
 
+  const previewRequest = useRef(0);
+
   async function handleMapClick(lat: number, lng: number) {
+    const request = ++previewRequest.current;
     setPicked({ lat, lng });
     setLoading(true);
     setErrorMsg(null);
     setSnap("mid");
     try {
       const res = await fetchPublicRisk(lat, lng);
+      if (request !== previewRequest.current) return;
       if (!res.ok) {
         setResult(null);
         setErrorMsg(res.message);
@@ -455,7 +465,7 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
       }
       setResult(res.data);
     } finally {
-      setLoading(false);
+      if (request === previewRequest.current) setLoading(false);
     }
   }
 
@@ -468,8 +478,9 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
     >
       {/* Peta Layar Penuh */}
       <div className="absolute inset-0 z-0">
-        <CircleMapCanvas
-          interactivePick
+        <CirclePointPickerMap
+          contextVolcanoCode={contextVolcanoCode}
+          pointVolcanoCode={result?.risk_profile.volcano?.code}
           pickedPoint={picked}
           onMapClick={handleMapClick}
           fullBleed
@@ -500,7 +511,7 @@ export function CirclePointSimScreen({ onBack }: { onBack: () => void }) {
                 Mode Cek Titik — tidak disimpan
               </p>
               <p className="truncate text-[11px] font-medium text-white/80">
-                Ketuk lokasi mana pun di peta
+                {contextVolcanoCode ? "Ketuk lokasi mana pun di peta" : "Perbesar area, lalu ketuk lokasi di peta"}
               </p>
             </div>
           </div>

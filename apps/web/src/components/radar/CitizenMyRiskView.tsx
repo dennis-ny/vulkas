@@ -272,7 +272,7 @@ export function CitizenMyRiskView({
       setUserCoords({ lat: geo.lat, lng: geo.lng });
       let updatedLoc: CitizenLocationResponse | null = null;
       if (device) {
-        updatedLoc = await sendCoordinates(geo, true);
+        updatedLoc = (await sendCoordinates(geo, true)) ?? null;
       }
       const v = updatedLoc?.risk_profile?.volcano;
       if (v) {
@@ -1125,7 +1125,10 @@ export function CitizenMyRiskView({
       {/* Layar Penuh Simulasi Cek Risiko Suatu Tempat (S-19) */}
       {pointSimOpen && (
         <div className="fixed inset-0 z-40 h-dvh w-full bg-background">
-          <CirclePointSimScreen onBack={() => setPointSimOpen(false)} />
+          <CirclePointSimScreen
+            contextVolcanoCode={riskProfile?.volcano?.code ?? device?.nearest_volcano_code}
+            onBack={() => setPointSimOpen(false)}
+          />
         </div>
       )}
 

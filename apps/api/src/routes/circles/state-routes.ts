@@ -8,6 +8,7 @@ import {
   OFFICIAL_ATTRIBUTION,
   pinLabelSchema,
   safetyStatusSchema,
+  VOLCANO_LEVEL_LABELS,
 } from "@vulkas/shared";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
   type RiskProfile,
 } from "../../risk";
 import {
+  EMERGENCY_DURATION_DAYS,
   MAX_FIXED_PINS,
   type CircleStateSnapshot,
   type CircleStateStore,
@@ -320,6 +322,18 @@ function buildStateAndShareText(
       null
     : null;
 
+  const emergencyStartedAt = snap.circle.emergencyUntil
+    ? new Date(snap.circle.emergencyUntil.getTime() - EMERGENCY_DURATION_DAYS * 86_400_000)
+    : null;
+  const levelSince = emergencyVolcano?.statusSince ?? emergencyStartedAt;
+  const radarIncidentRef =
+    emergencyStartedAt && levelSince &&
+    emergencyVolcano?.statusLevel === 4 &&
+    snap.circle.emergencyReason === `Status naik ke ${VOLCANO_LEVEL_LABELS[4]}` &&
+    levelSince <= emergencyStartedAt
+      ? `LIVE-L4-${emergencyVolcano.code}-${levelSince.toISOString().slice(0, 10)}`
+      : null;
+
   const adminCount = snap.members.filter((m) => m.role === "admin").length;
   const sources = buildSources({
     updatedAt: latestDataAt ?? nowDate,
@@ -397,6 +411,7 @@ function buildStateAndShareText(
           volcano_code: snap.circle.emergencyVolcanoCode,
           volcano_name: emergencyVolcano?.name ?? snap.circle.emergencyVolcanoCode,
           reason: snap.circle.emergencyReason,
+          radar_incident_ref: radarIncidentRef,
           banner_text: `Aktivitas G. ${emergencyVolcano?.name ?? snap.circle.emergencyVolcanoCode ?? "terdekat"} meningkat (${snap.circle.emergencyReason ?? "peringatan"}). Buka aplikasi dan laporkan kondisi Anda.`,
         }
       : {

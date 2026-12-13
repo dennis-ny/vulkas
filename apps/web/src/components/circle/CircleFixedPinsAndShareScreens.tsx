@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -50,7 +50,7 @@ import {
   updateCircleFixedPin,
 } from "@/lib/circle-api";
 import { cn } from "@/lib/utils";
-import { CircleMapCanvas } from "./CircleMapCanvas";
+import { CirclePointPickerMap } from "./CirclePointPickerMap";
 
 type CircleFixedPinItem = CircleStateResponse["fixed_pins"][number];
 
@@ -354,11 +354,13 @@ export function CircleFixedPinsScreen({
 
 export function CircleFixedPinFormScreen({
   pin,
+  contextVolcanoCode,
   onBack,
   onSaved,
   onDeleted,
 }: {
   pin?: CircleFixedPinItem | null;
+  contextVolcanoCode?: string | null;
   onBack: () => void;
   onSaved: (notice: string) => void;
   onDeleted?: (notice: string) => void;
@@ -386,13 +388,16 @@ export function CircleFixedPinFormScreen({
 
   const finalLabel = composeFixedPinLabel(preset, customLabel);
 
+  const previewRequest = useRef(0);
   const loadPointRiskPreview = useCallback(async (lat: number, lng: number) => {
+    const request = ++previewRequest.current;
     setCoords({ lat, lng });
     setPreviewLoading(true);
     setPreviewError(null);
     setErrorMsg(null);
     try {
       const res = await fetchPublicRisk(lat, lng);
+      if (request !== previewRequest.current) return;
       if (!res.ok) {
         setPreviewRisk(null);
         setPreviewError(res.message);
@@ -400,7 +405,7 @@ export function CircleFixedPinFormScreen({
       }
       setPreviewRisk(res.data.risk_profile);
     } finally {
-      setPreviewLoading(false);
+      if (request === previewRequest.current) setPreviewLoading(false);
     }
   }, []);
 
@@ -591,8 +596,9 @@ export function CircleFixedPinFormScreen({
             <span>Pakai lokasi saya sekarang (GPS)</span>
           </Button>
 
-          <CircleMapCanvas
-            interactivePick
+          <CirclePointPickerMap
+            contextVolcanoCode={pin?.risk_profile?.volcano?.code ?? contextVolcanoCode}
+            pointVolcanoCode={previewRisk?.volcano?.code}
             pickedPoint={coords}
             onMapClick={loadPointRiskPreview}
             heightClass="h-[290px]"

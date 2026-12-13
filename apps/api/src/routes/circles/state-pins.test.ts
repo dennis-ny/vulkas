@@ -436,11 +436,17 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
 
     // Picu Mode Darurat untuk Semeru -> hanya Lingkar 1 yang terdampak!
+    h.stateStore.seedVolcanoes([{
+      ...SEMERU,
+      statusLevel: 4,
+      statusLabel: "Level IV (Awas)",
+      statusSince: h.getNow(),
+    }]);
     const triggered = await h.stateStore.triggerCircleEmergencyMode({
       volcanoCode: "SMR",
       volcanoLat: SEMERU.lat,
       volcanoLng: SEMERU.lng,
-      reason: "Kenaikan ke Level IV (Awas)",
+      reason: "Status naik ke Level IV (Awas)",
       now: h.getNow(),
     });
     expect(triggered.affectedCircleIds).toEqual([c1.json.circle.id]);
@@ -448,6 +454,7 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     const state1 = await d1.call("GET", "/state");
     expect(state1.json.emergency.active).toBe(true);
     expect(state1.json.emergency.volcano_code).toBe("SMR");
+    expect(state1.json.emergency.radar_incident_ref).toBe("LIVE-L4-SMR-2026-12-12");
     expect(state1.json.emergency.banner_text).toContain("G. Semeru");
 
     const state2 = await d2.call("GET", "/state");
@@ -527,6 +534,7 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     expect(state.json.emergency.active).toBe(true);
     expect(state.json.emergency.volcano_code).toBe("SMR");
     expect(state.json.emergency.reason).toContain("Informasi Letusan");
+    expect(state.json.emergency.radar_incident_ref).toBeNull();
 
     // Uji J8: purge geohazard_cache > 7 hari
     const geoStore = createMemoryGeohazardCacheStore();

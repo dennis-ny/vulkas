@@ -454,6 +454,7 @@ export interface CircleStateResponse {
     volcano_name: string | null;
     reason: string | null;
     banner_text: string | null;
+    radar_incident_ref?: string | null;
   };
   members: CircleMemberStateDto[];
   fixed_pins: CirclePinStateDto[];

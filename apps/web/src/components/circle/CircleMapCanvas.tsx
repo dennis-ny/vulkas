@@ -27,6 +27,8 @@ export interface CircleMapCanvasProps {
   fixedPins?: readonly CirclePinStateDto[];
   pickedPoint?: { lat: number; lng: number } | null;
   interactivePick?: boolean;
+  fitOnLoad?: boolean;
+  onViewportChange?: (lat: number, lng: number, zoom: number) => void;
   onSelectMember?: (member: CircleMemberStateDto) => void;
   onMapClick?: (lat: number, lng: number) => void;
   heightClass?: string;
@@ -46,7 +48,9 @@ export interface CircleMapCanvasProps {
   magmaUpdatedLabel?: string | null;
 }
 
-const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru
+const DEFAULT_CENTER: [number, number] = [118, -2.5];
+const EMPTY_MEMBERS: readonly CircleMemberStateDto[] = [];
+const EMPTY_PINS: readonly CirclePinStateDto[] = [];
 
 function createOsmStyle(): maplibregl.StyleSpecification {
   return {
@@ -159,10 +163,12 @@ function makePickedEl(): HTMLElement {
  */
 export function CircleMapCanvas({
   volcano = null,
-  members = [],
-  fixedPins = [],
+  members = EMPTY_MEMBERS,
+  fixedPins = EMPTY_PINS,
   pickedPoint = null,
   interactivePick = false,
+  fitOnLoad = true,
+  onViewportChange,
   onSelectMember,
   onMapClick,
   heightClass = "h-[340px] sm:h-[400px]",
@@ -179,6 +185,8 @@ export function CircleMapCanvas({
   const mapLoadedRef = useRef(false);
   const initialFitDoneRef = useRef(false);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const onViewportChangeRef = useRef(onViewportChange);
+  onViewportChangeRef.current = onViewportChange;
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
   const onSelectMemberRef = useRef(onSelectMember);
@@ -257,8 +265,10 @@ export function CircleMapCanvas({
         const map = new ml.Map({
           container: containerRef.current,
           style: createOsmStyle(),
-          center: volcano ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
-          zoom: 11,
+          center: pickedPoint
+            ? [pickedPoint.lng, pickedPoint.lat]
+            : volcano ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
+          zoom: pickedPoint || volcano ? 11 : 4,
           attributionControl: false,
         });
 
@@ -306,6 +316,10 @@ export function CircleMapCanvas({
         });
 
         if (interactivePick) {
+          map.on("moveend", () => {
+            const center = map.getCenter();
+            onViewportChangeRef.current?.(center.lat, center.lng, map.getZoom());
+          });
           map.getCanvas().style.cursor = "crosshair";
           map.on("click", (e) => {
             onMapClickRef.current?.(e.lngLat.lat, e.lngLat.lng);
@@ -333,10 +347,9 @@ export function CircleMapCanvas({
     let cancelled = false;
 
     async function sync() {
-      const map = mapRef.current;
-      if (!map) return;
       const ml = await import("maplibre-gl");
-      if (cancelled || !mapRef.current) return;
+      const map = mapRef.current;
+      if (cancelled || !map) return;
 
       const apply = () => {
         if (cancelled || !mapRef.current) return;
@@ -351,19 +364,19 @@ export function CircleMapCanvas({
           | maplibregl.GeoJSONSource
           | undefined;
 
-        if (volcano && primarySrc && sectorSrc) {
+        if (primarySrc && sectorSrc) {
           primarySrc.setData(
             buildPrimaryRadiusGeoJson(
-              volcano.lng,
-              volcano.lat,
-              volcano.primary_radius_km,
+              volcano?.lng ?? 0,
+              volcano?.lat ?? 0,
+              volcano?.primary_radius_km ?? null,
             ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
           );
           sectorSrc.setData(
             buildSectorZonesGeoJson(
-              volcano.lng,
-              volcano.lat,
-              volcano.zones,
+              volcano?.lng ?? 0,
+              volcano?.lat ?? 0,
+              volcano?.zones ?? [],
             ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
           );
         }
@@ -426,7 +439,7 @@ export function CircleMapCanvas({
 
         // Jalankan fitBounds otomatis hanya sekali saat inisialisasi awal
         // agar polling 30 detik & geseran bottom sheet tidak menyentak viewport pengguna.
-        if (!interactivePick && !initialFitDoneRef.current && pointsCount > 0) {
+        if (fitOnLoad && !initialFitDoneRef.current && pointsCount > 0) {
           const padding = getCameraPadding();
           if (pointsCount >= 2) {
             map.fitBounds(bounds, {
@@ -434,16 +447,16 @@ export function CircleMapCanvas({
               maxZoom: 13,
               duration: 400,
             });
-            initialFitDoneRef.current = true;
-          } else if (pointsCount === 1 && volcano) {
+          } else {
+            const center = bounds.getCenter();
             map.flyTo({
-              center: [volcano.lng, volcano.lat],
+              center,
               zoom: 11,
               padding,
               duration: 300,
             });
-            initialFitDoneRef.current = true;
           }
+          initialFitDoneRef.current = true;
         }
       };
 
@@ -458,7 +471,7 @@ export function CircleMapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [volcano, members, fixedPins, pickedPoint, interactivePick, getCameraPadding]);
+  }, [volcano, members, fixedPins, pickedPoint, fitOnLoad, interactivePick, getCameraPadding]);
 
   // Efek kamera terpisah khusus ketika anggota difokuskan (mis. saat S-08 dibuka)
   useEffect(() => {
@@ -586,7 +599,7 @@ export function CircleMapCanvas({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {fullBleed && (
+            {(fullBleed || volcano) && (
               <span className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-bold text-foreground shadow-floating">
                 <Info
                   className="size-3 shrink-0 text-primary"
@@ -595,6 +608,11 @@ export function CircleMapCanvas({
                 <span>
                   Sumber: MAGMA Indonesia, PVMBG
                   {magmaUpdatedLabel ? ` · ${magmaUpdatedLabel}` : ""}
+                  {interactivePick && (
+                    <span className="block">
+                      Aplikasi ini bukan merupakan kanal peringatan resmi PVMBG
+                    </span>
+                  )}
                 </span>
               </span>
             )}

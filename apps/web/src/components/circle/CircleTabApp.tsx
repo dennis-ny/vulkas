@@ -17,12 +17,13 @@ import {
   formatClockHHmm,
   sendCircleLocation,
   shouldShowEmergencyReportPrompt,
+  submitCircleSafetyStatus,
 } from "@/lib/circle-api";
 import {
   circleOfflineStore,
   requestCirclePersistentStorage,
 } from "@/lib/circle-offline-store";
-import { detectGeolocationPermission } from "@/lib/citizen-api";
+import { type ActiveEmergencyDto, detectGeolocationPermission } from "@/lib/citizen-api";
 import {
   CircleCheckinScreen,
   CircleEmergencyReportScreen,
@@ -100,6 +101,7 @@ type CircleViewState =
 export interface CircleTabAppProps {
   /** Jika true (halaman `/j/:code`), langsung buka form S-04 dengan kode terisi otomatis. */
   inviteMode?: boolean;
+  radarEmergency?: ActiveEmergencyDto | null;
   /** Callback opsional saat pengguna mengetuk "Cek Risiko Suatu Tempat". */
   onOpenRiskCheck?: () => void;
 }
@@ -110,6 +112,7 @@ export interface CircleTabAppProps {
  */
 export function CircleTabApp({
   inviteMode = false,
+  radarEmergency,
 }: CircleTabAppProps) {
   const [state, setState] = useState<CircleViewState>({ view: "loading" });
   const [circleState, setCircleState] = useState<CircleStateResponse | null>(
@@ -231,23 +234,14 @@ export function CircleTabApp({
       }
 
       void requestCirclePersistentStorage();
-      const loaded = await loadFullCircleState();
-      if (active) {
-        if (
-          loaded &&
-          shouldShowEmergencyReportPrompt(loaded, dismissedEmergencyUntil)
-        ) {
-          setState({ view: "S-18" });
-        } else {
-          setState({ view: "S-07" });
-        }
-      }
+      await loadFullCircleState();
+      if (active) setState((prev) => prev.view === "loading" ? { view: "S-07" } : prev);
     });
 
     return () => {
       active = false;
     };
-  }, [inviteMode, loadFullCircleState, dismissedEmergencyUntil, syncOutboxCount]);
+  }, [inviteMode, loadFullCircleState, syncOutboxCount]);
 
   // Kirim otomatis antrean outbox IndexedDB saat online / aplikasi kembali terlihat (Bagian 11.4)
   useEffect(() => {
@@ -296,16 +290,59 @@ export function CircleTabApp({
     };
   }, [loadFullCircleState]);
 
-  // Tampilkan S-18 otomatis jika polling S-07 mendeteksi Mode Darurat baru yang belum dilaporkan
+  const relatedVolcanoCode =
+    circleState?.emergency.volcano_code ??
+    circleState?.members.find((m) => m.is_me)?.risk_profile?.volcano?.code ??
+    circleState?.members.find((m) => m.risk_profile?.volcano)?.risk_profile?.volcano?.code ??
+    circleState?.fixed_pins.find((p) => p.risk_profile?.volcano)?.risk_profile?.volcano?.code;
+  const matchedRadar = radarEmergency && !radarEmergency.is_drill &&
+    circleState?.emergency.active &&
+    circleState.emergency.radar_incident_ref === radarEmergency.incident_ref
+      ? radarEmergency
+      : null;
+
   useEffect(() => {
-    if (
+    if (!circleState) return;
+    if (matchedRadar && state.view === "S-18") {
+      setState({ view: "S-07" });
+    } else if (
       state.view === "S-07" &&
-      circleState &&
+      !matchedRadar &&
       shouldShowEmergencyReportPrompt(circleState, dismissedEmergencyUntil)
     ) {
       setState({ view: "S-18" });
     }
-  }, [state.view, circleState, dismissedEmergencyUntil]);
+  }, [state.view, circleState, dismissedEmergencyUntil, matchedRadar]);
+
+  const radarReportSync = useRef<{ key: string; pending: boolean } | null>(null);
+  useEffect(() => {
+    if (!circleState || !matchedRadar?.my_state || radarReportSync.current?.pending) return;
+    const me = circleState.members.find((member) => member.id === circleState.me.id);
+    if (!me) return;
+    const report = matchedRadar.my_state;
+    if (me.safety_status && Date.parse(me.safety_status.created_at) >= Date.parse(report.reported_at)) return;
+
+    const key = JSON.stringify([circleState.circle.id, me.id, matchedRadar.incident_ref, report.reported_at]);
+    if (radarReportSync.current?.key === key) return;
+    radarReportSync.current = { key, pending: true };
+    void (async () => {
+      try {
+        const result = await submitCircleSafetyStatus({
+          member_id: me.id,
+          status: report.reported_status,
+        });
+        if (!result.ok) {
+          radarReportSync.current = null;
+          return;
+        }
+        radarReportSync.current = { key, pending: false };
+        if (result.queued) await syncOutboxCount();
+        else await loadFullCircleState();
+      } catch {
+        radarReportSync.current = null;
+      }
+    })();
+  }, [circleState, matchedRadar, loadFullCircleState, syncOutboxCount]);
 
   // Polling state setiap 30 detik selama S-07/S-08 terbuka & tab terlihat (Bagian 11.2)
   useEffect(() => {
@@ -748,6 +785,7 @@ export function CircleTabApp({
       <div className="h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
         <CircleFixedPinFormScreen
           pin={editingPin}
+          contextVolcanoCode={relatedVolcanoCode}
           onBack={() =>
             setState(
               returnView === "S-09" ? { view: "S-09" } : { view: "S-12" },
@@ -809,6 +847,7 @@ export function CircleTabApp({
   if (state.view === "S-19") {
     return (
       <CirclePointSimScreen
+        contextVolcanoCode={relatedVolcanoCode}
         onBack={() =>
           setState(
             state.returnTo === "S-07" ? { view: "S-07" } : { view: "S-01" },
