@@ -11,6 +11,14 @@ import {
 import type { CitizenStore, PushSubscriberRecord } from "../routes/citizen/store";
 import type { DrillEmergencyAlertEvent } from "../routes/operator/drills";
 import type { MagmaSyncWorker } from "../worker/sync-worker";
+import {
+  defaultFcmTransport,
+  extractFcmToken,
+  isFcmEndpoint,
+  readFcmConfigFromEnv,
+  type FcmConfig,
+  type FcmTransport,
+} from "./fcm";
 
 export const PUSH_NOTIFICATION_TTL_SEC = 300;
 export const PUSH_BATCH_SIZE = 20;
@@ -88,7 +96,9 @@ export interface EmergencyPushSenderOptions {
     | "clearPushSubscription"
   >;
   vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
+  fcmConfig?: FcmConfig | null | (() => FcmConfig | null);
   transport?: PushTransport;
+  fcmTransport?: FcmTransport;
   logger?: EmergencyPushLogger;
   batchSize?: number;
 }
@@ -244,6 +254,7 @@ export function createEmergencyPushSender(
   options: EmergencyPushSenderOptions,
 ): EmergencyPushSender {
   const transport = options.transport ?? defaultTransport;
+  const fcmTransport = options.fcmTransport ?? defaultFcmTransport;
   const logger = options.logger ?? defaultLogger;
   const batchSize = Math.max(1, options.batchSize ?? PUSH_BATCH_SIZE);
 
@@ -257,11 +268,54 @@ export function createEmergencyPushSender(
     return readVapidConfigFromEnv();
   }
 
+  function resolveFcmConfig(): FcmConfig | null {
+    if (typeof options.fcmConfig === "function") {
+      return options.fcmConfig();
+    }
+    if (options.fcmConfig !== undefined) {
+      return options.fcmConfig;
+    }
+    return readFcmConfigFromEnv();
+  }
+
   async function deliverToSubscriber(
     subscriber: PushSubscriberRecord,
+    payload: EmergencyPushPayload,
     serializedPayload: string,
-    vapidConfig: VapidConfig,
+    vapidConfig: VapidConfig | null,
+    fcmConfig: FcmConfig | null,
   ): Promise<"sent" | "cleaned" | "failed"> {
+    if (isFcmEndpoint(subscriber.pushEndpoint)) {
+      if (!fcmConfig) {
+        return "failed";
+      }
+      const token = extractFcmToken(subscriber.pushEndpoint);
+      if (!token) {
+        await options.store.clearPushSubscription(subscriber.deviceId);
+        return "cleaned";
+      }
+      try {
+        const outcome = await fcmTransport.sendEmergencyDataMessage(
+          fcmConfig,
+          token,
+          payload,
+        );
+        if (outcome === "cleaned") {
+          await options.store.clearPushSubscription(subscriber.deviceId);
+        }
+        return outcome;
+      } catch (err) {
+        logger.warn(
+          `[push:fcm] gagal kirim ke perangkat ${subscriber.publicTag}: ${sanitizePushError(err)}`,
+        );
+        return "failed";
+      }
+    }
+
+    if (!vapidConfig) {
+      return "failed";
+    }
+
     try {
       await transport.sendNotification(
         {
@@ -294,7 +348,7 @@ export function createEmergencyPushSender(
 
   return {
     isConfigured() {
-      return resolveVapidConfig() !== null;
+      return resolveVapidConfig() !== null || resolveFcmConfig() !== null;
     },
 
     getPublicKey() {
@@ -303,7 +357,8 @@ export function createEmergencyPushSender(
 
     async sendEmergencyAlert(input) {
       const vapidConfig = resolveVapidConfig();
-      if (!vapidConfig) {
+      const fcmConfig = resolveFcmConfig();
+      if (!vapidConfig && !fcmConfig) {
         return {
           ok: true,
           skipped: true,
@@ -342,7 +397,13 @@ export function createEmergencyPushSender(
         const batch = subscribers.slice(i, i + batchSize);
         const outcomes = await Promise.all(
           batch.map((sub) =>
-            deliverToSubscriber(sub, serializedPayload, vapidConfig),
+            deliverToSubscriber(
+              sub,
+              payload,
+              serializedPayload,
+              vapidConfig,
+              fcmConfig,
+            ),
           ),
         );
         for (const outcome of outcomes) {
