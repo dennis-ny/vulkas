@@ -551,6 +551,15 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ---
 
+### - [x] PIC-09: Hapus antarmuka Rekomendasi Publik dan Disposisi PIC
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-09-remove-recommendations-ui` | **Depends on:** `PIC-02, PIC-03, PIC-04, PIC-08`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md`, `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Hapus tab Rekomendasi di Portal Warga serta tab Disposisi PIC di Dashboard Pusdalops, termasuk layar dan klien API khusus kedua tab.
+  - Login, administrasi akun operator, Radar Evakuasi, Lingkar Keluarga, Peta 3D, dan kontrak API rekomendasi tetap tersedia.
+
+---
+
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)
 
 ### - [x] SIM-01: [3D-API] Endpoint Daftar 69 Gunung, Detail Zona 3D, & Kronologi Riwayat VAR/VEN/VONA

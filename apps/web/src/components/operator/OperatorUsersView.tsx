@@ -38,12 +38,12 @@ import {
   fetchOperatorUsers,
   formatDateTimeWibId,
   type OperatorAccountItem,
-  type OperatorAccountRole,
   updateOperatorUser,
-} from "@/lib/operator-pic";
+} from "@/lib/operator-users";
+import type { OperatorRole } from "@/lib/operator-radar";
 import { cn } from "@/lib/utils";
 
-export interface OperatorPicUsersViewProps {
+export interface OperatorUsersViewProps {
   isAdmin: boolean;
   currentOperatorId: string;
   onUnauthorized: () => void;
@@ -53,18 +53,18 @@ const MIN_PASSWORD_LEN = 12;
 
 type ConfirmAction =
   | { type: "toggle_active"; user: OperatorAccountItem; nextDisabled: boolean }
-  | { type: "change_role"; user: OperatorAccountItem; nextRole: OperatorAccountRole };
+  | { type: "change_role"; user: OperatorAccountItem; nextRole: OperatorRole };
 
 /**
  * S-11 Kelola Operator (khusus Admin).
  * Menampilkan daftar akun operator, tambah operator baru, reset kata sandi,
  * ubah peran (Admin/Operator), dan aktifkan/nonaktifkan akun.
  */
-export function OperatorPicUsersView({
+export function OperatorUsersView({
   isAdmin,
   currentOperatorId,
   onUnauthorized,
-}: OperatorPicUsersViewProps) {
+}: OperatorUsersViewProps) {
   const [users, setUsers] = useState<OperatorAccountItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -74,7 +74,7 @@ export function OperatorPicUsersView({
   const [createOpen, setCreateOpen] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newUsername, setNewUsername] = useState("");
-  const [newRole, setNewRole] = useState<OperatorAccountRole>("operator");
+  const [newRole, setNewRole] = useState<OperatorRole>("operator");
   const [newPassword, setNewPassword] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -370,7 +370,7 @@ export function OperatorPicUsersView({
                         Terakhir aktif:{" "}
                         <strong className="text-foreground">
                           {user.last_seen_at
-                            ? formatDateTimeWibId(user.last_seen_at, "WIB")
+                            ? formatDateTimeWibId(user.last_seen_at)
                             : "Belum pernah masuk"}
                         </strong>
                       </p>
@@ -530,7 +530,7 @@ export function OperatorPicUsersView({
               </label>
               <Select
                 value={newRole}
-                onValueChange={(val) => setNewRole(val as OperatorAccountRole)}
+                onValueChange={(val) => setNewRole(val as OperatorRole)}
               >
                 <SelectTrigger id="op-role">
                   <SelectValue />

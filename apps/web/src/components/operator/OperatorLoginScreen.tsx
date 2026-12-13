@@ -47,9 +47,9 @@ const LOGIN_SLIDES: readonly LoginSlide[] = [
   {
     image: "/login/slide-2.jpeg",
     alt: "Lanskap pegunungan vulkanik dan lembah permukiman Indonesia saat senja",
-    title: "Radar Evakuasi & Disposisi PIC",
+    title: "Radar Evakuasi",
     description:
-      "Koordinasi cepat radius larangan, prioritas kelompok rentan, dan pembagian tugas lintas instansi.",
+      "Pantau radius rekomendasi resmi dan laporan bantuan dari warga, termasuk kelompok rentan.",
   },
   {
     image: "/login/slide-3.jpeg",
@@ -174,7 +174,7 @@ export function OperatorLoginScreen({
           </a>
 
           <a
-            href="/?tab=rekomendasi"
+            href="/"
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
           >
             <span>Portal Publik</span>

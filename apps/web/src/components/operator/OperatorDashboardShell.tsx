@@ -31,7 +31,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChevronDown,
-  ClipboardCheck,
   ExternalLink,
   LogOut,
   type LucideIcon,
@@ -45,7 +44,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useOperatorMobileViewport } from "./useOperatorMobileViewport";
 
-export type OperatorTabId = "radar" | "disposisi" | "pantauan-3d";
+export type OperatorTabId = "radar" | "pantauan-3d";
 
 export interface OperatorTabItem {
   id: OperatorTabId;
@@ -60,12 +59,6 @@ export const OPERATOR_TABS: readonly OperatorTabItem[] = [
     label: "Radar Evakuasi",
     shortLabel: "Radar Evakuasi",
     icon: Radar,
-  },
-  {
-    id: "disposisi",
-    label: "Disposisi Rekomendasi & PIC",
-    shortLabel: "Disposisi PIC",
-    icon: ClipboardCheck,
   },
 ] as const;
 
@@ -125,9 +118,7 @@ export interface OperatorDashboardShellProps {
   onMobileSelectVolcano?: (code: string) => void;
   mobileCriticalVolcanoes?: readonly MobileCriticalVolcanoItem[];
   mobileRadarBadgeCount?: number;
-  mobileDisposisiBadgeCount?: number;
   mobileSseConnected?: boolean;
-  mobileHideBottomNav?: boolean;
   mobileActiveSubPage?: "operators" | null;
   onMobileOpenSubPage?: (page: "operators" | null) => void;
   mobileSubPageContent?: ReactNode;
@@ -143,17 +134,12 @@ function DefaultOperatorPanel({ tab }: { tab: OperatorTabId }) {
     { badge: string; title: string; desc: string }
   > = {
     radar: {
-      badge: "Tab 1 · Radar Evakuasi",
+      badge: "Radar Evakuasi",
       title: "Radar Evakuasi Warga & Kelompok Rentan",
       desc: "Peta sebaran warga pada gunung Level III/IV, VEN baru, atau saat Simulasi Drill aktif, lengkap dengan filter kerentanan dan statistik jiwa.",
     },
-    disposisi: {
-      badge: "Tab 2 · Disposisi Rekomendasi & PIC",
-      title: "Disposisi Rekomendasi MAGMA & Pembagian PIC",
-      desc: "Tinjau poin rekomendasi resmi MAGMA, edit atau setujui usulan PIC Utama & Pendukung, serta pantau beban kerja 9 instansi.",
-    },
     "pantauan-3d": {
-      badge: "Tab 3 · Simulasi 3D Edukasi",
+      badge: "Simulasi 3D Edukasi",
       title: "Simulasi Topografi 3D Gunung Api (Standalone)",
       desc: "Halaman edukasi topografi 3D terpisah (/3d) dengan kontur elevasi nyata 69 gunung, zona bahaya rekomendasi, replay riwayat, CCTV, seismik helicorder, dan cuaca puncak — dibuka terpisah agar dashboard tetap ringan.",
     },
@@ -163,19 +149,11 @@ function DefaultOperatorPanel({ tab }: { tab: OperatorTabId }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card className="bg-primary text-primary-foreground">
           <CardHeader>
             <CardDescription className="text-white/80">
               Gunung Level III / IV
-            </CardDescription>
-            <CardTitle className="text-3xl">—</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card className="bg-ink text-white">
-          <CardHeader>
-            <CardDescription className="text-white/75">
-              Rekomendasi Menunggu Persetujuan
             </CardDescription>
             <CardTitle className="text-3xl">—</CardTitle>
           </CardHeader>
@@ -231,7 +209,6 @@ function clampLevelNum(level: number): 1 | 2 | 3 | 4 {
 
 function getMobileTabLabel(tabId: OperatorTabId): string {
   if (tabId === "radar") return "Radar";
-  if (tabId === "disposisi") return "Disposisi";
   return "3D";
 }
 
@@ -255,9 +232,7 @@ export function OperatorDashboardShell({
   onMobileSelectVolcano,
   mobileCriticalVolcanoes = [],
   mobileRadarBadgeCount = 0,
-  mobileDisposisiBadgeCount = 0,
   mobileSseConnected = false,
-  mobileHideBottomNav = false,
   mobileActiveSubPage = null,
   onMobileOpenSubPage,
   mobileSubPageContent,
@@ -362,17 +337,14 @@ export function OperatorDashboardShell({
 
   const operatorInitials = useMemo(() => {
     const base = (mobileOperatorName ?? operatorLabel).trim();
-    const parts = base.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    const [first, second] = base.split(/\s+/);
+    if (first && second) {
+      return `${first.charAt(0)}${second.charAt(0)}`.toUpperCase();
     }
     return base.slice(0, 2).toUpperCase() || "OP";
   }, [mobileOperatorName, operatorLabel]);
 
   if (isMobile) {
-    const showVolcanoPicker =
-      currentTab === "radar" || currentTab === "pantauan-3d";
-
     return (
       <div
         data-operator-shell="mobile"
@@ -426,43 +398,30 @@ export function OperatorDashboardShell({
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              {/* Kiri: Pemilih gunung (Radar & 3D) atau Judul (Disposisi) */}
-              {showVolcanoPicker ? (
-                <button
-                  type="button"
-                  onClick={() => setVolcanoPickerOpen(true)}
-                  aria-label="Pilih gunung api"
-                  className="pointer-events-auto inline-flex min-h-12 max-w-[60vw] cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-card/95 px-3.5 py-2 text-left text-xs font-extrabold text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Mountain
-                    className="size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    G.{" "}
-                    {selectedVolcanoOpt?.name ??
-                      mobileSelectedVolcanoCode ??
-                      "Semeru"}
-                    {selectedVolcanoOpt
-                      ? ` · Lv ${selectedVolcanoOpt.official_status_level}`
-                      : ""}
-                  </span>
-                  <ChevronDown
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : (
-                <div className="pointer-events-auto inline-flex min-h-12 items-center gap-2 rounded-full border border-border/80 bg-card/95 px-4 py-2 shadow-floating">
-                  <ClipboardCheck
-                    className="size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span className="text-sm font-extrabold text-foreground">
-                    Disposisi PIC
-                  </span>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setVolcanoPickerOpen(true)}
+                aria-label="Pilih gunung api"
+                className="pointer-events-auto inline-flex min-h-12 max-w-[60vw] cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-card/95 px-3.5 py-2 text-left text-xs font-extrabold text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Mountain
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  G.{" "}
+                  {selectedVolcanoOpt?.name ??
+                    mobileSelectedVolcanoCode ??
+                    "Semeru"}
+                  {selectedVolcanoOpt
+                    ? ` · Lv ${selectedVolcanoOpt.official_status_level}`
+                    : ""}
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
 
               {/* Kanan: G-7 Tombol Avatar */}
               <div className="pointer-events-auto flex items-center gap-1.5">
@@ -484,22 +443,17 @@ export function OperatorDashboardShell({
           {panels?.[currentTab] ?? <DefaultOperatorPanel tab={currentTab} />}
         </main>
 
-        {/* G-6 Floating Bottom Menubar (3 tab: Radar · Disposisi · 3D) */}
-        {!mobileHideBottomNav && !mobileActiveSubPage && (
+        {/* Navigasi mengambang Dashboard Pusdalops */}
+        {!mobileActiveSubPage && (
           <nav
             aria-label="Navigasi Dashboard Pusdalops"
             role="tablist"
-            className="fixed inset-x-3 bottom-3 z-40 flex items-center gap-1 rounded-full bg-ink p-1.5 text-white shadow-floating"
+            className="fixed inset-x-3 bottom-3 z-40 mx-auto flex w-fit items-center gap-1 rounded-full bg-ink p-1.5 text-white shadow-floating"
           >
             {OPERATOR_TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = currentTab === tab.id;
-              const badgeCount =
-                tab.id === "radar"
-                  ? mobileRadarBadgeCount
-                  : tab.id === "disposisi"
-                    ? mobileDisposisiBadgeCount
-                    : 0;
+              const badgeCount = tab.id === "radar" ? mobileRadarBadgeCount : 0;
               return (
                 <button
                   key={tab.id}
@@ -534,7 +488,7 @@ export function OperatorDashboardShell({
           </nav>
         )}
 
-        {/* Subhalaman Penuh Mobile (S-10 Status Sistem / S-11 Kelola Operator) */}
+        {/* Subhalaman Kelola Operator di seluler */}
         {mobileActiveSubPage && (
           <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
             <div className="flex min-h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-2">
@@ -558,7 +512,6 @@ export function OperatorDashboardShell({
                 <AttributionFooter
                   updatedAt={updatedAt}
                   dataMode={dataMode}
-                  showPicDisclaimer
                 />
               </div>
             </div>
@@ -913,12 +866,7 @@ export function OperatorDashboardShell({
             const Icon = tab.icon;
             const isActive =
               currentTab === tab.id && mobileActiveSubPage !== "operators";
-            const badgeCount =
-              tab.id === "radar"
-                ? mobileRadarBadgeCount
-                : tab.id === "disposisi"
-                  ? mobileDisposisiBadgeCount
-                  : 0;
+            const badgeCount = tab.id === "radar" ? mobileRadarBadgeCount : 0;
             return (
               <button
                 key={tab.id}
@@ -986,12 +934,6 @@ export function OperatorDashboardShell({
             · Diperbarui {formattedFooterTime} WIB · Aplikasi ini bukan
             merupakan kanal peringatan resmi PVMBG.
           </span>
-          {currentTab === "disposisi" && (
-            <span className="text-foreground/80">
-              Pembagian penanggung jawab ini adalah alat bantu koordinasi, bukan
-              perintah resmi dari instansi yang disebut.
-            </span>
-          )}
         </div>
       </footer>
     </div>
