@@ -119,12 +119,17 @@ export function Volcano3dEducationPlayer({
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto absolute inset-x-3 top-[92px] z-30 mx-auto flex max-w-xl items-center justify-center gap-2 rounded-full border border-ink/20 bg-accent px-3.5 py-1.5 text-center text-[11px] font-extrabold text-ink shadow-floating md:top-[64px]"
+        className="pointer-events-auto absolute inset-x-3 top-[92px] z-30 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center justify-center gap-2 rounded-2xl border border-ink/20 bg-accent px-4 py-1.5 text-center text-[11px] font-extrabold leading-snug text-ink shadow-floating sm:rounded-full md:top-[64px]"
       >
         <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="truncate">
-          SIMULASI LATIHAN EVAKUASI — BUKAN KEJADIAN NYATA · Status resmi G.{" "}
-          {volcano.name}: {volcano.level_label}
+        <span>
+          <span className="block sm:inline">
+            SIMULASI LATIHAN EVAKUASI — BUKAN KEJADIAN NYATA
+          </span>
+          <span className="hidden sm:inline"> · </span>
+          <span className="block text-[10.5px] font-bold sm:inline sm:text-[11px] sm:font-extrabold">
+            Studi Kasus Gunung {volcano.name}
+          </span>
         </span>
       </div>
 
@@ -132,7 +137,7 @@ export function Volcano3dEducationPlayer({
       {step === 6 && (
         <aside
           aria-label="Pratinjau Antrean Prioritas Radar Pusdalops"
-          className="pointer-events-auto absolute inset-x-3 top-[130px] z-30 mx-auto max-w-sm rounded-[22px] border border-white/20 bg-ink p-3 text-white shadow-floating md:inset-x-auto md:right-3 md:top-[108px] md:mx-0 md:w-[330px]"
+          className="pointer-events-auto absolute inset-x-3 top-[142px] z-30 mx-auto max-w-sm rounded-[22px] border border-white/20 bg-ink p-3 text-white shadow-floating md:inset-x-auto md:right-3 md:top-[clamp(112px,22vh,220px)] md:mx-0 md:w-[330px]"
         >
           <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/15 pb-1.5">
             <div className="flex items-center gap-1.5">
@@ -192,12 +197,12 @@ export function Volcano3dEducationPlayer({
         </aside>
       )}
 
-      {/* Kartu Player Edukasi 7 Babak: ditaruh di SISI KIRI pada tablet/desktop agar tengah peta 3D tetap terbuka lega */}
+      {/* Kartu Player Edukasi 7 Babak: ditaruh di kiri tengah-atas pada tablet/desktop (baik standalone /3d maupun embed=1) agar tengah peta 3D tetap terbuka lega */}
       <section
         aria-label="Pemutar Simulasi Edukasi Evakuasi 3D"
         className={cn(
-          "pointer-events-auto absolute inset-x-3 bottom-3 z-30 flex flex-col gap-2 rounded-[24px] border border-white/20 bg-ink p-3 text-white shadow-floating md:inset-x-auto md:left-3 md:w-[360px] md:p-3.5",
-          embed ? "md:bottom-24" : "md:top-[108px] md:bottom-auto",
+          "pointer-events-auto absolute inset-x-3 z-30 flex flex-col gap-2 rounded-[24px] border border-white/20 bg-ink p-3 text-white shadow-floating md:inset-x-auto md:left-3 md:top-[clamp(112px,22vh,220px)] md:bottom-auto md:w-[360px] md:p-3.5",
+          embed ? "bottom-24" : "bottom-3",
         )}
       >
         {/* Baris Atas: Indikator Babak 1..7 + Tombol Tutup */}
