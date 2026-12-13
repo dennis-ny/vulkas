@@ -3,7 +3,6 @@ import {
   CitizenPortalShell,
   type CitizenTabId,
 } from "@/components/portal/CitizenPortalShell";
-import { PublicRecommendationsTab } from "@/components/public";
 import { type DataSourceMode, PwaInstallBanner } from "@/components/shared";
 import { toast, Toaster } from "@/components/ui";
 import {
@@ -57,12 +56,7 @@ export function CitizenPortalApp({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const param = new URLSearchParams(window.location.search).get("tab");
-    if (
-      param === "risiko" ||
-      param === "keluarga" ||
-      param === "peta-3d" ||
-      param === "rekomendasi"
-    ) {
+    if (param === "risiko" || param === "keluarga" || param === "peta-3d") {
       setActiveTab(param);
     }
   }, []);
@@ -649,14 +643,6 @@ export function CitizenPortalApp({
               title="Peta Topografi 3D Gunung Api"
               className="absolute inset-0 block h-full w-full border-0 bg-ink"
               allow="geolocation"
-            />
-          ),
-          rekomendasi: (
-            <PublicRecommendationsTab
-              onSourcesChange={(sources) => {
-                setUpdatedAt(sources.updated_at);
-                setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
-              }}
             />
           ),
         }}

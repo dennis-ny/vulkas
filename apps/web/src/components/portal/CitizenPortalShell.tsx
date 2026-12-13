@@ -14,7 +14,6 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import {
-  ClipboardList,
   Compass,
   ExternalLink,
   type LucideIcon,
@@ -24,7 +23,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-export type CitizenTabId = "risiko" | "keluarga" | "peta-3d" | "rekomendasi";
+export type CitizenTabId = "risiko" | "keluarga" | "peta-3d";
 
 export interface CitizenTabItem {
   id: CitizenTabId;
@@ -42,12 +41,6 @@ export const CITIZEN_TABS: readonly CitizenTabItem[] = [
     icon: Users,
   },
   { id: "peta-3d", label: "Peta 3D", shortLabel: "Peta 3D", icon: Mountain },
-  {
-    id: "rekomendasi",
-    label: "Rekomendasi",
-    shortLabel: "Rekomendasi",
-    icon: ClipboardList,
-  },
 ] as const;
 
 const VALID_TABS = new Set<CitizenTabId>(CITIZEN_TABS.map((t) => t.id));
@@ -101,11 +94,6 @@ function DefaultTabPanel({ tab }: { tab: CitizenTabId }) {
       badge: "Pilar 4 · Simulasi 3D",
       title: "Visualisasi Topografi 3D Gunung Api",
       desc: "Peta 3D MapLibre GL dengan overlay radius & sektor rekomendasi resmi, replay riwayat VAR/VEN/VONA, CCTV, seismik, dan cuaca puncak.",
-    },
-    rekomendasi: {
-      badge: "Pilar 3 · Rekomendasi Publik",
-      title: "Info Rekomendasi Resmi & PIC Terverifikasi",
-      desc: "Menampilkan teks rekomendasi original MAGMA Indonesia lintas domain kebencanaan beserta pembagian PIC yang telah disetujui Pusdalops.",
     },
   };
 
@@ -250,7 +238,6 @@ export function CitizenPortalShell({
         <AttributionFooter
           updatedAt={updatedAt}
           dataMode={dataMode}
-          showPicDisclaimer={currentTab === "rekomendasi"}
           className="pb-24"
         />
       )}
@@ -263,7 +250,7 @@ export function CitizenPortalShell({
         <div
           role="tablist"
           aria-label="Menu Portal Warga"
-          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none"
+          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-3 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none"
         >
           {CITIZEN_TABS.map((tab) => {
             const Icon = tab.icon;
