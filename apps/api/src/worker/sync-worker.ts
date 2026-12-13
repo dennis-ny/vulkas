@@ -1,15 +1,12 @@
-import { createPostmanSyncDataProvider } from "./postman";
-import { readPicFallback } from "./pic-fallback";
-import { liveRecommendations } from "../pic/live-recommendations";
 import {
   OFFICIAL_ATTRIBUTION,
   type DataMode,
   type SourcesMetadata,
 } from "@vulkas/shared";
-import { createLiveSyncDataProvider } from "./live-provider";
 import type { LlmClient } from "../llm";
 import {
   formatStatusSince,
+  loadPostmanEndpointList,
   mapEarthquakeToRecommendation,
   mapGroundMovementToRecommendation,
   mapVarToRecommendation,
@@ -20,7 +17,6 @@ import {
 import {
   createPrismaSyncStorage,
   type ProposalProcessSummary,
-  type RecommendationUpsertInput,
   type PurgeRetentionSummary,
   type RefreshCurrentSummary,
   type SyncJobName,
@@ -43,7 +39,7 @@ export const PIC_INTERVALS_MS = {
   purge: 24 * 60 * 60_000, // J8: 24 jam
 } as const;
 
-export const DEFAULT_MIN_CALL_DELAY_MS = 5_000;
+export const DEFAULT_MIN_CALL_DELAY_MS = 3_500;
 export const DEFAULT_STALE_FAIL_THRESHOLD = 2;
 
 export type SyncActivityEvent =
@@ -111,8 +107,6 @@ export interface SyncWorkerLogger {
 export interface SyncWorkerOptions {
   storage?: SyncStorage;
   provider?: SyncDataProvider;
-  fallbackProvider?: SyncDataProvider;
-  visibility?: typeof liveRecommendations;
   extractor?: RecommendationExtractor;
   llmClient?: LlmClient | null;
   minCallDelayMs?: number;
@@ -138,7 +132,6 @@ export interface MagmaSyncWorker {
   seedIfEmpty(): Promise<{ seeded: boolean; results: SyncJobResult[] }>;
   getStaleSources(): Promise<SyncJobName[]>;
   buildSources(modeOverride?: DataMode): Promise<SourcesMetadata>;
-  startSync(): Promise<void>;
   start(): Promise<void>;
   stop(): void;
 }
@@ -151,6 +144,37 @@ const defaultLogger: SyncWorkerLogger = {
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function createPostmanSyncDataProvider(
+  customSnapshotPath?: string,
+): SyncDataProvider {
+  return {
+    async fetchVolcanoList() {
+      return loadPostmanEndpointList("/api/v2/volcano/list", customSnapshotPath);
+    },
+    async fetchVarAll() {
+      return loadPostmanEndpointList("/api/v2/volcano/var", customSnapshotPath);
+    },
+    async fetchVenPage1() {
+      return loadPostmanEndpointList("/api/v2/volcano/ven", customSnapshotPath);
+    },
+    async fetchVonaPage1() {
+      return loadPostmanEndpointList("/api/v2/volcano/vona", customSnapshotPath);
+    },
+    async fetchGroundMovement() {
+      return loadPostmanEndpointList(
+        "/api/v2/ground-movement",
+        customSnapshotPath,
+      );
+    },
+    async fetchEarthquake() {
+      return loadPostmanEndpointList(
+        "/api/v2/earthquake-tsunami",
+        customSnapshotPath,
+      );
+    },
+  };
+}
 
 function sanitizeErrorMessage(err: unknown): string {
   const raw =
@@ -175,23 +199,7 @@ export function createMagmaSyncWorker(
   options: SyncWorkerOptions = {},
 ): MagmaSyncWorker {
   const storage = options.storage ?? createPrismaSyncStorage();
-  const provider = options.provider ?? createLiveSyncDataProvider();
-  const fallback = options.fallbackProvider ??
-    (options.provider ? undefined : createPostmanSyncDataProvider());
-  const visibility = options.visibility ?? (options.provider ? undefined : liveRecommendations);
-
-  async function useFallback(job: SyncJobName, at: Date) {
-    if (!fallback) return;
-    try {
-      const rows = await readPicFallback(fallback, job, at);
-      if (!rows.length) return;
-      await storage.insertMissingRecommendations(rows);
-      visibility?.setFallback(job, rows.map((row) => row.id));
-    } catch {
-      logger.warn(`[worker] cadangan PIC untuk ${job} tidak tersedia`);
-    }
-  }
-
+  const provider = options.provider ?? createPostmanSyncDataProvider();
   const extractor = options.extractor;
   const llmClient = options.llmClient;
   const minCallDelayMs = Math.max(
@@ -281,7 +289,6 @@ export function createMagmaSyncWorker(
         existingState?.notBefore &&
         attemptMs < existingState.notBefore.getTime()
       ) {
-        await useFallback(job, attemptDate);
         return {
           job,
           ok: true,
@@ -294,10 +301,6 @@ export function createMagmaSyncWorker(
 
       const { processed, eventsEmitted } = await handler(attemptDate);
 
-      if (processed === 0 && (job === "var" || job === "volcano_list" || (fallback && job !== "vona"))) {
-        throw new Error(`Tidak ada data valid untuk ${job}`);
-      }
-
       const successState: SyncStateRecord = {
         job,
         lastAttemptAt: attemptDate,
@@ -307,7 +310,6 @@ export function createMagmaSyncWorker(
         notBefore: null,
       };
       await storage.saveSyncState(successState);
-      visibility?.setFallback(job, []);
 
       return {
         job,
@@ -329,7 +331,6 @@ export function createMagmaSyncWorker(
         notBefore: retryMs ? new Date(now() + retryMs) : null,
       };
       await storage.saveSyncState(failedState);
-      await useFallback(job, attemptDate);
       logger.warn(
         `[worker] job ${job} gagal (${nextFails}x berturut-turut): ${errorMsg}`,
       );
@@ -394,16 +395,6 @@ export function createMagmaSyncWorker(
     });
   }
 
-  async function saveRecommendation(row: RecommendationUpsertInput) {
-    await storage.upsertRecommendation(row);
-    visibility?.record(row.id, row.fetchedAt);
-    await storage.applyRecommendationChangeRule?.(
-      row.id,
-      row.contentHash,
-      row.fetchedAt,
-    );
-  }
-
   async function syncVAR(): Promise<SyncJobResult> {
     return executeWithMutex("var", async (fetchedAt) => {
       const rawItems = await paceMagmaCall(() => provider.fetchVarAll());
@@ -449,7 +440,12 @@ export function createMagmaSyncWorker(
           mapped.recommendation.officialStatusSince = statusSince;
         }
 
-        await saveRecommendation(mapped.recommendation);
+        await storage.upsertRecommendation(mapped.recommendation);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.recommendation.id,
+          mapped.recommendation.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
@@ -472,7 +468,12 @@ export function createMagmaSyncWorker(
         if (!mapped) continue;
 
         const alreadySeen = await storage.hasSeenEvent("VEN", mapped.id);
-        await saveRecommendation(mapped.recommendation);
+        await storage.upsertRecommendation(mapped.recommendation);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.recommendation.id,
+          mapped.recommendation.contentHash,
+          fetchedAt,
+        );
         processed += 1;
 
         if (!alreadySeen) {
@@ -580,7 +581,12 @@ export function createMagmaSyncWorker(
       for (const raw of rawItems) {
         const mapped = mapGroundMovementToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
-        await saveRecommendation(mapped);
+        await storage.upsertRecommendation(mapped);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.id,
+          mapped.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
@@ -599,7 +605,12 @@ export function createMagmaSyncWorker(
       for (const raw of rawItems) {
         const mapped = mapEarthquakeToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
-        await saveRecommendation(mapped);
+        await storage.upsertRecommendation(mapped);
+        await storage.applyRecommendationChangeRule?.(
+          mapped.id,
+          mapped.contentHash,
+          fetchedAt,
+        );
         processed += 1;
       }
 
@@ -719,7 +730,7 @@ export function createMagmaSyncWorker(
 
     return {
       provider: OFFICIAL_ATTRIBUTION.provider,
-      mode: modeOverride ?? (visibility?.usingSnapshot ? "SNAPSHOT LOKAL" : defaultDataMode),
+      mode: modeOverride ?? defaultDataMode,
       updated_at: new Date(latestSuccessMs || now()).toISOString(),
       stale: staleSources.length > 0,
       stale_sources: staleSources,
@@ -734,28 +745,22 @@ export function createMagmaSyncWorker(
     };
   }
 
-  async function startSync(): Promise<void> {
+  async function start(): Promise<void> {
     stop();
+    await seedIfEmpty();
+    await processProposals();
 
     const jobs: SyncJobName[] = [
       "volcano_list",
       "var",
       "ven",
+      "vona",
       "ground_movement",
       "earthquake",
-      "vona",
     ];
-    async function sync(job: SyncJobName) {
-      try {
-        await runJob(job);
-      } catch {
-        logger.error(`[worker] status sinkronisasi ${job} gagal disimpan`);
-      }
-    }
     for (const job of jobs) {
-      await sync(job);
       const handle = setInterval(() => {
-        void sync(job);
+        void runJob(job);
       }, SYNC_INTERVALS_MS[job]);
       if (typeof handle.unref === "function") {
         handle.unref();
@@ -763,20 +768,9 @@ export function createMagmaSyncWorker(
       timers.push(handle);
     }
 
-    const refresh = () => refreshCurrentFlags().catch(() => {
-      logger.error("[worker] pembaruan status rekomendasi gagal");
-    });
-    await refresh();
-    const timer = setInterval(refresh, PIC_INTERVALS_MS.refresh_current);
-    timer.unref?.();
-    timers.push(timer);
-  }
-
-  async function start(): Promise<void> {
-    await startSync();
-    await processProposals();
     const maintenanceJobs: Array<[() => Promise<unknown>, number]> = [
       [processProposals, PIC_INTERVALS_MS.process_proposals],
+      [refreshCurrentFlags, PIC_INTERVALS_MS.refresh_current],
       [purgeRetention, PIC_INTERVALS_MS.purge],
     ];
     for (const [fn, intervalMs] of maintenanceJobs) {
@@ -812,7 +806,6 @@ export function createMagmaSyncWorker(
     seedIfEmpty,
     getStaleSources,
     buildSources,
-    startSync,
     start,
     stop,
   };

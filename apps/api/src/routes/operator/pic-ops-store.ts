@@ -1,4 +1,3 @@
-import { liveRecommendations } from "../../pic/live-recommendations";
 import { randomBytes } from "node:crypto";
 import type {
   AssignmentOrigin,
@@ -486,7 +485,6 @@ export function computePicOpsSources(
 
   return {
     ...buildSources({
-      ...(liveRecommendations.usingSnapshot ? { mode: "SNAPSHOT LOKAL", stale: true } : {}),
       updatedAt: oldestSuccessMs ? new Date(oldestSuccessMs) : nowDate,
       staleSources,
     }),
@@ -1071,7 +1069,7 @@ export function createPrismaOperatorPicOpsStore(
       const [agencies, assignments] = await Promise.all([
         db.agency.findMany(),
         db.assignment.findMany({
-          where: { recommendation: { ...liveRecommendations.where(), isCurrent: true } },
+          where: { recommendation: { isCurrent: true } },
           select: { primaryAgencyId: true, priority: true },
         }),
       ]);
@@ -1086,7 +1084,7 @@ export function createPrismaOperatorPicOpsStore(
         }),
         db.assignment.groupBy({
           by: ["primaryAgencyId"],
-          where: { recommendation: { ...liveRecommendations.where(), isCurrent: true } },
+          where: { recommendation: { isCurrent: true } },
           _count: { _all: true },
         }),
       ]);
@@ -1230,7 +1228,7 @@ export function createPrismaOperatorPicOpsStore(
         const activeAssignmentsCount = await tx.assignment.count({
           where: {
             primaryAgencyId: id,
-            recommendation: { ...liveRecommendations.where(), isCurrent: true },
+            recommendation: { isCurrent: true },
           },
         });
 
@@ -1328,7 +1326,7 @@ export function createPrismaOperatorPicOpsStore(
         db.llmUsage.findUnique({
           where: { day_provider: { day: dayKey, provider } },
         }),
-        db.proposalQueue.count({ where: { recommendation: liveRecommendations.where() } }),
+        db.proposalQueue.count(),
       ]);
 
       const byJob = new Map(syncRows.map((s) => [s.job, s]));
@@ -1361,7 +1359,7 @@ export function createPrismaOperatorPicOpsStore(
       });
 
       return {
-        mode: liveRecommendations.usingSnapshot ? "SNAPSHOT LOKAL" : resolveMagmaDataMode(env),
+        mode: resolveMagmaDataMode(env),
         sync_state: syncStateList,
         llm: resolveLlmStatusInfo(llmRow?.requests ?? 0, env),
         queue_length: queueLength,
@@ -1372,7 +1370,7 @@ export function createPrismaOperatorPicOpsStore(
     async queryExportDataset(params, nowDate = new Date()) {
       const [recs, agencies, syncStates] = await Promise.all([
         db.recommendation.findMany({
-          where: { ...liveRecommendations.where(), isCurrent: !params.archived },
+          where: { isCurrent: !params.archived },
           include: {
             assignment: {
               include: {
@@ -1458,7 +1456,6 @@ export function createPrismaPublicRecommendationsStore(
   return {
     async listPublicRecommendations(params, nowDate = new Date()) {
       const where: Prisma.RecommendationWhereInput = {
-        ...liveRecommendations.where(),
         isCurrent: true,
       };
       if (params.categories.length > 0) {
@@ -1518,7 +1515,7 @@ export function createPrismaPublicRecommendationsStore(
     async getPublicRecommendationById(id, nowDate = new Date()) {
       const [r, agencies, syncStates] = await Promise.all([
         db.recommendation.findUnique({
-          where: { ...liveRecommendations.where(), id },
+          where: { id },
           include: { assignment: true },
         }),
         db.agency.findMany(),

@@ -9,6 +9,7 @@ export {
   extractRecommendationPoints,
   formatStatusSince,
   isRecommendationCurrent,
+  loadPostmanEndpointList,
   mapEarthquakeToRecommendation,
   mapGroundMovementToRecommendation,
   mapVarToRecommendation,
@@ -38,6 +39,7 @@ export {
 } from "./storage";
 export {
   createMagmaSyncWorker,
+  createPostmanSyncDataProvider,
   DEFAULT_MIN_CALL_DELAY_MS,
   DEFAULT_STALE_FAIL_THRESHOLD,
   PIC_INTERVALS_MS,

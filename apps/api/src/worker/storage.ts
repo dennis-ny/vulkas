@@ -1,4 +1,3 @@
-import { liveRecommendations } from "../pic/live-recommendations";
 import {
   Prisma,
   type AssignmentOrigin,
@@ -138,7 +137,6 @@ export interface SyncStorage {
     input: VolcanoRecommendationUpsertInput,
   ): Promise<void>;
 
-  insertMissingRecommendations(rows: RecommendationUpsertInput[]): Promise<void>;
   upsertRecommendation(input: RecommendationUpsertInput): Promise<void>;
   applyRecommendationChangeRule?(
     recommendationId: string,
@@ -323,10 +321,6 @@ export function createPrismaSyncStorage(
       });
     },
 
-    async insertMissingRecommendations(rows) {
-      await db.recommendation.createMany({ data: rows, skipDuplicates: true });
-    },
-
     async upsertRecommendation(input) {
       await db.recommendation.upsert({
         where: { id: input.id },
@@ -465,7 +459,6 @@ export function createPrismaSyncStorage(
       // Backfill otomatis: rekomendasi aktif tanpa assignment dan belum di antrean
       const missingRecs = await db.recommendation.findMany({
         where: {
-          ...liveRecommendations.where(),
           isCurrent: true,
           assignment: null,
           proposalQueue: null,
@@ -488,7 +481,6 @@ export function createPrismaSyncStorage(
       }
 
       const queuedRows = await db.proposalQueue.findMany({
-        where: { recommendation: liveRecommendations.where() },
         include: {
           recommendation: {
             include: { assignment: true },
@@ -564,7 +556,7 @@ export function createPrismaSyncStorage(
 
       const loadRows = await db.assignment.groupBy({
         by: ["primaryAgencyId"],
-        where: { recommendation: { ...liveRecommendations.where(), isCurrent: true } },
+        where: { recommendation: { isCurrent: true } },
         _count: { _all: true },
       });
       const loads = new Map<string, number>();
@@ -876,12 +868,6 @@ export function createMemorySyncStorage(): MemorySyncStorage {
       volcanoRecommendations.set(`${input.volcanoCode}|${input.source}`, {
         ...input,
       });
-    },
-
-    async insertMissingRecommendations(rows) {
-      for (const row of rows) {
-        if (!recommendations.has(row.id)) recommendations.set(row.id, { ...row });
-      }
     },
 
     async upsertRecommendation(input) {
