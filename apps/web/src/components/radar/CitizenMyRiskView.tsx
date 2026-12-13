@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { CirclePointSimScreen } from "@/components/circle";
 import { AttributionFooter, VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -115,6 +116,7 @@ export function CitizenMyRiskView({
   );
   const [sheetHeightPct, setSheetHeightPct] = useState(36);
   const [recSourceOpen, setRecSourceOpen] = useState(false);
+  const [pointSimOpen, setPointSimOpen] = useState(false);
 
   const sheetRef = useRef<HTMLElement | null>(null);
   const dragRef = useRef<{
@@ -918,6 +920,17 @@ export function CitizenMyRiskView({
           )}
         </div>
 
+        {/* Tombol Cek Risiko Suatu Tempat (Simulasi titik peta tanpa mengubah GPS) */}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setPointSimOpen(true)}
+          className="min-h-11 w-full rounded-full border-white/25 bg-white/12 text-sm font-bold text-white shadow-none hover:bg-white/20 hover:text-white"
+        >
+          <Compass className="size-4 shrink-0 text-accent" aria-hidden="true" />
+          <span>Cek Risiko Suatu Tempat</span>
+        </Button>
+
         {/* Daftar Anggota Keluarga (1 kolom vertikal kartu putih seperti refrensi s_07e) */}
         {circleState ? (
           <div data-slot="risk-family-summary" className="flex flex-col gap-2.5">
@@ -1108,6 +1121,13 @@ export function CitizenMyRiskView({
         />
         </div>
       </section>
+
+      {/* Layar Penuh Simulasi Cek Risiko Suatu Tempat (S-19) */}
+      {pointSimOpen && (
+        <div className="fixed inset-0 z-40 h-dvh w-full bg-background">
+          <CirclePointSimScreen onBack={() => setPointSimOpen(false)} />
+        </div>
+      )}
 
       {/* Modal Sumber Rekomendasi Resmi MAGMA */}
       <Dialog open={recSourceOpen} onOpenChange={setRecSourceOpen}>
