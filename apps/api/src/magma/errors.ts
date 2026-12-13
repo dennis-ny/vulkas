@@ -1,6 +1,7 @@
 export type MagmaErrorCode =
   | "NOT_OFFICIAL"
   | "NO_CREDENTIALS"
+  | "LOGIN_DISABLED"
   | "LOGIN_COOLDOWN"
   | "LOGIN_RATE_LIMITED"
   | "LOGIN_FAILED"

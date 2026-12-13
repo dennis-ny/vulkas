@@ -35,6 +35,8 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       MAGMA_HTTP_PROXY: ${MAGMA_HTTP_PROXY:-}
+      MAGMA_ALLOW_LOGIN: ${MAGMA_ALLOW_LOGIN:-true}
+      MAGMA_SYNC_WORKER: ${MAGMA_SYNC_WORKER:-true}
       DEM_CACHE_DIR: /app/apps/api/cache/dem
     volumes:
       - vulkas_dem_cache:/app/apps/api/cache/dem

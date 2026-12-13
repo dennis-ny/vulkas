@@ -47,7 +47,7 @@ Isi variabel utama berikut:
 - `APP_ORIGIN="https://domain-production-kamu.tld"` *(harus cocok persis dengan domain publik HTTPS; mendukung multi-origin dipisah koma)*
 - `TRUST_PROXY=1` *(wajib `1` di balik Cloudflare Tunnel / Caddy)*
 - `DATABASE_URL` & `DIRECT_URL` *(Neon PostgreSQL atau PostgreSQL 16 lokal)*
-- `MAGMA_APP_ID` & `MAGMA_SECRET_KEY` *(kredensial resmi MAGMA API v2)*
+- `MAGMA_APP_ID` & `MAGMA_SECRET_KEY` *(kredensial resmi MAGMA API v2; di `compose.prod.yaml`, `MAGMA_ALLOW_LOGIN=true` & `MAGMA_SYNC_WORKER=true` aktif otomatis, sedangkan di `compose.yaml` dev lokal dipaksa `false` agar laptop developer tidak pernah merusak token/cooldown 1 jam di DB bersama)*
 - `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_PROVIDER` (`"openai-compatible"` / `"ollama"` / `"none"`), & `PROPOSAL_WORKER=true` *(opsional; kosongkan `LLM_BASE_URL` & set `LLM_PROVIDER="none"` untuk parser heuristik lokal)*
 - `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` *(generate lewat container: `docker compose -f compose.prod.yaml run --rm api bunx web-push generate-vapid-keys`)*
 
