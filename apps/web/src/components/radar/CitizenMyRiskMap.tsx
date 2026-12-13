@@ -46,29 +46,6 @@ export interface CitizenMyRiskMapProps {
 
 const DEFAULT_CENTER: [number, number] = [118, -2.5];
 
-function createOsmStyle(): maplibregl.StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      osm: {
-        type: "raster",
-        tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-        tileSize: 256,
-        attribution: "© OpenStreetMap contributors",
-      },
-    },
-    layers: [
-      {
-        id: "osm-tiles",
-        type: "raster",
-        source: "osm",
-        minzoom: 0,
-        maxzoom: 19,
-      },
-    ],
-  };
-}
-
 function createSummitMarkerElement(
   name: string,
   statusLabel: string,
