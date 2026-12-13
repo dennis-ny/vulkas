@@ -34,6 +34,10 @@ const legacyMainJava = path.join(pkgDir, "MainActivity.java");
 if (fs.existsSync(legacyMainJava)) {
   fs.unlinkSync(legacyMainJava);
 }
+const staleLocationPlugin = path.join(pkgDir, "VulkasLocationPlugin.kt");
+if (fs.existsSync(staleLocationPlugin)) {
+  fs.unlinkSync(staleLocationPlugin);
+}
 fs.copyFileSync(
   path.join(overlayDir, "MainActivity.kt"),
   path.join(pkgDir, "MainActivity.kt"),

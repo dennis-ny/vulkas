@@ -5,11 +5,17 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.getcapacitor.BridgeActivity
 import org.json.JSONObject
 
@@ -21,11 +27,45 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        applySafeAreaSystemBars()
+
         // Pastikan channel alarm prioritas tinggi sudah terdaftar sejak aplikasi dibuka pertama kali
         VulkasFirebaseMessagingService.ensureEmergencyChannel(this)
 
         handleEmergencyIntent(intent)
         requestInitialPermissions()
+    }
+
+    /**
+     * Terapkan safe-area padding native pada root container WebView agar konten
+     * tidak pernah tertutup Status Bar, notch/punch-hole, maupun Navigation Bar
+     * 3-tombol/gesture transparan (Android 11–16 / Edge-to-Edge API 35).
+     */
+    private fun applySafeAreaSystemBars() {
+        val navyColor = Color.parseColor("#0F0B2C")
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.decorView.setBackgroundColor(navyColor)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = navyColor
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = navyColor
+
+        val insetsController = WindowInsetsControllerCompat(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = false
+        insetsController.isAppearanceLightNavigationBars = false
+
+        val rootContent = findViewById<View>(android.R.id.content) ?: return
+        rootContent.setBackgroundColor(navyColor)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContent) { view, windowInsets ->
+            val systemBars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(systemBars.bottom, ime.bottom)
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(rootContent)
     }
 
     override fun onNewIntent(intent: Intent) {
