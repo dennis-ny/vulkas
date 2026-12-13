@@ -16,7 +16,7 @@ export const BASEMAPS: readonly BasemapConfig[] = [
     tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
     maxzoom: 19,
     attribution:
-      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)',
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>',
   },
   {
     id: "topo",
