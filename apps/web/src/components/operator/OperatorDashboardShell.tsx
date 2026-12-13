@@ -393,7 +393,7 @@ export function OperatorDashboardShell({
         {!mobileActiveSubPage && (
           <header
             className={cn(
-              "fixed inset-x-3 z-40 rounded-full border border-border bg-card p-1 text-card-foreground shadow-floating",
+              "fixed inset-x-3 z-40 bg-transparent p-0 text-foreground",
               isDrillOn ? "top-[74px]" : "top-3",
             )}
           >
@@ -761,8 +761,8 @@ export function OperatorDashboardShell({
               <Sparkles className="size-3.5" aria-hidden="true" />
               <span>
                 {isDrillOn
-                  ? `Drill aktif${drillMeta ? ` · ${drillMeta}` : ""}`
-                  : "Simulasi Drill"}
+                  ? `Simulasi aktif${drillMeta ? ` · ${drillMeta}` : ""}`
+                  : "Simulasi Gunung Meletus"}
               </span>
             </Button>
           )}

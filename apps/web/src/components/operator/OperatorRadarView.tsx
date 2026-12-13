@@ -23,7 +23,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   AttributionFooter,
   type DataSourceMode,
@@ -39,6 +39,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
   Input,
   Select,
   SelectContent,
@@ -146,16 +147,17 @@ export function OperatorRadarView({
   const [desktopVolcanoMenuOpen, setDesktopVolcanoMenuOpen] = useState(false);
   const [desktopVolcanoSearch, setDesktopVolcanoSearch] = useState("");
   const [desktopZonePopoverOpen, setDesktopZonePopoverOpen] = useState(false);
+  const [desktopWarningsOpen, setDesktopWarningsOpen] = useState(false);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(true);
   const [focusedPinIndex, setFocusedPinIndex] = useState(-1);
-  const [dismissedWarnings, setDismissedWarnings] = useState<string | null>(null);
+  const desktopWarningsId = useId();
   const isMobile = useOperatorMobileViewport();
 
   // Keyboard Esc untuk menutup detail titik, popover, atau pemilih gunung di desktop
   useEffect(() => {
     if (isMobile) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         if (desktopVolcanoMenuOpen) {
           setDesktopVolcanoMenuOpen(false);
         } else if (desktopZonePopoverOpen) {
@@ -175,101 +177,95 @@ export function OperatorRadarView({
   ]);
 
   const criticalVolcanoes = overview?.critical_volcanoes ?? [];
-  const warningsKey = criticalVolcanoes
-    .map((volcano) =>
-      JSON.stringify([
-        volcano.code,
-        volcano.official_status_level,
-        volcano.status_since,
-        volcano.has_ven_24h,
-        volcano.active_drill?.id,
-      ]),
-    )
-    .sort()
-    .join("|");
+  const hasActiveWarnings = criticalVolcanoes.length > 0;
   const hasActiveDrill = Boolean(
     radarData?.active_drill ||
       criticalVolcanoes.some((volcano) => volcano.active_drill),
   );
 
   useEffect(() => {
-    if (!warningsKey) setDismissedWarnings(null);
-  }, [warningsKey]);
+    if (!hasActiveWarnings) setDesktopWarningsOpen(false);
+  }, [hasActiveWarnings]);
 
-  const activeWarningsPanel =
-    criticalVolcanoes.length > 0 &&
-    dismissedWarnings !== warningsKey && (
-      <section
-        aria-label="Peringatan aktif gunung"
-        className={cn(
-          "z-20 flex flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-floating",
-          isMobile
-            ? cn(
-                "fixed inset-x-3 max-h-[26dvh]",
-                hasActiveDrill ? "top-[138px]" : "top-[76px]",
-              )
-            : "absolute left-3 top-3 max-h-[calc(100%_-_1.5rem)] w-[28rem] max-w-[calc(100%_-_5rem)]",
-        )}
-      >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pl-4 pr-2">
-          <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink">
-            <AlertTriangle className="size-4 text-primary" aria-hidden="true" />
-            Peringatan Aktif
-          </h2>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-12 md:size-10"
-            aria-label="Tutup peringatan aktif"
-            onClick={() => setDismissedWarnings(warningsKey)}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </div>
-        <ul
-          aria-live="polite"
-          className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain"
+  const warningList = (
+    <ul
+      aria-live="polite"
+      className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain"
+    >
+      {criticalVolcanoes.map((volcano) => (
+        <li
+          key={volcano.code}
+          className="flex items-center justify-between gap-3 px-4 py-2.5"
         >
-          {criticalVolcanoes.map((volcano) => (
-            <li
-              key={volcano.code}
-              className="flex items-center justify-between gap-3 px-4 py-2.5"
-            >
-              <div className="min-w-0 space-y-1.5">
-                <p className="text-sm font-extrabold">G. {volcano.name}</p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <VolcanoLevelBadge
-                    level={clampLevel(volcano.official_status_level)}
-                    label={volcano.official_status_label}
-                    compact
-                  />
-                  {volcano.active_drill && (
-                    <Badge variant="warning">Simulasi Latihan</Badge>
-                  )}
-                </div>
-                {volcano.has_ven_24h && (
-                  <p className="text-xs text-muted-foreground">
-                    Letusan tercatat dalam 24 jam (VEN)
-                  </p>
-                )}
-              </div>
-              {volcano.code !== selectedVolcanoCode && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  aria-label={`Fokus ke G. ${volcano.name}`}
-                  onClick={() => onSelectVolcano(volcano.code)}
-                >
-                  Fokus
-                </Button>
+          <div className="min-w-0 space-y-1.5">
+            <p className="text-sm font-extrabold">G. {volcano.name}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <VolcanoLevelBadge
+                level={clampLevel(volcano.official_status_level)}
+                label={volcano.official_status_label}
+                compact
+              />
+              {volcano.active_drill && (
+                <Badge variant="warning">Simulasi Latihan</Badge>
               )}
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
+            </div>
+            {volcano.has_ven_24h && (
+              <p className="text-xs text-muted-foreground">
+                Letusan tercatat dalam 24 jam (VEN)
+              </p>
+            )}
+          </div>
+          {volcano.code !== selectedVolcanoCode && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              aria-label={`Fokus ke G. ${volcano.name}`}
+              onClick={() => onSelectVolcano(volcano.code)}
+            >
+              Fokus
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const mobileWarningsDialog = hasActiveWarnings && (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="primary"
+          size="icon"
+          aria-label="Buka peringatan aktif gunung"
+          className={cn(
+            "fixed left-3 z-[35] size-12 shadow-floating",
+            hasActiveDrill ? "top-[138px]" : "top-[76px]",
+          )}
+        >
+          <AlertTriangle aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        aria-describedby={undefined}
+        showCloseButton={false}
+        className="flex max-h-[70dvh] flex-col gap-0 overflow-hidden p-0"
+      >
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4">
+          <DialogTitle className="text-base">Peringatan Aktif Gunung</DialogTitle>
+        </DialogHeader>
+        {warningList}
+        <AttributionFooter
+          updatedAt={updatedAt}
+          dataMode={dataMode}
+          dense
+          hideHackathonBrand
+          className="shrink-0"
+        />
+      </DialogContent>
+    </Dialog>
+  );
 
   const allPins = radarData?.pins ?? [];
   const filteredPins = useMemo(
@@ -422,7 +418,7 @@ export function OperatorRadarView({
           />
         </div>
 
-        {activeWarningsPanel}
+        {mobileWarningsDialog}
 
         {/* Draggable Bottom Sheet 3-Snap (Low 34% / Mid 56% / High 82%) */}
         <OperatorMobileBottomSheet
@@ -677,10 +673,10 @@ export function OperatorRadarView({
                     size="sm"
                     className="min-h-12 w-full px-3 text-xs"
                     onClick={onOpenDrillModal}
-                    aria-label="Kelola Simulasi Drill"
+                    aria-label="Kelola Simulasi Gunung Meletus"
                   >
                     <Sparkles className="size-4" aria-hidden="true" />
-                    <span>Simulasi</span>
+                    <span>Simulasi Gunung Meletus</span>
                   </Button>
                 )}
 
@@ -1469,7 +1465,62 @@ export function OperatorRadarView({
 
         {/* Peta 2D mengisi seluruh sisa tinggi kolom kiri */}
         <div className="relative min-h-[400px] flex-1">
-          {activeWarningsPanel}
+          {hasActiveWarnings && (
+            <section
+              aria-label="Peringatan aktif gunung"
+              className={cn(
+                "fixed bottom-[calc(50%_+_4rem)] left-[17px] z-40 flex max-h-[calc(50dvh_-_8rem)] max-w-[calc(100%_-_2rem)] flex-col-reverse",
+                desktopWarningsOpen && "w-[28rem] overflow-hidden rounded-[24px] bg-card text-card-foreground shadow-floating ring-1 ring-border",
+              )}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && desktopWarningsOpen) {
+                  event.preventDefault();
+                  setDesktopWarningsOpen(false);
+                  event.currentTarget
+                    .querySelector<HTMLButtonElement>("button[aria-expanded]")
+                    ?.focus();
+                }
+              }}
+            >
+              <div
+                className={cn(
+                  "flex shrink-0 items-center gap-2",
+                  desktopWarningsOpen && "border-t border-border pr-4",
+                )}
+              >
+                <Button
+                  type="button"
+                  variant={desktopWarningsOpen ? "ghost" : "primary"}
+                  size="icon"
+                  className={cn("size-12", !desktopWarningsOpen && "shadow-floating")}
+                  aria-label={
+                    desktopWarningsOpen
+                      ? "Tutup peringatan aktif gunung"
+                      : "Buka peringatan aktif gunung"
+                  }
+                  aria-expanded={desktopWarningsOpen}
+                  aria-controls={desktopWarningsOpen ? desktopWarningsId : undefined}
+                  onClick={() => setDesktopWarningsOpen((open) => !open)}
+                >
+                  {desktopWarningsOpen ? (
+                    <X aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle aria-hidden="true" />
+                  )}
+                </Button>
+                {desktopWarningsOpen && (
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Peringatan Aktif Gunung
+                  </h2>
+                )}
+              </div>
+              {desktopWarningsOpen && (
+                <div id={desktopWarningsId} className="flex min-h-0 flex-col">
+                  {warningList}
+                </div>
+              )}
+            </section>
+          )}
 
           {loading && !radarData && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-card/75">
