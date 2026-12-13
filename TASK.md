@@ -372,7 +372,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`, `R-03`)
 - **Kriteria Selesai (Acceptance Criteria):**
   - Header dashboard putih dan memakai aset logo VULKAS yang baru. Menu profil dan modal Simulasi menggunakan warna design system.
-  - Panel di atas peta memuat seluruh peringatan resmi aktif, tersedia tombol fokus per gunung dan tombol silang untuk menutup panel. Pita latihan tetap menandai simulasi.
+  - Di desktop, ikon peringatan mengembang menjadi panel di peta. Ikon berubah menjadi tombol silang untuk menutup panel.
+  - Di seluler, ikon peringatan membuka dialog yang dapat ditutup lewat area di luarnya atau tombol Esc. Kedua tampilan memuat semua peringatan aktif dan tombol Fokus per gunung. Pita latihan tetap menandai simulasi.
 
 ---
 
