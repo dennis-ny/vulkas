@@ -129,14 +129,14 @@ export function OperatorDrillModal({
         data-screen="R-03"
         className="max-h-[90dvh] max-w-[520px] overflow-y-auto"
       >
-        <DialogHeader>
+        <DialogHeader className="mr-6 rounded-[24px] bg-secondary p-4 text-ink">
           <div>
             <Badge variant="accent">Khusus Admin Pusdalops</Badge>
           </div>
           <DialogTitle className="mt-1">
             Simulasi Latihan Alarm Level IV
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-secondary-foreground">
             Uji coba alarm darurat secara real-time ke perangkat warga di
             kawasan gunung terpilih (maks. 40 km).
           </DialogDescription>
@@ -154,9 +154,9 @@ export function OperatorDrillModal({
                 disabled={submitting}
                 onClick={() => setDrillMode("real")}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-[24px] border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   drillMode === "real"
-                    ? "border-ink bg-ink text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-foreground hover:bg-muted",
                 )}
               >
@@ -181,9 +181,9 @@ export function OperatorDrillModal({
                 disabled={submitting}
                 onClick={() => setDrillMode("simulated")}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-[24px] border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   drillMode === "simulated"
-                    ? "border-primary bg-primary text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-foreground hover:bg-muted",
                 )}
               >
@@ -208,27 +208,21 @@ export function OperatorDrillModal({
                 disabled={submitting}
                 onClick={() => setDrillMode("all_devices")}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-[24px] border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   drillMode === "all_devices"
-                    ? "border-[#FED41E] bg-[#0F0B2C] text-white"
+                    ? "border-accent bg-accent text-accent-foreground"
                     : "border-border bg-card text-foreground hover:bg-muted",
                 )}
               >
                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
-                  <Radio
-                    className={cn(
-                      "size-3.5 shrink-0",
-                      drillMode === "all_devices" && "text-[#FED41E]",
-                    )}
-                    aria-hidden="true"
-                  />
+                  <Radio className="size-3.5 shrink-0" aria-hidden="true" />
                   Semua Perangkat
                 </span>
                 <span
                   className={cn(
                     "text-[11px] leading-snug",
                     drillMode === "all_devices"
-                      ? "text-white/80"
+                      ? "text-accent-foreground"
                       : "text-muted-foreground",
                   )}
                 >
@@ -280,7 +274,7 @@ export function OperatorDrillModal({
                     className={cn(
                       "cursor-pointer rounded-full border-[1.5px] px-3 py-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
-                        ? "border-ink bg-ink text-white"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-card text-foreground hover:bg-muted",
                     )}
                   >
@@ -292,15 +286,15 @@ export function OperatorDrillModal({
           </div>
 
           {/* 3. Kotak Pemberitahuan Kepatuhan */}
-          <div className="space-y-1.5 rounded-2xl bg-background p-3.5 text-xs leading-relaxed text-foreground">
+          <div className="space-y-1.5 rounded-[24px] border border-accent bg-warning-soft p-3.5 text-xs leading-relaxed text-foreground">
             <p className="flex items-center gap-1.5 font-extrabold text-foreground">
               <AlertTriangle
-                className="size-4 shrink-0 text-warning"
+                className="size-4 shrink-0 text-ink"
                 aria-hidden="true"
               />
               <span>Dampak Simulasi Latihan</span>
             </p>
-            <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+            <ul className="list-disc space-y-1 pl-4 text-ink">
               <li>
                 {drillMode === "all_devices" ? (
                   <>
@@ -332,7 +326,7 @@ export function OperatorDrillModal({
           {/* 4. Kotak Centang Persetujuan */}
           <label
             htmlFor="drill-consent-checkbox"
-            className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border p-3 text-xs leading-relaxed text-foreground"
+            className="flex cursor-pointer items-start gap-2.5 rounded-[24px] border border-border bg-card p-3 text-xs leading-relaxed text-foreground"
           >
             <Checkbox
               id="drill-consent-checkbox"
@@ -353,7 +347,7 @@ export function OperatorDrillModal({
           {errorMessage && (
             <p
               role="alert"
-              className="rounded-2xl bg-destructive/10 px-3.5 py-2.5 text-xs font-bold text-destructive"
+              className="rounded-[24px] border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-xs font-bold text-ink"
             >
               {errorMessage}
             </p>
@@ -390,7 +384,7 @@ export function OperatorDrillModal({
 
           <Button
             type="button"
-            variant="default"
+            variant="accent"
             size="sm"
             disabled={submitting || !targetVolcano}
             onClick={() => void handleStart()}
@@ -398,7 +392,7 @@ export function OperatorDrillModal({
             {submitting ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="size-4 text-accent" aria-hidden="true" />
+              <Sparkles className="size-4" aria-hidden="true" />
             )}
             <span>Mulai Simulasi Level IV</span>
           </Button>

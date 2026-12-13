@@ -58,7 +58,6 @@ import {
   formatPinBucketBadge,
   formatPinMobilitySummary,
   formatRelativeTimeId,
-  type OperatorOverviewVolcanoDto,
   type OperatorPinFilterState,
   type OperatorRadarOverviewResponse,
   type OperatorRadarPinDto,
@@ -149,6 +148,7 @@ export function OperatorRadarView({
   const [desktopZonePopoverOpen, setDesktopZonePopoverOpen] = useState(false);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(true);
   const [focusedPinIndex, setFocusedPinIndex] = useState(-1);
+  const [dismissedWarnings, setDismissedWarnings] = useState<string | null>(null);
   const isMobile = useOperatorMobileViewport();
 
   // Keyboard Esc untuk menutup detail titik, popover, atau pemilih gunung di desktop
@@ -174,15 +174,102 @@ export function OperatorRadarView({
     selectedPinTag,
   ]);
 
-  const criticalBannerTarget: OperatorOverviewVolcanoDto | null = useMemo(() => {
-    const list = overview?.critical_volcanoes ?? [];
-    return (
-      list.find((v) => v.active_drill !== null) ??
-      list.find((v) => v.official_status_level >= 4) ??
-      list[0] ??
-      null
+  const criticalVolcanoes = overview?.critical_volcanoes ?? [];
+  const warningsKey = criticalVolcanoes
+    .map((volcano) =>
+      JSON.stringify([
+        volcano.code,
+        volcano.official_status_level,
+        volcano.status_since,
+        volcano.has_ven_24h,
+        volcano.active_drill?.id,
+      ]),
+    )
+    .sort()
+    .join("|");
+  const hasActiveDrill = Boolean(
+    radarData?.active_drill ||
+      criticalVolcanoes.some((volcano) => volcano.active_drill),
+  );
+
+  useEffect(() => {
+    if (!warningsKey) setDismissedWarnings(null);
+  }, [warningsKey]);
+
+  const activeWarningsPanel =
+    criticalVolcanoes.length > 0 &&
+    dismissedWarnings !== warningsKey && (
+      <section
+        aria-label="Peringatan aktif gunung"
+        className={cn(
+          "z-20 flex flex-col overflow-hidden rounded-[24px] border border-border bg-card text-card-foreground shadow-floating",
+          isMobile
+            ? cn(
+                "fixed inset-x-3 max-h-[26dvh]",
+                hasActiveDrill ? "top-[138px]" : "top-[76px]",
+              )
+            : "absolute left-3 top-3 max-h-[calc(100%_-_1.5rem)] w-[28rem] max-w-[calc(100%_-_5rem)]",
+        )}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pl-4 pr-2">
+          <h2 className="flex items-center gap-2 text-sm font-extrabold text-ink">
+            <AlertTriangle className="size-4 text-primary" aria-hidden="true" />
+            Peringatan Aktif
+          </h2>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-12 md:size-10"
+            aria-label="Tutup peringatan aktif"
+            onClick={() => setDismissedWarnings(warningsKey)}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+        <ul
+          aria-live="polite"
+          className="min-h-0 divide-y divide-border overflow-y-auto overscroll-contain"
+        >
+          {criticalVolcanoes.map((volcano) => (
+            <li
+              key={volcano.code}
+              className="flex items-center justify-between gap-3 px-4 py-2.5"
+            >
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-sm font-extrabold">G. {volcano.name}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <VolcanoLevelBadge
+                    level={clampLevel(volcano.official_status_level)}
+                    label={volcano.official_status_label}
+                    compact
+                  />
+                  {volcano.active_drill && (
+                    <Badge variant="warning">Simulasi Latihan</Badge>
+                  )}
+                </div>
+                {volcano.has_ven_24h && (
+                  <p className="text-xs text-muted-foreground">
+                    Letusan tercatat dalam 24 jam (VEN)
+                  </p>
+                )}
+              </div>
+              {volcano.code !== selectedVolcanoCode && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  aria-label={`Fokus ke G. ${volcano.name}`}
+                  onClick={() => onSelectVolcano(volcano.code)}
+                >
+                  Fokus
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
     );
-  }, [overview]);
 
   const allPins = radarData?.pins ?? [];
   const filteredPins = useMemo(
@@ -334,6 +421,8 @@ export function OperatorRadarView({
             recenterTrigger={recenterTrigger}
           />
         </div>
+
+        {activeWarningsPanel}
 
         {/* Draggable Bottom Sheet 3-Snap (Low 34% / Mid 56% / High 82%) */}
         <OperatorMobileBottomSheet
@@ -1380,56 +1469,7 @@ export function OperatorRadarView({
 
         {/* Peta 2D mengisi seluruh sisa tinggi kolom kiri */}
         <div className="relative min-h-[400px] flex-1">
-          {/* Pil Peringatan Gunung Kritis mengambang di atas peta (kiri atas) */}
-          {criticalBannerTarget &&
-            !(
-              criticalBannerTarget.active_drill !== null &&
-              criticalBannerTarget.official_status_level < 4
-            ) && (
-              <div
-                role="status"
-                className="pointer-events-none absolute left-3 top-3 z-20 flex max-w-[calc(100%-180px)] items-center gap-2"
-              >
-                <div className="pointer-events-auto inline-flex min-w-0 items-center gap-2 rounded-full border border-destructive/40 bg-card/95 px-3 py-1.5 text-xs text-foreground shadow-floating">
-                  <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
-                    <AlertTriangle className="size-3" aria-hidden="true" />
-                  </span>
-                  <span className="truncate font-bold">
-                    <span className="text-destructive">PERINGATAN AKTIF:</span>{" "}
-                    G. {criticalBannerTarget.name} —{" "}
-                    {criticalBannerTarget.official_status_label}
-                  </span>
-                  {(overview?.critical_volcanoes.filter(
-                    (v) =>
-                      !(
-                        v.active_drill !== null && v.official_status_level < 4
-                      ),
-                  ).length ?? 0) > 1 && (
-                    <Badge variant="danger" className="shrink-0 text-[10px]">
-                      +
-                      {(overview?.critical_volcanoes.filter(
-                        (v) =>
-                          !(
-                            v.active_drill !== null &&
-                            v.official_status_level < 4
-                          ),
-                      ).length ?? 1) - 1}
-                    </Badge>
-                  )}
-                  {criticalBannerTarget.code !== selectedVolcanoCode && (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      className="h-6 shrink-0 px-2.5 text-[11px]"
-                      onClick={() => onSelectVolcano(criticalBannerTarget.code)}
-                    >
-                      Fokus
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
+          {activeWarningsPanel}
 
           {loading && !radarData && (
             <div className="absolute inset-0 z-30 flex items-center justify-center bg-card/75">

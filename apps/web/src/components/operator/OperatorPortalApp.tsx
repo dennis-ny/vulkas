@@ -473,16 +473,6 @@ export function OperatorPortalApp({
       />
     ) : null;
 
-  const mobileCriticalVolcanoes = (overview?.critical_volcanoes ?? []).map(
-    (v) => ({
-      code: v.code,
-      name: v.name,
-      officialStatusLabel: v.official_status_label,
-      officialStatusLevel: v.official_status_level,
-      hasDrill: v.active_drill !== null,
-    }),
-  );
-
   const mobileRadarBadgeCount = radarData?.privacy_locked
     ? 0
     : (radarData?.stats?.by_bucket.need_help_active ?? 0);
@@ -511,7 +501,6 @@ export function OperatorPortalApp({
         mobileVolcanoOptions={volcanoOptions}
         mobileSelectedVolcanoCode={selectedVolcanoCode}
         onMobileSelectVolcano={handleSelectVolcano}
-        mobileCriticalVolcanoes={mobileCriticalVolcanoes}
         mobileRadarBadgeCount={mobileRadarBadgeCount}
         mobileDisposisiBadgeCount={disposisiBadgeCount}
         mobileSseConnected={sseConnected}

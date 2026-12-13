@@ -137,6 +137,7 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
 ### R-01 Radar Evakuasi Peta Utama
 - **1. Banner Peringatan Gunung Kritis (atas layar):**
   - Muncul otomatis saat ada gunung **Level IV (Awas)**, letusan baru (**VEN**), atau **Simulasi Drill** aktif.
+  - Panel di atas peta memuat semua entri peringatan dari Radar sekaligus. Tombol silang menutup panel, dan perubahan pada daftar peringatan membuatnya tampil kembali.
   - Contoh: *"PERINGATAN AKTIF: G. Semeru — Level IV (Awas) · 48 perangkat warga terdeteksi (14 di dalam radius larangan, 5 Butuh Bantuan)"* dengan tombol **`Fokus ke Gunung Ini`**.
   - Bila Mode Simulasi Drill aktif, banner kedua berwarna kuning tegas tampil terus-menerus: *"MODE SIMULASI LATIHAN AKTIF di G. Semeru (sisa 08:42) — Status resmi MAGMA: Level III (Siaga)"* dengan tombol **`Hentikan Simulasi`**.
 - **2. Pemilih Gunung Api (kiri atas peta):**

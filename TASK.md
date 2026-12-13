@@ -367,6 +367,15 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ---
 
+### - [x] RADAR-09: Sesuaikan header, peringatan peta, dan warna panel operator
+- **Epic:** `epic:radar-evakuasi` | **Branch:** `feat/RADAR-09-operator-dashboard-polish` | **Depends on:** `RADAR-08, PIC-10`
+- **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`, `R-03`)
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Header dashboard putih dan memakai aset logo VULKAS yang baru. Menu profil dan modal Simulasi menggunakan warna design system.
+  - Panel di atas peta memuat seluruh peringatan resmi aktif, tersedia tombol fokus per gunung dan tombol silang untuk menutup panel. Pita latihan tetap menandai simulasi.
+
+---
+
 ### 🟢 JALUR B — Pilar 2: Lingkar Aman Keluarga
 
 ### - [x] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP

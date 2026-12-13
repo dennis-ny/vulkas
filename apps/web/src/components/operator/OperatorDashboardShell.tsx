@@ -82,14 +82,6 @@ function readOperatorTabFromUrl(): OperatorTabId | null {
   return null;
 }
 
-export interface MobileCriticalVolcanoItem {
-  code: string;
-  name: string;
-  officialStatusLabel: string;
-  officialStatusLevel?: number;
-  hasDrill: boolean;
-}
-
 export interface OperatorDashboardShellProps {
   /** Tab awal (fallback ke query `?tab=` atau `"radar"`). */
   initialTab?: OperatorTabId;
@@ -123,7 +115,6 @@ export interface OperatorDashboardShellProps {
   mobileVolcanoOptions?: readonly VolcanoSelectorOption[];
   mobileSelectedVolcanoCode?: string;
   onMobileSelectVolcano?: (code: string) => void;
-  mobileCriticalVolcanoes?: readonly MobileCriticalVolcanoItem[];
   mobileRadarBadgeCount?: number;
   mobileDisposisiBadgeCount?: number;
   mobileSseConnected?: boolean;
@@ -253,7 +244,6 @@ export function OperatorDashboardShell({
   mobileVolcanoOptions = [],
   mobileSelectedVolcanoCode,
   onMobileSelectVolcano,
-  mobileCriticalVolcanoes = [],
   mobileRadarBadgeCount = 0,
   mobileDisposisiBadgeCount = 0,
   mobileSseConnected = false,
@@ -342,24 +332,6 @@ export function OperatorDashboardShell({
     );
   }, [mobileVolcanoOptions, volcanoSearch]);
 
-  // G-3: Pil peringatan gunung kritis — jangan dobel bila satu-satunya pemicu adalah drill aktif di gunung yg sama dg G-1
-  const mobileCriticalFiltered = useMemo(() => {
-    return mobileCriticalVolcanoes.filter((v) => {
-      if (
-        isDrillOn &&
-        v.hasDrill &&
-        mobileDrillVolcanoPlainName &&
-        v.name === mobileDrillVolcanoPlainName
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [mobileCriticalVolcanoes, isDrillOn, mobileDrillVolcanoPlainName]);
-
-  const topCriticalPill = mobileCriticalFiltered[0] ?? null;
-  const extraCriticalCount = Math.max(0, mobileCriticalFiltered.length - 1);
-
   const operatorInitials = useMemo(() => {
     const base = (mobileOperatorName ?? operatorLabel).trim();
     const [first, second] = base.split(/\s+/);
@@ -417,22 +389,24 @@ export function OperatorDashboardShell({
           </div>
         )}
 
-        {/* G-2 Floating Top Bar + G-3 Pil Peringatan Gunung Kritis */}
+        {/* Header dashboard seluler */}
         {!mobileActiveSubPage && (
           <header
             className={cn(
-              "pointer-events-none fixed inset-x-3 z-40 flex flex-col gap-2",
+              "fixed inset-x-3 z-40 rounded-full border border-border bg-card p-1 text-card-foreground shadow-floating",
               isDrillOn ? "top-[74px]" : "top-3",
             )}
           >
-            <div className="flex items-center justify-between gap-2">
-              {/* Kiri: Pemilih gunung (Radar & 3D) atau Judul (Disposisi) */}
+            <div className="flex items-center justify-between gap-1.5">
+              <a href="/operator" className="ml-2 shrink-0">
+                <img src="/Vulkas-logo.png" alt="VULKAS" className="h-4 w-auto" />
+              </a>
               {showVolcanoPicker ? (
                 <button
                   type="button"
                   onClick={() => setVolcanoPickerOpen(true)}
                   aria-label="Pilih gunung api"
-                  className="pointer-events-auto inline-flex min-h-12 max-w-[60vw] cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-card/95 px-3.5 py-2 text-left text-xs font-extrabold text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 text-left text-xs font-extrabold text-ink transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Mountain
                     className="size-4 shrink-0 text-primary"
@@ -453,24 +427,24 @@ export function OperatorDashboardShell({
                   />
                 </button>
               ) : (
-                <div className="pointer-events-auto inline-flex min-h-12 items-center gap-2 rounded-full border border-border/80 bg-card/95 px-4 py-2 shadow-floating">
+                <div className="inline-flex min-h-11 min-w-0 items-center gap-1.5 px-2">
                   <ClipboardCheck
                     className="size-4 shrink-0 text-primary"
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-extrabold text-foreground">
+                  <span className="truncate text-xs font-extrabold text-ink">
                     Disposisi PIC
                   </span>
                 </div>
               )}
 
               {/* Kanan: G-7 Tombol Avatar */}
-              <div className="pointer-events-auto flex items-center gap-1.5">
+              <div className="shrink-0">
                 <button
                   type="button"
                   onClick={() => setAvatarMenuOpen(true)}
                   aria-label="Menu operator Pusdalops"
-                  className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-xs font-extrabold text-accent shadow-floating transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="inline-flex size-12 items-center justify-center rounded-full bg-secondary text-xs font-extrabold text-ink transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {operatorInitials}
                 </button>
@@ -642,18 +616,17 @@ export function OperatorDashboardShell({
         {/* G-7 Avatar Menu Sheet */}
         <Sheet open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen}>
           <SheetContent side="bottom">
-            <SheetHeader>
+            <SheetHeader className="rounded-[24px] bg-secondary p-4 text-ink">
               <div className="flex items-center gap-3">
-                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-extrabold text-accent">
+                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground">
                   {operatorInitials}
                 </span>
                 <div className="min-w-0">
-                  <SheetTitle className="text-lg">
-                    VULKAS · Pusdalops
-                  </SheetTitle>
-                  <SheetDescription className="truncate">
+                  <SheetTitle className="truncate text-lg text-ink">
                     {mobileOperatorName ?? operatorLabel}
-                    {mobileOperatorRole ? ` · ${mobileOperatorRole}` : ""}
+                  </SheetTitle>
+                  <SheetDescription className="text-secondary-foreground">
+                    {mobileOperatorRole ?? "Pusdalops"}
                   </SheetDescription>
                 </div>
               </div>
@@ -667,7 +640,7 @@ export function OperatorDashboardShell({
                     setAvatarMenuOpen(false);
                     onMobileOpenSubPage?.("operators");
                   }}
-                  className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left text-sm font-bold text-foreground hover:bg-muted"
+                  className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-full border border-primary/25 bg-card px-4 py-3 text-left text-sm font-bold text-ink hover:bg-secondary"
                 >
                   <span className="flex items-center gap-3">
                     <Users className="size-4 text-primary" aria-hidden="true" />
@@ -681,7 +654,7 @@ export function OperatorDashboardShell({
 
               <a
                 href="/"
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm font-bold text-foreground no-underline hover:bg-muted"
+                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-full border border-border bg-card px-4 py-3 text-sm font-bold text-ink no-underline hover:bg-muted"
               >
                 <span className="flex items-center gap-3">
                   <ExternalLink
@@ -699,9 +672,9 @@ export function OperatorDashboardShell({
                     setAvatarMenuOpen(false);
                     onLogout();
                   }}
-                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-left text-sm font-bold text-destructive hover:bg-destructive/15"
+                  className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-full border border-destructive/30 bg-destructive-soft px-4 py-3 text-left text-sm font-bold text-ink hover:bg-destructive/20"
                 >
-                  <LogOut className="size-4" aria-hidden="true" />
+                  <LogOut className="size-4 text-destructive" aria-hidden="true" />
                   <span>Keluar</span>
                 </button>
               )}
@@ -766,27 +739,13 @@ export function OperatorDashboardShell({
       data-operator-shell="desktop"
       className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
     >
-      {/* Header Solid #0F0B2C — tinggi 56 px, lebar penuh */}
-      <header className="relative z-40 flex h-14 shrink-0 items-center justify-between gap-3 bg-ink px-4 text-white">
-        {/* Kiri: Brand + Tab Navigasi */}
-        <div className="flex min-w-0 items-center gap-4">
-          <a
-            href="/operator"
-            className="flex shrink-0 items-center gap-2 text-white no-underline"
-          >
-            <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent text-ink">
-              <Mountain className="size-4" aria-hidden="true" />
-            </span>
-            <div className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight">
-                VULKAS
-              </span>
-              <span className="hidden text-[10px] font-semibold text-white/70 lg:block">
-                Pusdalops
-              </span>
-            </div>
-          </a>
-        </div>
+      <header className="relative z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 text-ink">
+        <a href="/operator" className="inline-flex shrink-0 items-center gap-2.5 no-underline">
+          <img src="/Vulkas-logo.png" alt="VULKAS" className="h-6 w-auto" />
+          <span className="border-l border-border pl-2.5 text-xs font-bold text-muted-foreground">
+            Pusdalops
+          </span>
+        </a>
 
         {/* Kanan: ★ Simulasi Drill (Admin) · Menu Pengguna */}
         <div className="flex shrink-0 items-center gap-2">
@@ -815,9 +774,9 @@ export function OperatorDashboardShell({
               aria-haspopup="menu"
               aria-expanded={desktopUserMenuOpen}
               onClick={() => setDesktopUserMenuOpen((prev) => !prev)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-primary/25 bg-secondary px-3 text-xs font-bold text-ink transition-colors hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <UserCheck className="size-3.5 text-accent" aria-hidden="true" />
+              <UserCheck className="size-3.5 text-primary" aria-hidden="true" />
               <span className="max-w-[160px] truncate">{operatorLabel}</span>
               <ChevronDown className="size-3.5 opacity-80" aria-hidden="true" />
             </button>
@@ -832,7 +791,7 @@ export function OperatorDashboardShell({
                 <div
                   role="menu"
                   aria-label="Menu pengguna Pusdalops"
-                  className="absolute right-0 top-11 z-50 w-56 rounded-[20px] border border-border bg-card p-1.5 text-card-foreground shadow-floating"
+                  className="absolute right-0 top-11 z-50 w-56 rounded-[24px] border border-border bg-card p-2 text-card-foreground shadow-floating"
                 >
                   {canManageDrill && (
                     <button
@@ -842,7 +801,7 @@ export function OperatorDashboardShell({
                         setDesktopUserMenuOpen(false);
                         onMobileOpenSubPage?.("operators");
                       }}
-                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-foreground hover:bg-muted"
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-2 text-left text-xs font-bold text-ink hover:bg-secondary"
                     >
                       <span className="flex items-center gap-2.5">
                         <Users
@@ -860,7 +819,7 @@ export function OperatorDashboardShell({
                   <a
                     href="/"
                     role="menuitem"
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-foreground no-underline hover:bg-muted"
+                    className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-xs font-bold text-ink no-underline hover:bg-muted"
                   >
                     <ExternalLink
                       className="size-4 text-muted-foreground"
@@ -878,9 +837,9 @@ export function OperatorDashboardShell({
                           setDesktopUserMenuOpen(false);
                           onLogout();
                         }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-destructive hover:bg-destructive/10"
+                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-full px-3 py-2 text-left text-xs font-bold text-ink hover:bg-destructive-soft"
                       >
-                        <LogOut className="size-4" aria-hidden="true" />
+                        <LogOut className="size-4 text-destructive" aria-hidden="true" />
                         <span>Keluar</span>
                       </button>
                     </div>
