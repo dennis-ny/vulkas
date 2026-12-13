@@ -4,6 +4,7 @@ import {
   type SourcesMetadata,
 } from "@vulkas/shared";
 import type { LlmClient } from "../llm";
+import { getMagmaClient, type MagmaClient } from "../magma";
 import {
   formatStatusSince,
   loadPostmanEndpointList,
@@ -176,6 +177,97 @@ export function createPostmanSyncDataProvider(
   };
 }
 
+export interface LiveMagmaSyncDataProviderOptions {
+  magmaClient?: Pick<MagmaClient, "apiV2" | "getConfigStatus">;
+  fallbackProvider?: SyncDataProvider;
+  logger?: SyncWorkerLogger;
+}
+
+function extractRecordsFromApiResponse(payload: unknown): RawRecord[] {
+  if (Array.isArray(payload)) {
+    return payload.filter(
+      (x): x is RawRecord =>
+        typeof x === "object" && x !== null && !Array.isArray(x),
+    );
+  }
+  if (typeof payload === "object" && payload !== null) {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.data)) {
+      return obj.data.filter(
+        (x): x is RawRecord =>
+          typeof x === "object" && x !== null && !Array.isArray(x),
+      );
+    }
+    if (
+      typeof obj.data === "object" &&
+      obj.data !== null &&
+      Array.isArray((obj.data as Record<string, unknown>).data)
+    ) {
+      return ((obj.data as Record<string, unknown>).data as unknown[]).filter(
+        (x): x is RawRecord =>
+          typeof x === "object" && x !== null && !Array.isArray(x),
+      );
+    }
+  }
+  return [];
+}
+
+/**
+ * Provider sinkronisasi MAGMA live:
+ * - Memakai `magmaClient.apiV2(...)` ke endpoint resmi PVMBG bila kredensial (`MAGMA_APP_ID` + `MAGMA_SECRET_KEY`) tersedia.
+ * - Otomatis fallback ke snapshot Postman lokal bila kredensial belum dikonfigurasi (mode dev lokal).
+ */
+export function createLiveMagmaSyncDataProvider(
+  options: LiveMagmaSyncDataProviderOptions = {},
+): SyncDataProvider {
+  const client = options.magmaClient ?? getMagmaClient();
+  const fallback = options.fallbackProvider ?? createPostmanSyncDataProvider();
+
+  async function fetchLiveOrFallback(
+    pathname: string,
+    fallbackFn: () => Promise<RawRecord[]>,
+  ): Promise<RawRecord[]> {
+    if (!client.getConfigStatus().hasCredentials) {
+      return fallbackFn();
+    }
+    const payload = await client.apiV2<unknown>(pathname);
+    return extractRecordsFromApiResponse(payload);
+  }
+
+  return {
+    fetchVolcanoList() {
+      return fetchLiveOrFallback("/api/v2/volcano/list", () =>
+        fallback.fetchVolcanoList(),
+      );
+    },
+    fetchVarAll() {
+      return fetchLiveOrFallback("/api/v2/volcano/var", () =>
+        fallback.fetchVarAll(),
+      );
+    },
+    fetchVenPage1() {
+      return fetchLiveOrFallback("/api/v2/volcano/ven", () =>
+        fallback.fetchVenPage1(),
+      );
+    },
+    fetchVonaPage1() {
+      return fetchLiveOrFallback("/api/v2/volcano/vona", () =>
+        fallback.fetchVonaPage1(),
+      );
+    },
+    fetchGroundMovement() {
+      return fetchLiveOrFallback("/api/v2/ground-movement", () =>
+        fallback.fetchGroundMovement(),
+      );
+    },
+    fetchEarthquake() {
+      return fetchLiveOrFallback("/api/v2/earthquake-tsunami", () =>
+        fallback.fetchEarthquake(),
+      );
+    },
+  };
+}
+
 function sanitizeErrorMessage(err: unknown): string {
   const raw =
     err instanceof Error ? err.message : typeof err === "string" ? err : "Unknown sync error";
@@ -199,7 +291,9 @@ export function createMagmaSyncWorker(
   options: SyncWorkerOptions = {},
 ): MagmaSyncWorker {
   const storage = options.storage ?? createPrismaSyncStorage();
-  const provider = options.provider ?? createPostmanSyncDataProvider();
+  const logger = options.logger ?? defaultLogger;
+  const provider =
+    options.provider ?? createLiveMagmaSyncDataProvider({ logger });
   const extractor = options.extractor;
   const llmClient = options.llmClient;
   const minCallDelayMs = Math.max(
@@ -210,7 +304,6 @@ export function createMagmaSyncWorker(
     options.staleFailThreshold ?? DEFAULT_STALE_FAIL_THRESHOLD;
   const now = options.now ?? (() => Date.now());
   const sleep = options.sleep ?? defaultSleep;
-  const logger = options.logger ?? defaultLogger;
   const defaultDataMode: DataMode =
     options.dataMode ??
     (process.env.MAGMA_APP_ID?.trim() && process.env.MAGMA_SECRET_KEY?.trim()
@@ -747,8 +840,7 @@ export function createMagmaSyncWorker(
 
   async function start(): Promise<void> {
     stop();
-    await seedIfEmpty();
-    await processProposals();
+    const seed = await seedIfEmpty();
 
     const jobs: SyncJobName[] = [
       "volcano_list",
@@ -758,6 +850,14 @@ export function createMagmaSyncWorker(
       "ground_movement",
       "earthquake",
     ];
+    if (!seed.seeded) {
+      // Jalankan 1 siklus sinkronisasi awal secara berurutan (patuh pacing >= 3,5 dtk)
+      // agar data live terbaru langsung masuk saat server baru deploy/restart.
+      for (const job of jobs) {
+        await runJob(job);
+      }
+    }
+    await processProposals();
     for (const job of jobs) {
       const handle = setInterval(() => {
         void runJob(job);
