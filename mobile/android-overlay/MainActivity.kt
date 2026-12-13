@@ -25,12 +25,14 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(VulkasStatusNotificationPlugin::class.java)
         super.onCreate(savedInstanceState)
 
         applySafeAreaSystemBars()
 
-        // Pastikan channel alarm prioritas tinggi sudah terdaftar sejak aplikasi dibuka pertama kali
+        // Pastikan channel alarm & status aktif terdaftar sejak aplikasi dibuka pertama kali
         VulkasFirebaseMessagingService.ensureEmergencyChannel(this)
+        VulkasFirebaseMessagingService.ensureStatusChannel(this)
 
         handleEmergencyIntent(intent)
         requestInitialPermissions()

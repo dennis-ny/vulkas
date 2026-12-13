@@ -356,11 +356,29 @@ export function CitizenMyRiskView({
         ? ADAPTIVE_GPS_CONFIG.emergency.heartbeatMs
         : ADAPTIVE_GPS_CONFIG.normal.heartbeatMs;
 
+      const refreshFreshGpsForEmergency = async (forceIfEligible: boolean) => {
+        if (document.visibilityState !== "visible") return;
+        const geo = await requestBrowserLocationOnce(8_000);
+        if (geo.ok) {
+          setUserCoords({ lat: geo.lat, lng: geo.lng });
+          const elapsed = Date.now() - (lastSentAtRef.current ?? 0);
+          const force =
+            forceIfEligible && elapsed >= ADAPTIVE_GPS_CONFIG.emergency.minIntervalMs;
+          await sendCoordinates(geo, force);
+        } else if (!emergencyActive && lastSentCoordsRef.current) {
+          await sendCoordinates(lastSentCoordsRef.current, false);
+        }
+      };
+
       heartbeatTimer = setInterval(() => {
         if (document.visibilityState !== "visible") return;
-        const latest = lastSentCoordsRef.current;
-        if (latest) {
-          void sendCoordinates(latest, false);
+        if (emergencyActive) {
+          void refreshFreshGpsForEmergency(false);
+        } else {
+          const latest = lastSentCoordsRef.current;
+          if (latest) {
+            void sendCoordinates(latest, false);
+          }
         }
       }, heartbeatMs);
     };
@@ -368,6 +386,15 @@ export function CitizenMyRiskView({
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         startTracking();
+        if (emergencyActive) {
+          void requestBrowserLocationOnce(8_000).then((geo) => {
+            if (!geo.ok) return;
+            setUserCoords({ lat: geo.lat, lng: geo.lng });
+            const elapsed = Date.now() - (lastSentAtRef.current ?? 0);
+            const force = elapsed >= ADAPTIVE_GPS_CONFIG.emergency.minIntervalMs;
+            void sendCoordinates(geo, force);
+          });
+        }
       } else {
         stopTracking();
       }

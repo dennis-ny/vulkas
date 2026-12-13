@@ -46,6 +46,10 @@ fs.copyFileSync(
   path.join(overlayDir, "VulkasFirebaseMessagingService.kt"),
   path.join(pkgDir, "VulkasFirebaseMessagingService.kt"),
 );
+fs.copyFileSync(
+  path.join(overlayDir, "VulkasStatusNotificationPlugin.kt"),
+  path.join(pkgDir, "VulkasStatusNotificationPlugin.kt"),
+);
 
 // 2b. Salin seluruh resource ikon launcher, ikon notifikasi (ic_stat_vulkas), & splash VULKAS
 const overlayResDir = path.join(overlayDir, "res");

@@ -123,6 +123,26 @@ describe("RADAR-02: evaluateEmergencyMobility & 5 bucket prioritas operator", ()
     expect(bucket).toBe("safe_or_exited");
   });
 
+  it("skenario warga berstatus evacuating keluar radius 5 km (di luar sektor bahaya) -> auto_exited_zone & prompt_reconfirm='exited_zone'", () => {
+    const [newLng, newLat] = destination(SEMERU_SUMMIT, 5.4, 270);
+    const newDistanceKm = haversineKm(SEMERU_SUMMIT, [newLng, newLat]);
+
+    const mob = evaluateEmergencyMobility({
+      reportedStatus: "evacuating",
+      anchorLat: null,
+      anchorLng: null,
+      anchorDistanceKm: null,
+      newLat,
+      newLng,
+      newDistanceKm,
+      primaryRadiusKm: 5,
+      inSectorWarning: false,
+    });
+
+    expect(mob.mobilityState).toBe("auto_exited_zone");
+    expect(mob.promptReconfirm).toBe("exited_zone");
+  });
+
   it("skenario sinyal kedaluwarsa > 15 menit (16 mnt) -> freshness='stale' & bucket need_help_stale, plus unresponsive", () => {
     const now = new Date("2026-12-12T04:00:00Z");
     const liveAt = new Date(now.getTime() - 10 * 60_000); // 10 menit lalu
@@ -308,5 +328,179 @@ describe("RADAR-02: Alur HTTP /api/citizen/emergency-response & integrasi /api/c
     );
     expect(loc3Json.active_emergency.prompt_reconfirm).toBe("exited_zone");
     expect(pinUpdates.length).toBeGreaterThanOrEqual(3);
+
+    // 5) Warga memilih "Masih Butuh Bantuan di Sini" dari W-04 -> heartbeat GPS berikutnya di luar zona
+    //    TIDAK boleh menimpa statusnya kembali menjadi auto_exited_zone
+    currentTime += 20_000;
+    const reconfirmRes = await app.request("/api/citizen/emergency-response", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        incident_ref: "DRILL-drill-99",
+        status: "need_help",
+        lat: p3Lat,
+        lng: p3Lng,
+      }),
+    });
+    expect(reconfirmRes.status).toBe(200);
+    const reconfirmJson = (await reconfirmRes.json()) as {
+      emergency_state: { mobility_state: string };
+    };
+    expect(reconfirmJson.emergency_state.mobility_state).toBe("stationary");
+
+    currentTime += 20_000;
+    const [p4Lng, p4Lat] = destination(SEMERU_SUMMIT, 5.45, 270);
+    const loc4 = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: p4Lat, lng: p4Lng }),
+    });
+    expect(loc4.status).toBe(200);
+    const loc4Json = (await loc4.json()) as {
+      active_emergency: {
+        my_state: { mobility_state: string; reported_status: string };
+        prompt_reconfirm: string | null;
+      };
+    };
+    expect(loc4Json.active_emergency.my_state.reported_status).toBe("need_help");
+    expect(loc4Json.active_emergency.my_state.mobility_state).toBe("stationary");
+    expect(loc4Json.active_emergency.prompt_reconfirm).toBeNull();
+  });
+
+  it("broadcast_all di Merapi membandingkan jarak keluar zona ke Merapi (bukan Semeru terdekat)", async () => {
+    let currentTime = Date.UTC(2026, 11, 13, 14, 0, 0);
+    const semeru: VolcanoCacheRecord = {
+      code: "SMR",
+      name: "Semeru",
+      nameNorm: "semeru",
+      lat: -8.108,
+      lng: 112.922,
+      statusLevel: 3,
+      statusLabel: "Level III (Siaga)",
+      statusSince: null,
+      fetchedAt: new Date(currentTime),
+      latestRecommendation: {
+        source: "VAR",
+        sourceRef: "202612130001",
+        publishedAt: new Date(currentTime),
+        recommendation: "1. Radius 5 km dari puncak.",
+        extracted: { main_radius_km: 5, zones: [{ type: "circle", radius_km: 5 }] },
+        extractionStatus: "heuristic",
+      },
+    };
+    const merapi: VolcanoCacheRecord = {
+      code: "MER",
+      name: "Merapi",
+      nameNorm: "merapi",
+      lat: -7.541,
+      lng: 110.446,
+      statusLevel: 3,
+      statusLabel: "Level III (Siaga)",
+      statusSince: null,
+      fetchedAt: new Date(currentTime),
+      latestRecommendation: {
+        source: "VAR",
+        sourceRef: "202612130002",
+        publishedAt: new Date(currentTime),
+        recommendation: "1. Radius 3 km dari puncak.",
+        extracted: { main_radius_km: 3, zones: [{ type: "circle", radius_km: 3 }] },
+        extractionStatus: "heuristic",
+      },
+    };
+
+    const baseStore = createMemoryCitizenStore({ volcanoes: [semeru, merapi] });
+    const storeWithBroadcast = {
+      ...baseStore,
+      async getActiveBroadcastDrill() {
+        return {
+          incident_ref: "DRILL-broadcast-merapi",
+          is_drill: true,
+          drill_id: "broadcast-merapi",
+          drill_expires_at: new Date(currentTime + 10 * 60_000).toISOString(),
+          volcano: {
+            code: "MER",
+            name: "Merapi",
+            status_level: 3,
+            status_label: "Level III (Siaga)",
+          },
+          my_state: null,
+          prompt_reconfirm: null,
+        };
+      },
+    };
+
+    const app = new Hono();
+    app.use("*", securityHeaders());
+    app.use("/api/*", csrfOriginGuard({ appOrigin: TEST_ORIGIN }));
+    app.route(
+      "/api/citizen",
+      createCitizenRoutes({
+        store: storeWithBroadcast,
+        isProd: false,
+        now: () => currentTime,
+      }),
+    );
+
+    const profRes = await app.request("/api/citizen/profile", {
+      method: "POST",
+      headers: { Origin: TEST_ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true, vulnerability: "general" }),
+    });
+    const cookie = extractCookiePair(profRes, "dev_citizen");
+
+    // Warga berada 3.5 km dari Semeru (di dalam radius Semeru!), TAPI insiden broadcast_all ada di Merapi (~275 km)
+    const [smrLng, smrLat] = destination(SEMERU_SUMMIT, 3.5, 270);
+    const resp = await app.request("/api/citizen/emergency-response", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        incident_ref: "DRILL-broadcast-merapi",
+        status: "need_help",
+        lat: smrLat,
+        lng: smrLng,
+      }),
+    });
+    expect(resp.status).toBe(200);
+    const respJson = (await resp.json()) as {
+      emergency_state: { volcano_code: string; anchor_distance_km: number };
+    };
+    expect(respJson.emergency_state.volcano_code).toBe("MER");
+    expect(respJson.emergency_state.anchor_distance_km).toBeGreaterThan(200);
+
+    // Saat update lokasi masih di dekat Semeru (3.6 km), deteksi keluar zona menilai jarak ke Merapi (> 3 km -> exited)
+    currentTime += 20_000;
+    const [smrLng2, smrLat2] = destination(SEMERU_SUMMIT, 3.6, 270);
+    const locRes = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: smrLat2, lng: smrLng2 }),
+    });
+    expect(locRes.status).toBe(200);
+    const locJson = (await locRes.json()) as {
+      active_emergency: {
+        my_state: { mobility_state: string };
+        prompt_reconfirm: string | null;
+      };
+    };
+    expect(locJson.active_emergency.my_state.mobility_state).toBe(
+      "auto_exited_zone",
+    );
+    expect(locJson.active_emergency.prompt_reconfirm).toBe("exited_zone");
   });
 });

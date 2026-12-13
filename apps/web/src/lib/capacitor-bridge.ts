@@ -21,11 +21,21 @@ interface CapacitorPushNotificationsPlugin {
   ): Promise<CapacitorPluginHandle> | CapacitorPluginHandle;
 }
 
+interface CapacitorStatusNotificationPlugin {
+  syncActiveStatus(options: {
+    active: boolean;
+    status?: string;
+    volcanoName?: string;
+    isDrill?: boolean;
+  }): Promise<void>;
+}
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
   Plugins?: {
     PushNotifications?: CapacitorPushNotificationsPlugin;
+    VulkasStatusNotification?: CapacitorStatusNotificationPlugin;
   };
 }
 
@@ -38,6 +48,26 @@ function getCapacitor(): CapacitorGlobal | null {
 export function isCapacitorNativeApp(): boolean {
   const cap = getCapacitor();
   return Boolean(cap?.isNativePlatform?.());
+}
+
+/**
+ * Menyelaraskan notifikasi status persisten (ongoing) di Android APK native.
+ * 100% no-op ketika berjalan di browser biasa.
+ */
+export async function syncCapacitorActiveStatusNotification(input: {
+  active: boolean;
+  status?: string;
+  volcanoName?: string;
+  isDrill?: boolean;
+}): Promise<void> {
+  const cap = getCapacitor();
+  const plugin = cap?.Plugins?.VulkasStatusNotification;
+  if (!cap?.isNativePlatform?.() || !plugin) return;
+  try {
+    await plugin.syncActiveStatus(input);
+  } catch {
+    // Abaikan bila plugin tidak tersedia pada build lama
+  }
 }
 
 async function registerFcmTokenWithBackend(fcmToken: string): Promise<void> {

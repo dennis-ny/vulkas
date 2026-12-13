@@ -65,6 +65,10 @@ export function CitizenReconfirmSheet({
   const primaryRadiusKm = riskProfile?.exclusion.primary_radius_km ?? null;
 
   const isExitedZone = reason === "exited_zone";
+  const previousStatusLabel =
+    activeEmergency.my_state?.reported_status === "evacuating"
+      ? "Sedang Mengungsi Mandiri"
+      : "Butuh Bantuan Evakuasi";
   const distanceFormatted =
     distanceKm !== null ? distanceKm.toFixed(1).replace(".", ",") : null;
 
@@ -139,7 +143,7 @@ export function CitizenReconfirmSheet({
             {isExitedZone ? (
               <>
                 Sebelumnya Anda menekan{" "}
-                <strong>&ldquo;Butuh Bantuan Evakuasi&rdquo;</strong>.{" "}
+                <strong>&ldquo;{previousStatusLabel}&rdquo;</strong>.{" "}
                 {distanceFormatted !== null
                   ? `GPS mendeteksi posisi Anda sekarang berjarak ${distanceFormatted} km dari puncak G. ${volcanoName}`
                   : `GPS mendeteksi posisi Anda kini berada di kawasan luar radius larangan G. ${volcanoName}`}

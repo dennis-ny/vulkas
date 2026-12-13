@@ -23,7 +23,10 @@ import {
   shouldShowFullScreenAlarm,
 } from "@/lib/emergency-alarm";
 import { initCapacitorEmergencyBridge } from "@/lib/capacitor-bridge";
-import { clearEmergencyNotifications } from "@/lib/pwa";
+import {
+  clearEmergencyNotifications,
+  syncEmergencyStatusNotification,
+} from "@/lib/pwa";
 import type { SafetyStatus, VulnerabilityCategory } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CitizenEmergencyAlarmOverlay } from "./CitizenEmergencyAlarmOverlay";
@@ -189,7 +192,7 @@ export function CitizenPortalApp({
       ) {
         void fetchCitizenMe().then((me) => {
           applyMeResponse(me);
-          if (me?.active_emergency) {
+          if (me?.active_emergency && !me.active_emergency.my_state) {
             setManualAlarmOpen(true);
           }
         });
@@ -208,13 +211,31 @@ export function CitizenPortalApp({
       onEmergencySignal: () => {
         void fetchCitizenMe().then((me) => {
           applyMeResponse(me);
-          if (me?.active_emergency) {
+          if (me?.active_emergency && !me.active_emergency.my_state) {
             setManualAlarmOpen(true);
           }
         });
       },
     });
   }, [device?.id, applyMeResponse]);
+
+  // Sinkronkan notifikasi persisten di mobile (tetap tampil untuk need_help / evacuating sampai keluar zona atau diubah ke safe)
+  const emergencyIncidentRef = activeEmergency?.incident_ref ?? null;
+  const emergencyReportedStatus =
+    activeEmergency?.my_state?.reported_status ?? null;
+  const emergencyMobilityState =
+    activeEmergency?.my_state?.mobility_state ?? null;
+  const emergencyPromptReconfirm = activeEmergency?.prompt_reconfirm ?? null;
+  useEffect(() => {
+    if (!hydrated) return;
+    void syncEmergencyStatusNotification(activeEmergencyRef.current);
+  }, [
+    hydrated,
+    emergencyIncidentRef,
+    emergencyReportedStatus,
+    emergencyMobilityState,
+    emergencyPromptReconfirm,
+  ]);
 
   // Sinkronisasi cepat saat tab kembali aktif & polling ringan (4 dtk) HANYA ketika darurat/drill sedang aktif
   // agar pita kuning & overlay langsung hilang walau SSE mobile sempat terputus oleh proxy/jaringan

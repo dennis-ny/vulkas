@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ActiveEmergencyDto } from "./citizen-api";
+import { resolvePersistentNotificationPlan } from "./pwa";
 import {
   determineReconfirmPrompt,
   formatDrillBannerText,
@@ -194,5 +195,80 @@ describe("RADAR-07: Alarm darurat W-03, SSE parser, & konfirmasi anti-basi W-04"
 
     const stopWake = startEmergencyWakeLock();
     expect(() => stopWake()).not.toThrow();
+  });
+
+  it("resolvePersistentNotificationPlan menjaga notifikasi untuk need_help & evacuating sampai keluar zona atau diubah ke safe", () => {
+    const base: ActiveEmergencyDto = {
+      incident_ref: "DRILL-persist-1",
+      is_drill: true,
+      drill_id: "persist-1",
+      drill_expires_at: "2026-12-13T14:00:00.000Z",
+      volcano: {
+        code: "SMR",
+        name: "Semeru",
+        status_level: 3,
+        status_label: "Level III (Siaga)",
+      },
+      my_state: null,
+      prompt_reconfirm: null,
+    };
+
+    expect(resolvePersistentNotificationPlan(null).action).toBe("clear");
+    expect(resolvePersistentNotificationPlan(base).action).toBe(
+      "keep_incoming",
+    );
+
+    const needHelpPlan = resolvePersistentNotificationPlan({
+      ...base,
+      my_state: {
+        reported_status: "need_help",
+        mobility_state: "stationary",
+        displacement_m: 0,
+        reported_at: "2026-12-13T13:50:00.000Z",
+      },
+    });
+    expect(needHelpPlan.action).toBe("show");
+    expect(needHelpPlan.status).toBe("need_help");
+    expect(needHelpPlan.title).toContain("Butuh Bantuan Evakuasi");
+
+    const evacuatingPlan = resolvePersistentNotificationPlan({
+      ...base,
+      my_state: {
+        reported_status: "evacuating",
+        mobility_state: "stationary",
+        displacement_m: 0,
+        reported_at: "2026-12-13T13:51:00.000Z",
+      },
+    });
+    expect(evacuatingPlan.action).toBe("show");
+    expect(evacuatingPlan.status).toBe("evacuating");
+    expect(evacuatingPlan.title).toContain("Sedang Mengungsi Mandiri");
+
+    // Keluar zona otomatis -> hapus notifikasi
+    expect(
+      resolvePersistentNotificationPlan({
+        ...base,
+        my_state: {
+          reported_status: "evacuating",
+          mobility_state: "auto_exited_zone",
+          displacement_m: 1500,
+          reported_at: "2026-12-13T13:52:00.000Z",
+        },
+        prompt_reconfirm: "exited_zone",
+      }).action,
+    ).toBe("clear");
+
+    // Warga memperbarui status menjadi Sudah Aman -> hapus notifikasi
+    expect(
+      resolvePersistentNotificationPlan({
+        ...base,
+        my_state: {
+          reported_status: "safe",
+          mobility_state: "stationary",
+          displacement_m: 0,
+          reported_at: "2026-12-13T13:53:00.000Z",
+        },
+      }).action,
+    ).toBe("clear");
   });
 });
