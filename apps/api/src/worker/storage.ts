@@ -7,7 +7,9 @@ import {
   type WorkPriority,
 } from "@prisma/client";
 import { prisma } from "../db";
+import { getSseBroadcastHub } from "../events";
 import type { LlmClient } from "../llm";
+import { evaluateZonesFromRecommendation } from "../routes/citizen/risk";
 import {
   proposeAssignments,
   type PicAgency,
@@ -319,6 +321,80 @@ export function createPrismaSyncStorage(
           fetchedAt: input.fetchedAt,
         },
       });
+
+      // Segarkan status zona warga (radius & sektor bahaya) jika rekomendasi gunung berubah
+      if (
+        typeof db.citizenDevice?.findMany === "function" &&
+        typeof db.volcanoRecommendation?.findFirst === "function"
+      ) {
+        const latestRec = await db.volcanoRecommendation.findFirst({
+          where: { volcanoCode: input.volcanoCode },
+          orderBy: { publishedAt: "desc" },
+        });
+        if (latestRec) {
+          const devices = await db.citizenDevice.findMany({
+            where: { nearestVolcanoCode: input.volcanoCode },
+            select: {
+              id: true,
+              distanceKm: true,
+              bearingDeg: true,
+              sectorName: true,
+              insidePrimaryZone: true,
+              inSectorWarning: true,
+            },
+          });
+          const latestExtracted =
+            typeof latestRec.extracted === "object" &&
+            latestRec.extracted !== null &&
+            !Array.isArray(latestRec.extracted)
+              ? (latestRec.extracted as Record<string, unknown>)
+              : null;
+          const hub = getSseBroadcastHub();
+
+          for (const d of devices) {
+            if (
+              d.distanceKm === null ||
+              d.bearingDeg === null ||
+              !d.sectorName
+            ) {
+              continue;
+            }
+            const evalRes = evaluateZonesFromRecommendation(
+              d.distanceKm,
+              d.bearingDeg,
+              d.sectorName as
+                | "utara"
+                | "timur laut"
+                | "timur"
+                | "tenggara"
+                | "selatan"
+                | "barat daya"
+                | "barat"
+                | "barat laut",
+              {
+                recommendation: latestRec.recommendation,
+                extracted: latestExtracted,
+                extractionStatus: latestRec.extractionStatus,
+              },
+            );
+            const inHazardZone =
+              evalRes.inside_primary_zone || evalRes.in_sector_warning;
+            if (
+              d.insidePrimaryZone !== evalRes.inside_primary_zone ||
+              d.inSectorWarning !== evalRes.in_sector_warning
+            ) {
+              await db.citizenDevice.update({
+                where: { id: d.id },
+                data: {
+                  insidePrimaryZone: evalRes.inside_primary_zone,
+                  inSectorWarning: evalRes.in_sector_warning,
+                },
+              });
+            }
+            hub.updateCitizenVolcano(d.id, input.volcanoCode, inHazardZone);
+          }
+        }
+      }
     },
 
     async upsertRecommendation(input) {

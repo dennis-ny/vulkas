@@ -118,6 +118,47 @@ describe("CORE-06: SseBroadcastHub unit tests", () => {
       byVolcano: {},
     });
   });
+
+  it("broadcastToVolcanoZone hanya mengirim ke perangkat di dalam zona bahaya (radius/sektor), bukan seluruh 40 km", () => {
+    const hub = createSseBroadcastHub();
+    const inZoneMsgs: SseMessage[] = [];
+    const outZoneMsgs: SseMessage[] = [];
+
+    const unsubIn = hub.subscribeCitizen({
+      deviceId: "dev-in",
+      volcanoCode: "SMR",
+      inHazardZone: true,
+      send: (m) => {
+        inZoneMsgs.push(m);
+      },
+    });
+    const unsubOut = hub.subscribeCitizen({
+      deviceId: "dev-out",
+      volcanoCode: "SMR",
+      inHazardZone: false,
+      send: (m) => {
+        outZoneMsgs.push(m);
+      },
+    });
+
+    const sent = hub.broadcastToVolcanoZone("SMR", "emergency_alert", {
+      incident_ref: "DRILL-ZONE-1",
+    });
+    expect(sent).toBe(1);
+    expect(inZoneMsgs).toHaveLength(1);
+    expect(outZoneMsgs).toHaveLength(0);
+
+    // Warga pindah masuk zona (sektor lava / radius) -> updateCitizenVolcano mengaktifkan inHazardZone
+    hub.updateCitizenVolcano("dev-out", "SMR", true);
+    const sentAfterEnter = hub.broadcastToVolcanoZone("SMR", "emergency_alert", {
+      incident_ref: "DRILL-ZONE-2",
+    });
+    expect(sentAfterEnter).toBe(2);
+    expect(outZoneMsgs).toHaveLength(1);
+
+    unsubIn();
+    unsubOut();
+  });
 });
 
 describe("CORE-06: HTTP streamSSE /api/events/citizen & /api/events/operator", () => {

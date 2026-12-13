@@ -50,8 +50,10 @@ app.get("/api/health", (c) => {
   });
 });
 
-const citizenStore = createPrismaCitizenStore();
-const emergencyPushSender = createEmergencyPushSender({ store: citizenStore });
+export const citizenStore = createPrismaCitizenStore();
+export const emergencyPushSender = createEmergencyPushSender({
+  store: citizenStore,
+});
 const drillPushHandler = createDrillEmergencyPushHandler(emergencyPushSender, {
   async: true,
 });
@@ -63,8 +65,10 @@ app.route(
   "/api/citizen",
   createCitizenRoutes({
     store: citizenStore,
+    onLocationChanged: (ev) => {
+      sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode, ev.inHazardZone);
+    },
     onPinUpdated: (ev) => {
-      sseHub.updateCitizenVolcano(ev.deviceId, ev.volcanoCode);
       sseHub.broadcastToOperators("pin_updated", ev);
     },
   }),
@@ -87,7 +91,7 @@ app.route(
       if (ev.broadcast_all) {
         sseHub.broadcastToAllCitizens("emergency_alert", ev);
       } else {
-        sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+        sseHub.broadcastToVolcanoZone(ev.volcano_code, "emergency_alert", ev);
       }
       return drillPushHandler(ev);
     },

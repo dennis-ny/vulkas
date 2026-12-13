@@ -35,6 +35,7 @@ export interface EmergencyPushInput {
   officialStatusLevel: number;
   officialStatusLabel?: string;
   isDrill: boolean;
+  isEruptionVen?: boolean;
   incidentRef: string;
   drillId?: string | null;
   drillExpiresAt?: Date | string | null;
@@ -190,6 +191,31 @@ export function buildEmergencyPushPayload(
         is_drill: true,
         drill_id: input.drillId ?? null,
         drill_expires_at: drillExpiresAt,
+        incident_ref: input.incidentRef,
+        volcano_code: input.volcanoCode,
+        volcano_name: input.volcanoName,
+        official_status_level: input.officialStatusLevel,
+        official_status_label: statusLabel,
+        url: "/?alert=1",
+        attribution: `Sumber: ${OFFICIAL_ATTRIBUTION.provider}`,
+        disclaimer: OFFICIAL_ATTRIBUTION.disclaimer,
+      },
+    };
+  }
+
+  if (input.isEruptionVen) {
+    return {
+      title: `Informasi Letusan Baru: G. ${input.volcanoName}`,
+      body: `Terpantau letusan (VEN) pada G. ${input.volcanoName} (${statusLabel}). Posisi Anda berada di dalam zona rekomendasi resmi. Segera periksa jarak dan patuhi arahan PVMBG/BPBD.`,
+      tag: `vulkas-ven-${input.volcanoCode}`,
+      requireInteraction: true,
+      renotify: true,
+      vibrate: [500, 200, 500, 200, 1000],
+      data: {
+        type: "emergency_alert",
+        is_drill: false,
+        drill_id: null,
+        drill_expires_at: null,
         incident_ref: input.incidentRef,
         volcano_code: input.volcanoCode,
         volcano_name: input.volcanoName,
@@ -472,32 +498,63 @@ export function createDrillEmergencyPushHandler(
   };
 }
 
+const FRESH_VEN_MAX_AGE_MS = 30 * 60_000;
+
 /**
- * Menghubungkan hook kenaikan status gunung ke Level IV pada MagmaSyncWorker
- * agar otomatis memicu pengiriman Web Push ke warga kawasan gunung terkait.
+ * Menghubungkan hook kenaikan status gunung ke Level IV maupun letusan (VEN) segar
+ * pada MagmaSyncWorker agar otomatis memicu pengiriman push notification
+ * khusus ke perangkat warga di dalam radius larangan atau sektor bahaya gunung terkait.
  */
 export function attachEmergencyPushToSyncWorker(
   worker: Pick<MagmaSyncWorker, "onEvent">,
   pushSender: Pick<EmergencyPushSender, "sendEmergencyAlert">,
   logger: EmergencyPushLogger = defaultLogger,
+  options: {
+    store?: Pick<CitizenStore, "getVolcanoSummary">;
+  } = {},
 ): () => void {
   return worker.onEvent(async (event) => {
-    if (event.type !== "volcano_status_escalated" || !event.isLevelIV) {
+    if (event.type === "volcano_status_escalated" && event.isLevelIV) {
+      try {
+        await pushSender.sendEmergencyAlert({
+          volcanoCode: event.volcanoCode,
+          volcanoName: event.volcanoName,
+          officialStatusLevel: event.newLevel,
+          officialStatusLabel: VOLCANO_LEVEL_LABELS[4],
+          isDrill: false,
+          incidentRef: `LIVE-L4-${event.volcanoCode}-${event.detectedAt.toISOString().slice(0, 10)}`,
+        });
+      } catch (err) {
+        logger.error(
+          `[push] error hook Level IV ${event.volcanoCode}: ${sanitizePushError(err)}`,
+        );
+      }
       return;
     }
-    try {
-      await pushSender.sendEmergencyAlert({
-        volcanoCode: event.volcanoCode,
-        volcanoName: event.volcanoName,
-        officialStatusLevel: event.newLevel,
-        officialStatusLabel: VOLCANO_LEVEL_LABELS[4],
-        isDrill: false,
-        incidentRef: `LIVE-L4-${event.volcanoCode}-${event.detectedAt.toISOString().slice(0, 10)}`,
-      });
-    } catch (err) {
-      logger.error(
-        `[push] error hook Level IV ${event.volcanoCode}: ${sanitizePushError(err)}`,
-      );
+
+    if (event.type === "new_ven") {
+      const ageMs = event.detectedAt.getTime() - event.publishedAt.getTime();
+      if (ageMs > FRESH_VEN_MAX_AGE_MS || ageMs < -5 * 60_000) {
+        return;
+      }
+      try {
+        const volcano = await options.store?.getVolcanoSummary?.(
+          event.volcanoCode,
+        );
+        await pushSender.sendEmergencyAlert({
+          volcanoCode: event.volcanoCode,
+          volcanoName: volcano?.name ?? event.volcanoCode,
+          officialStatusLevel: volcano?.statusLevel ?? 3,
+          officialStatusLabel: volcano?.statusLabel,
+          isDrill: false,
+          isEruptionVen: true,
+          incidentRef: `VEN-${event.venId}`,
+        });
+      } catch (err) {
+        logger.error(
+          `[push] error hook VEN ${event.volcanoCode}: ${sanitizePushError(err)}`,
+        );
+      }
     }
   });
 }
