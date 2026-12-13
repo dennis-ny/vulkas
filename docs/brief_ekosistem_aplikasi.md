@@ -148,17 +148,12 @@ Detail lengkap arsitektur teknis, variabel lingkungan, dan kepatuhan alternatif 
 4. **Pilar 1 — Radar Evakuasi & Alarm Level IV:**
    - [radar-evakuasi-alur-aplikasi.md](file:///home/dns/Projects/magma/docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md)
    - [radar-evakuasi-technical-spec.md](file:///home/dns/Projects/magma/docs/radar_evakuasi/radar-evakuasi-technical-spec.md)
-   - [stitch-prompts-radar-evakuasi.md](file:///home/dns/Projects/magma/docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md)
 5. **Pilar 2 — Lingkar Aman Keluarga:**
    - [lingkar-aman-keluarga-alur-aplikasi.md](file:///home/dns/Projects/magma/docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md)
    - [lingkar-aman-keluarga-technical-spec.md](file:///home/dns/Projects/magma/docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md)
-   - [stitch-prompts-lingkar-aman-keluarga.md](file:///home/dns/Projects/magma/docs/lingkar_keluarga/stitch-prompts-lingkar-aman-keluarga.md)
 6. **Pilar 3 — Disposisi Rekomendasi & PIC:**
    - [pic-dispatch-alur-aplikasi.md](file:///home/dns/Projects/magma/docs/rekomendasi/pic-dispatch-alur-aplikasi.md)
    - [pic-dispatch-technical-spec.md](file:///home/dns/Projects/magma/docs/rekomendasi/pic-dispatch-technical-spec.md)
-   - [pic-dispatch-stitch-prompts.md](file:///home/dns/Projects/magma/docs/rekomendasi/pic-dispatch-stitch-prompts.md)
 7. **Pilar 4 — Simulasi Gunung Api 3D:**
-   - [spec-magma-3d.md](file:///home/dns/Projects/magma/docs/simulasi_3d/spec-magma-3d.md)
    - [spec-teknis-gunung-api-3d.md](file:///home/dns/Projects/magma/docs/simulasi_3d/spec-teknis-gunung-api-3d.md)
-   - [stitch-prompts-gunung-api-3d.md](file:///home/dns/Projects/magma/docs/simulasi_3d/stitch-prompts-gunung-api-3d.md)
 8. **Daftar Ide Pengembangan Tambahan (Stretch Goals):** [fitur_tambahan.md](file:///home/dns/Projects/magma/docs/fitur_tambahan.md)
