@@ -497,9 +497,13 @@ export function formatEarthquakeStatusText(
   return item.official_status;
 }
 
-export function formatAssignmentStatusText(
-  item: Pick<PicRecommendationListItem, "pending_in_queue" | "assignment">,
-): string {
+export function formatAssignmentStatusText(item: {
+  pending_in_queue: boolean;
+  assignment: Pick<
+    PicRecommendationAssignmentSummary,
+    "status" | "origin" | "model" | "approved_by_name" | "approved_at" | "updated_at"
+  > | null;
+}): string {
   if (item.pending_in_queue || !item.assignment) {
     return "Usulan sedang disiapkan…";
   }

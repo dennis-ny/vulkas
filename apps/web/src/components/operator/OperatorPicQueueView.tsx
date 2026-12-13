@@ -207,6 +207,10 @@ export function OperatorPicQueueView({
   pageRef.current = page;
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const onUnauthorizedRef = useRef(onUnauthorized);
+  onUnauthorizedRef.current = onUnauthorized;
+  const onSourcesChangeRef = useRef(onSourcesChange);
+  onSourcesChangeRef.current = onSourcesChange;
 
   // Sinkronisasi filter instansi jika ada preset dari sub-halaman lain
   useEffect(() => {
@@ -229,7 +233,7 @@ export function OperatorPicQueueView({
 
   useEffect(() => {
     if (!counts || !onBadgeCountChange) return;
-    onBadgeCountChange(counts.needs_review + counts.pending_approval);
+    onBadgeCountChange(counts.by_queue.needs_review + counts.by_queue.proposed);
   }, [counts, onBadgeCountChange]);
 
   const loadAuxData = useCallback(async () => {
@@ -244,14 +248,14 @@ export function OperatorPicQueueView({
       (!wlRes.ok && wlRes.status === 401) ||
       (!sysRes.ok && sysRes.status === 401)
     ) {
-      onUnauthorized();
+      onUnauthorizedRef.current();
       return;
     }
 
     if (agRes.ok) setAgencies(agRes.data.agencies);
     if (wlRes.ok) setWorkload(wlRes.data.items);
     if (sysRes.ok) setSystemStatus(sysRes.data);
-  }, [onUnauthorized]);
+  }, []);
 
   const loadQueueData = useCallback(
     async (opts?: { preserveChecked?: boolean; silent?: boolean }) => {
@@ -270,7 +274,7 @@ export function OperatorPicQueueView({
 
       if (!res.ok) {
         if (res.status === 401) {
-          onUnauthorized();
+          onUnauthorizedRef.current();
           return;
         }
         setErrorMessage(res.message);
@@ -284,7 +288,7 @@ export function OperatorPicQueueView({
       setTotal(res.data.total);
       setPageSize(res.data.page_size);
       setSources(res.data.sources);
-      onSourcesChange?.(res.data.sources);
+      onSourcesChangeRef.current?.(res.data.sources);
       setLastFetchedAt(new Date().toISOString());
 
       if (preserveChecked) {
@@ -302,7 +306,7 @@ export function OperatorPicQueueView({
       setLoading(false);
       setRefreshing(false);
     },
-    [onUnauthorized, onSourcesChange],
+    [],
   );
 
   // Muat ulang saat filter/page berubah

@@ -367,6 +367,16 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ---
 
+### - [x] RADAR-09: Sesuaikan header, peringatan peta, dan warna panel operator
+- **Epic:** `epic:radar-evakuasi` | **Branch:** `feat/RADAR-09-operator-dashboard-polish` | **Depends on:** `RADAR-08, PIC-10`
+- **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`, `R-03`)
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Header dashboard putih dan memakai aset logo VULKAS yang baru. Menu profil dan modal Simulasi menggunakan warna design system.
+  - Di desktop, ikon peringatan mengembang menjadi panel di peta. Ikon berubah menjadi tombol silang untuk menutup panel.
+  - Di seluler, ikon peringatan membuka dialog yang dapat ditutup lewat area di luarnya atau tombol Esc. Kedua tampilan memuat semua peringatan aktif dan tombol Fokus per gunung. Pita latihan tetap menandai simulasi.
+
+---
+
 ### 🟢 JALUR B — Pilar 2: Lingkar Aman Keluarga
 
 ### - [x] CIRCLE-01: [Lingkar-API] Pembuatan Lingkar, Kode Undangan, & Pengajuan Gabung / Pindah HP
@@ -548,6 +558,23 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Bangun tampilan detail publik `P-02` berisi seluruh butir rekomendasi resmi utuh, daftar lengkap tindak lanjut instansi yang disetujui, tautan ke MAGMA Indonesia, kotak disclaimer PIC, dan footer atribusi.
 - **Kriteria Selesai (Acceptance Criteria):**
   - Layar publik terbukti tidak menampilkan tag `Prioritas`, `SLA`, alasan AI, maupun nama operator, serta nyaman dibaca di layar HP maupun desktop.
+
+---
+
+### - [x] PIC-09: Hapus antarmuka Rekomendasi Publik dan Disposisi PIC
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-09-remove-recommendations-ui` | **Depends on:** `PIC-02, PIC-03, PIC-04, PIC-08`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md`, `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Hapus tab Rekomendasi di Portal Warga serta tab Disposisi PIC di Dashboard Pusdalops, termasuk layar dan klien API khusus kedua tab.
+  - Login, administrasi akun operator, Radar Evakuasi, Lingkar Keluarga, Peta 3D, dan kontrak API rekomendasi tetap tersedia.
+- **Koreksi cakupan:** PIC-10 memulihkan Disposisi PIC di Dashboard Pusdalops. Penghapusan antarmuka berlaku untuk tab Rekomendasi Portal Warga.
+
+### - [x] PIC-10: Pulihkan Disposisi Rekomendasi di Dashboard Pusdalops
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-10-restore-operator-recommendations` | **Depends on:** `PIC-04, PIC-05, PIC-06, PIC-07, PIC-09`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-02`–`S-11`), `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Pulihkan tab Disposisi Rekomendasi & PIC dan seluruh alur operator beserta pembatasan sesi dan peran yang sudah ada.
+  - Portal Warga tetap memiliki tab Risiko Saya, Lingkar Keluarga, dan Peta 3D. Tautan Portal Publik dari halaman login menuju beranda.
 
 ---
 

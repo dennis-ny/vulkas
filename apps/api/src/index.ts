@@ -1,6 +1,9 @@
 import { app } from "./app";
 import { createLlmClient } from "./llm";
-import { createMagmaSyncWorker } from "./worker";
+import {
+  createLiveMagmaSyncDataProvider,
+  createMagmaSyncWorker,
+} from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -8,7 +11,10 @@ const enableMagmaSync = process.env.MAGMA_SYNC_WORKER === "true";
 const enableProposalWorker = process.env.PROPOSAL_WORKER === "true";
 
 if (enableMagmaSync || enableProposalWorker) {
-  const worker = createMagmaSyncWorker({ llmClient: createLlmClient() });
+  const worker = createMagmaSyncWorker({
+    provider: createLiveMagmaSyncDataProvider(),
+    llmClient: createLlmClient(),
+  });
 
   if (enableMagmaSync) {
     console.log("[worker] MAGMA sync worker aktif (MAGMA_SYNC_WORKER=true)");

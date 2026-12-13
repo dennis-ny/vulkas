@@ -137,6 +137,8 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
 ### R-01 Radar Evakuasi Peta Utama
 - **1. Banner Peringatan Gunung Kritis (atas layar):**
   - Muncul otomatis saat ada gunung **Level IV (Awas)**, letusan baru (**VEN**), atau **Simulasi Drill** aktif.
+  - Di desktop, ikon berada tepat di atas navigasi samping dan mengembang ke atas menjadi panel peringatan. Ikon berubah menjadi tombol silang dan dapat dipilih kembali untuk menutup panel.
+  - Di seluler, ikon membuka dialog berisi daftar peringatan. Pilih area di luar dialog atau tekan Esc untuk menutupnya.
   - Contoh: *"PERINGATAN AKTIF: G. Semeru — Level IV (Awas) · 48 perangkat warga terdeteksi (14 di dalam radius larangan, 5 Butuh Bantuan)"* dengan tombol **`Fokus ke Gunung Ini`**.
   - Bila Mode Simulasi Drill aktif, banner kedua berwarna kuning tegas tampil terus-menerus: *"MODE SIMULASI LATIHAN AKTIF di G. Semeru (sisa 08:42) — Status resmi MAGMA: Level III (Siaga)"* dengan tombol **`Hentikan Simulasi`**.
 - **2. Pemilih Gunung Api (kiri atas peta):**
@@ -183,13 +185,13 @@ Header navigasi atas Dashboard Pusdalops Terpadu selalu menampilkan:
      - Info kawasan `/my-location`: KRB Gunung Api dan Kerentanan Gerakan Tanah
   4. Umur sinyal GPS & akurasi (`±18 m · diperbarui 45 detik lalu`).
 
-### R-03 Modal Kontrol Simulasi Latihan (Drill Level IV) ★
+### R-03 Simulasi Gunung Meletus (Latihan Level IV) ★
 - **Tujuan:** memungkinkan Admin Pusdalops memicu uji coba alarm darurat Level IV secara *real-time* ke perangkat warga di kawasan gunung pilihan (sekaligus untuk demonstrasi live penilaian hackathon).
 - **Input:**
-  1. Pilih Gunung Api sasaran latihan (mis. `G. Semeru (SMR)`)
+  1. Buka pemilih gunung api sasaran latihan dan cari berdasarkan nama, kode, kabupaten, atau provinsi. Daftar memuat label status resmi MAGMA dan diurutkan dari Level IV ke Level I, lalu menurut nama.
   2. Pilih Durasi Simulasi Otomatis: **5 menit** · **10 menit** (default) · **15 menit**
   3. Kotak konfirmasi: *"Simulasi ini akan mengirim alarm berlabel 'SIMULASI LATIHAN' ke perangkat di kawasan gunung terpilih dan tidak mengubah status resmi MAGMA."*
-- **Aksi:** **Mulai Simulasi Level IV**, **Batal** (atau **Hentikan Simulasi Sekarang** bila sedang berjalan).
+- **Aksi:** **Mulai Simulasi**, **Batal**, dan **Hentikan Simulasi Sekarang** saat latihan berjalan. Tombol aksi tetap terlihat saat isi form digulir.
 
 ---
 

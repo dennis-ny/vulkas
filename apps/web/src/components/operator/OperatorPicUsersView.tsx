@@ -342,7 +342,8 @@ export function OperatorPicUsersView({
                   <div
                     key={user.id}
                     className={cn(
-                      "flex flex-col gap-3 rounded-[20px] border border-border p-4 lg:flex-row lg:items-center lg:justify-between",
+                      "flex flex-col gap-3 rounded-[24px] border border-border bg-card p-4 lg:flex-row lg:items-center lg:justify-between",
+                      isSelf && "border-primary/25 bg-secondary/40",
                       isDisabled && "bg-muted/40 opacity-85",
                     )}
                   >

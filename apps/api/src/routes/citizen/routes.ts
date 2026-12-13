@@ -19,7 +19,11 @@ import {
   readSessionCookie,
   setSessionCookie,
 } from "../../middleware";
-import { readVapidConfigFromEnv, type VapidConfig } from "../../push";
+import {
+  FCM_ENDPOINT_PREFIX,
+  readVapidConfigFromEnv,
+  type VapidConfig,
+} from "../../push";
 import { evaluateEmergencyMobility } from "./mobility";
 import {
   buildCitizenRiskProfile,
@@ -83,7 +87,7 @@ const pushEndpointSchema = z
     { message: "endpoint Web Push harus berupa URL HTTPS yang valid." },
   );
 
-const pushSubscribeBodySchema = z
+const webPushSubscribeBodySchema = z
   .object({
     endpoint: pushEndpointSchema,
     expirationTime: z.number().finite().nullable().optional(),
@@ -103,6 +107,22 @@ const pushSubscribeBodySchema = z
       .strict(),
   })
   .strict();
+
+const androidFcmSubscribeBodySchema = z
+  .object({
+    platform: z.literal("android_fcm"),
+    fcm_token: z
+      .string()
+      .trim()
+      .min(20, "fcm_token tidak valid.")
+      .max(512, "fcm_token terlalu panjang."),
+  })
+  .strict();
+
+const pushSubscribeBodySchema = z.union([
+  webPushSubscribeBodySchema,
+  androidFcmSubscribeBodySchema,
+]);
 
 export function generatePublicTag(): string {
   const bytes = randomBytes(4);
@@ -601,13 +621,21 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
 
       const body = c.req.valid("json");
       const nowDate = new Date(now());
+      const subscription =
+        "fcm_token" in body
+          ? {
+              endpoint: `${FCM_ENDPOINT_PREFIX}${body.fcm_token}`,
+              p256dh: "fcm",
+              auth: "fcm",
+            }
+          : {
+              endpoint: body.endpoint,
+              p256dh: body.keys.p256dh,
+              auth: body.keys.auth,
+            };
       const updated = await store.savePushSubscription(
         device.id,
-        {
-          endpoint: body.endpoint,
-          p256dh: body.keys.p256dh,
-          auth: body.keys.auth,
-        },
+        subscription,
         nowDate,
       );
       if (!updated) {

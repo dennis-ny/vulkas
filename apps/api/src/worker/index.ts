@@ -38,12 +38,14 @@ export {
   type VolcanoUpsertInput,
 } from "./storage";
 export {
+  createLiveMagmaSyncDataProvider,
   createMagmaSyncWorker,
   createPostmanSyncDataProvider,
   DEFAULT_MIN_CALL_DELAY_MS,
   DEFAULT_STALE_FAIL_THRESHOLD,
   PIC_INTERVALS_MS,
   SYNC_INTERVALS_MS,
+  type LiveMagmaSyncDataProviderOptions,
   type MagmaSyncWorker,
   type RecommendationExtractor,
   type SyncActivityEvent,

@@ -301,7 +301,7 @@ export function OperatorPicDetailView({
             {/* Badge Status Resmi + Tanggal Berlaku */}
             <div className="flex flex-wrap items-center gap-2.5">
               {volcanoLevel ? (
-                <VolcanoLevelBadge level={volcanoLevel} size="sm" />
+                <VolcanoLevelBadge level={volcanoLevel} />
               ) : (
                 <Badge variant="secondary" className="text-xs font-bold">
                   {eqStatusText ?? rec.official_status}
@@ -545,14 +545,7 @@ export function OperatorPicDetailView({
                   >
                     {formatAssignmentStatusText({
                       pending_in_queue: rec.pending_in_queue,
-                      assignment: {
-                        status: assignment.status,
-                        origin: assignment.origin,
-                        model: assignment.model,
-                        approved_by_name: assignment.approved_by_name,
-                        approved_at: assignment.approved_at,
-                        updated_at: assignment.updated_at,
-                      },
+                      assignment,
                     })}
                   </span>
                   <span className="text-xs font-medium text-muted-foreground">
