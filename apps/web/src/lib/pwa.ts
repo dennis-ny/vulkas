@@ -1,3 +1,5 @@
+import { isCapacitorNativeApp } from "./capacitor-bridge";
+
 export type WebPushStatus =
   | "unsupported"
   | "denied"
@@ -28,6 +30,7 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuf
 }
 
 export function isWebPushSupported(): boolean {
+  if (isCapacitorNativeApp()) return false;
   return (
     typeof window !== "undefined" &&
     "serviceWorker" in navigator &&
@@ -38,6 +41,7 @@ export function isWebPushSupported(): boolean {
 
 export function isStandalonePwa(): boolean {
   if (typeof window === "undefined") return false;
+  if (isCapacitorNativeApp()) return true;
   const nav = window.navigator as Navigator & { standalone?: boolean };
   return (
     window.matchMedia?.("(display-mode: standalone)").matches === true ||

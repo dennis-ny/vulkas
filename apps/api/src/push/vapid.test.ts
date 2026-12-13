@@ -29,8 +29,11 @@ import {
   attachEmergencyPushToSyncWorker,
   createDrillEmergencyPushHandler,
   createEmergencyPushSender,
+  FCM_ENDPOINT_PREFIX,
+  readFcmConfigFromEnv,
   readVapidConfigFromEnv,
   type EmergencyPushPayload,
+  type FcmConfig,
   type VapidConfig,
 } from "./index";
 
@@ -935,5 +938,130 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
       drillJson.drill.incident_ref,
     );
     expect(delivered[0]!.payload.data.official_status_level).toBe(3);
+  });
+
+  it("mendukung registrasi token native Android FCM (fcm://) dan pengiriman FCM HTTP v1 serta cleanup UNREGISTERED", async () => {
+    expect(readFcmConfigFromEnv({})).toBeNull();
+    expect(
+      readFcmConfigFromEnv({
+        FCM_PROJECT_ID: "vulkas-test",
+        FCM_CLIENT_EMAIL: "fcm@vulkas-test.iam.gserviceaccount.com",
+        FCM_PRIVATE_KEY: "not-a-pem",
+      }),
+    ).toBeNull();
+
+    const parsedFcm = readFcmConfigFromEnv({
+      FCM_PROJECT_ID: "vulkas-test",
+      FCM_CLIENT_EMAIL: "fcm@vulkas-test.iam.gserviceaccount.com",
+      FCM_PRIVATE_KEY:
+        "-----BEGIN PRIVATE KEY-----\\nFAKEKEY\\n-----END PRIVATE KEY-----\\n",
+    });
+    expect(parsedFcm).not.toBeNull();
+    expect(parsedFcm!.privateKey).toContain("\nFAKEKEY\n");
+
+    const store = createMemoryCitizenStore({
+      volcanoes: [createVolcanoFixture("SMR", "Semeru", -8.108, 112.922, 3)],
+    });
+
+    const app = new Hono();
+    app.use("*", securityHeaders());
+    app.use("/api/*", csrfOriginGuard({ appOrigin: TEST_ORIGIN }));
+    app.route("/api/citizen", createCitizenRoutes({ store, isProd: false }));
+
+    const profileRes = await app.request("/api/citizen/profile", {
+      method: "POST",
+      headers: { Origin: TEST_ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true, vulnerability: "general" }),
+    });
+    expect(profileRes.status).toBe(201);
+    const cookie = extractCookiePair(profileRes, "dev_citizen");
+
+    const locRes = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: -8.14, lng: 112.95, accuracy_m: 12 }),
+    });
+    expect(locRes.status).toBe(200);
+
+    // 1) Daftar token FCM Android via /api/citizen/push-subscribe
+    const fakeToken = "fcm_android_token_sample_1234567890abcdef";
+    const subRes = await app.request("/api/citizen/push-subscribe", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        platform: "android_fcm",
+        fcm_token: fakeToken,
+      }),
+    });
+    expect(subRes.status).toBe(200);
+
+    const subscribers = await store.listPushSubscribersByVolcano("SMR");
+    expect(subscribers).toHaveLength(1);
+    expect(subscribers[0]!.pushEndpoint).toBe(
+      `${FCM_ENDPOINT_PREFIX}${fakeToken}`,
+    );
+
+    // 2) Kirim alert ke subscriber fcm:// tanpa VAPID (FCM-only) -> sukses
+    const fcmDeliveries: Array<{ token: string; title: string }> = [];
+    const fcmConfig: FcmConfig = {
+      projectId: "vulkas-test",
+      clientEmail: "fcm@vulkas-test.iam.gserviceaccount.com",
+      privateKey: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----\n",
+    };
+
+    const sender = createEmergencyPushSender({
+      store,
+      vapidConfig: null,
+      fcmConfig,
+      fcmTransport: {
+        async sendEmergencyDataMessage(_cfg, token, payload) {
+          fcmDeliveries.push({ token, title: payload.title });
+          return "sent";
+        },
+      },
+    });
+    expect(sender.isConfigured()).toBe(true);
+
+    const res = await sender.sendEmergencyAlert({
+      volcanoCode: "SMR",
+      volcanoName: "Semeru",
+      officialStatusLevel: 3,
+      isDrill: true,
+      incidentRef: "DRILL-SMR-FCM-1",
+    });
+    expect(res.skipped).toBe(false);
+    expect(res.sent).toBe(1);
+    expect(fcmDeliveries).toHaveLength(1);
+    expect(fcmDeliveries[0]!.token).toBe(fakeToken);
+    expect(fcmDeliveries[0]!.title).toContain("[SIMULASI LATIHAN]");
+
+    // 3) Token UNREGISTERED ("cleaned") otomatis dihapus dari store
+    const cleanupSender = createEmergencyPushSender({
+      store,
+      vapidConfig: null,
+      fcmConfig,
+      fcmTransport: {
+        async sendEmergencyDataMessage() {
+          return "cleaned";
+        },
+      },
+    });
+    const cleanupRes = await cleanupSender.sendEmergencyAlert({
+      volcanoCode: "SMR",
+      volcanoName: "Semeru",
+      officialStatusLevel: 3,
+      isDrill: true,
+      incidentRef: "DRILL-SMR-FCM-2",
+    });
+    expect(cleanupRes.cleanedUp).toBe(1);
+    expect(await store.listPushSubscribersByVolcano("SMR")).toHaveLength(0);
   });
 });

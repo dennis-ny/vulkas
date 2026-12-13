@@ -1,4 +1,16 @@
 export {
+  buildFcmDataMap,
+  defaultFcmTransport,
+  extractFcmToken,
+  FCM_ENDPOINT_PREFIX,
+  isFcmEndpoint,
+  readFcmConfigFromEnv,
+  sendFcmEmergencyDataMessage,
+  type FcmConfig,
+  type FcmDeliveryOutcome,
+  type FcmTransport,
+} from "./fcm";
+export {
   attachEmergencyPushToSyncWorker,
   buildEmergencyPushPayload,
   createDrillEmergencyPushHandler,
