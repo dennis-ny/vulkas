@@ -61,9 +61,22 @@ const BUTTON_MASK = [1, 4, 2] as const;
 
 // Parameter tampilan asap (silakan disesuaikan sambil melihat hasilnya)
 const ASH_LEVELS = 26; // jumlah irisan tinggi
-const ASH_PUFFS = 50; // jumlah gumpalan per irisan
-const ASH_ANIM_INTERVAL_MS = 120; // ~8 fps
-const ASH_ANIM_STEP = 0.12;
+const ASH_PUFFS = 84; // 2.184 butiran per kolom
+const ASH_PUFFS_LOW_GPU = 36; // 936 butiran statis
+const ASH_RING = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i * Math.PI * 2) / 8;
+  return [Math.cos(angle), Math.sin(angle)] as const;
+});
+// Susun penampang lingkaran untuk membulatkan ujung tiap butir.
+const ASH_BANDS = [
+  [-1, -0.48, 0.68],
+  [-0.48, 0.48, 1],
+  [0.48, 1, 0.68],
+] as const;
+// Inti yang rapat cukup satu penampang. Pertahankan detail pada tepi yang terlihat.
+const ASH_CORE_BANDS = [[-1, 1, 1]] as const;
+const ASH_ANIM_INTERVAL_MS = 180;
+const ASH_RISE_SECONDS = 14; // Durasi animasi visual, bukan kecepatan erupsi.
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const clamp = (v: number, min: number, max: number) =>
@@ -380,11 +393,21 @@ export function createMap3dEngine(
         },
       },
       {
+        id: "ash-corridor-fill",
+        type: "fill",
+        source: "ash-corridor",
+        paint: {
+          "fill-color": "#60646b",
+          "fill-opacity": 0.22,
+        },
+      },
+      {
         id: "ash-corridor-line",
         type: "line",
         source: "ash-corridor",
         paint: {
-          "line-color": "#3b332e",
+          "line-color": "#60646b",
+          "line-opacity": 0.6,
           "line-width": 1.5,
           "line-dasharray": [2, 2],
         },
@@ -1074,9 +1097,7 @@ export function createMap3dEngine(
     else if (ashState) startAshAnim();
     map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
     map.setMaxPitch(enabled ? 60 : 75);
-    if (map.getLayer("ash-column")) {
-      map.setPaintProperty("ash-column", "fill-extrusion-opacity", enabled ? 1 : 0.85);
-    }
+    if (ashState) refreshAsh();
     if (spinTimer !== null) startSpin();
     if (currentCrop) {
       clearLoadedBasemaps();
@@ -1096,36 +1117,20 @@ export function createMap3dEngine(
     }
   }
 
-  /** Cincin tak beraturan (gumpalan) dengan tepi yang bergoyang pelan mengikuti ashPhase. */
-  function blobRing(
-    c: [number, number],
-    radiusKm: number,
-    seed: number,
-    pts = 28,
-  ): number[][] {
-    const rnd = mulberry32(seed);
-    const a1 = rnd() * Math.PI * 2;
-    const a2 = rnd() * Math.PI * 2;
-    const a3 = rnd() * Math.PI * 2;
-    const ring: number[][] = [];
-    for (let k = 0; k <= pts; k++) {
-      const theta = ((k % pts) / pts) * Math.PI * 2;
-      const w =
-        1 +
-        0.14 * Math.sin(3 * theta + a1 + ashPhase * 0.9) +
-        0.09 * Math.sin(5 * theta + a2 - ashPhase * 1.3) +
-        0.05 * Math.sin(9 * theta + a3 + ashPhase * 0.6);
-      const [lng, lat] = destination(c, radiusKm * w, (theta * 180) / Math.PI);
-      ring.push([lng, lat]);
-    }
-    return ring;
-  }
-
   function startAshAnim() {
     if (ashTimer !== null || lowGpu || destroyed) return;
+    let lastFrame = performance.now();
+    let pending = false;
     ashTimer = window.setInterval(() => {
-      ashPhase += ASH_ANIM_STEP;
-      refreshAsh();
+      if (pending || lowGpu || destroyed || !ashState || document.hidden) return;
+      const now = performance.now();
+      ashPhase += Math.min((now - lastFrame) / 1000, 0.6);
+      lastFrame = now;
+      // Tunggu pembaruan GeoJSON sebelumnya, tanpa menunggu semua tile peta.
+      pending = true;
+      Promise.resolve(refreshAsh(true)).finally(() => {
+        pending = false;
+      });
     }, ASH_ANIM_INTERVAL_MS);
   }
 
@@ -1135,7 +1140,7 @@ export function createMap3dEngine(
     ashTimer = null;
   }
 
-  function refreshAsh() {
+  function refreshAsh(animationFrame = false) {
     const colSrc = map.getSource("ash-column") as GeoJSONSource | undefined;
     const corSrc = map.getSource("ash-corridor") as GeoJSONSource | undefined;
     if (!colSrc || !corSrc) return;
@@ -1162,11 +1167,16 @@ export function createMap3dEngine(
       properties: { base: number; top: number; color: string };
     };
     const core: AshFeature[] = [];
+    const count = lowGpu ? ASH_PUFFS_LOW_GPU : ASH_PUFFS;
+    // Proyeksi lokal untuk lingkaran kecil di sekitar kawah.
+    const latPerKm = 1 / 111.32;
+    const lngPerKm = latPerKm / Math.cos((center[1] * Math.PI) / 180);
 
     for (let i = 0; i < ASH_LEVELS; i++) {
-      const f0 = i / ASH_LEVELS;
-      const f1 = (i + 1) / ASH_LEVELS;
-      const fm = (f0 + f1) / 2;
+      // Tiap irisan naik mengikuti lengkungan angin lalu muncul lagi di kawah.
+      const fm = ((i + 0.5) / ASH_LEVELS + ashPhase / ASH_RISE_SECONDS) % 1;
+      const f0 = Math.max(0, fm - 0.5 / ASH_LEVELS);
+      const f1 = Math.min(1, fm + 0.5 / ASH_LEVELS);
 
       const c: [number, number] = wind
         ? [
@@ -1181,7 +1191,8 @@ export function createMap3dEngine(
       const lift =
         craterElev !== null && cElev !== null ? craterElev - cElev : 0;
       const base = Math.max(0, h * f0 * currentExaggeration + lift);
-      const top = Math.max(1, h * f1 * currentExaggeration + lift);
+      const top = h * f1 * currentExaggeration + lift;
+      if (top <= base) continue;
 
       // Profil: batang sempit di bawah, melebar bergelombang, tudung di puncak
       const billow = 1 + 0.22 * fm * Math.sin(fm * 11 + ashPhase * 0.5);
@@ -1191,28 +1202,46 @@ export function createMap3dEngine(
 
       // Warna: coklat-abu gelap di bawah, abu kebiruan terang di atas
       const g = Math.round(46 + 76 * fm);
-      const coreColor = `rgb(${g + Math.round(8 * (1 - fm))}, ${g}, ${g + Math.round(4 * fm)})`;
+      const taper = Math.min(1, (1 - fm) * 12);
+      for (let p = 0; p < count; p++) {
+        const rnd = mulberry32(i * ASH_PUFFS + p + 1);
+        // Spiral sudut emas mengisi pusat dan menyisakan butiran lepas di tepi.
+        const spread = Math.sqrt((p + rnd()) / count);
+        const phase = ashPhase * 1.6 + rnd() * Math.PI * 2;
+        const angle = p * 2.399963 + i * 1.7 + 0.22 * Math.sin(phase);
+        const offset = radiusKm * spread * (1 + 0.18 * Math.cos(phase));
+        const x = c[0] + Math.cos(angle) * offset * lngPerKm;
+        const y = c[1] + Math.sin(angle) * offset * latPerKm;
+        const radius =
+          radiusKm * (0.055 + 0.085 * rnd()) *
+          (1 - 0.35 * spread) * (lowGpu ? 1.5 : 1) * taper;
 
-      for (let p = 0; p < ASH_PUFFS; p++) {
-        const rnd = mulberry32(i * 31 + p * 7 + 1);
-        // Sebar gumpalan di sekeliling inti agar siluet tetap penuh.
-        const ang = ((p - 1 + rnd() * 0.5) * 360) / (ASH_PUFFS - 1);
-        const off = p === 0 ? 0 : radiusKm * (0.45 + 0.35 * rnd());
-        const pc: [number, number] =
-          p === 0 ? c : [...destination(c, off, ang)];
-        const pr = radiusKm * (p === 0 ? 1 : 0.6 + 0.25 * rnd());
-        const topP = top + p * 0.4; // hindari z-fighting antar gumpalan
-
-        core.push({
-          type: "Feature",
-          geometry: {
-            type: "Polygon",
-            coordinates: [blobRing(pc, pr, i * 97 + p)],
-          },
-          properties: { base, top: topP, color: coreColor },
-        });
+        // Variasikan tinggi dan rona agar butiran tidak menyatu menjadi cakram.
+        const mid = base + (top - base) * (0.1 + 0.8 * rnd() + 0.1 * Math.sin(phase));
+        const half = Math.min(radius * 960, (top - base) * 0.9);
+        const shade = g + Math.round((rnd() - 0.5) * 32);
+        const color = `rgb(${shade + Math.round(8 * (1 - fm))}, ${shade}, ${shade + Math.round(4 * fm)})`;
+        const bands = spread < 0.78 ? ASH_CORE_BANDS : ASH_BANDS;
+        for (const [from, to, scale] of bands) {
+          const bottom = Math.max(0, mid + from * half);
+          const ceiling = Math.min(h * currentExaggeration + lift, mid + to * half);
+          if (ceiling <= bottom) continue;
+          const ring = ASH_RING.map(([dx, dy]) => [
+            x + dx * radius * scale * lngPerKm,
+            y + dy * radius * scale * latPerKm,
+          ]);
+          ring.push(ring[0]!);
+          core.push({
+            type: "Feature",
+            geometry: { type: "Polygon", coordinates: [ring] },
+            properties: { base: bottom, top: ceiling, color },
+          });
+        }
       }
     }
+
+    const update = colSrc.setData({ type: "FeatureCollection", features: core });
+    if (animationFrame) return update;
 
     const corridorKm = Math.min(16, Math.max(3, (h / 1000) * 6));
     const corFeatures = ashState.bearings.map((b) => {
@@ -1226,7 +1255,6 @@ export function createMap3dEngine(
       };
     });
 
-    colSrc.setData({ type: "FeatureCollection", features: core });
     corSrc.setData({ type: "FeatureCollection", features: corFeatures });
   }
 
@@ -1235,7 +1263,6 @@ export function createMap3dEngine(
     refreshAsh();
     if (ashState) {
       startAshAnim();
-      map.once("idle", refreshAsh);
     } else {
       stopAshAnim();
     }

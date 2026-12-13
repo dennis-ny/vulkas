@@ -415,6 +415,8 @@ export function Volcano3dPage() {
     if (!selectedVolcano) return;
     const ac = new AbortController();
     setLoadingDetail(true);
+    lastAshRef.current = null;
+    setAshChip(null);
     setInspectedPoint(null);
 
     const engine = engineRef.current;
@@ -818,6 +820,13 @@ export function Volcano3dPage() {
             id="map"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
           />
+          {ashChip && ashChip.ash.bearings.length > 0 && !contextLost && (
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center">
+              <p className="rounded-full border border-white/20 bg-ink/95 px-3 py-1.5 text-center text-[11px] font-semibold text-white">
+                Arsiran abu-abu menunjukkan arah abu, bukan prakiraan sebaran.
+              </p>
+            </div>
+          )}
           {(!engineReady || terrainLoading || basemapLoading) && !contextLost && (
             <div
               role="status"
