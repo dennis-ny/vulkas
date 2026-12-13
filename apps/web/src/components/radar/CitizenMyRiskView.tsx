@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { VolcanoLevelBadge } from "@/components/shared";
+import { AttributionFooter, VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
   Button,
@@ -892,6 +892,14 @@ export function CitizenMyRiskView({
             </Card>
           )
         )}
+
+        {/* Footer Atribusi Sumber Informasi MAGMA (sama seperti Lingkar Keluarga) */}
+        <AttributionFooter
+          compact
+          updatedAt={volcanoDetail?.recommendation_date ?? gpsUpdatedAt}
+          dataMode={circleOfflineTime ? "snapshot" : "live"}
+          className="rounded-[24px] border-transparent bg-card"
+        />
         </div>
       </section>
 

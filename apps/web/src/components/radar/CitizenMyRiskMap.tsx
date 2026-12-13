@@ -442,9 +442,25 @@ export function CitizenMyRiskMap({
         </div>
       )}
 
-      {/* Floating Top Bar: Kategori & Status GPS (kiri) + Ikon User Dashboard Operator (kanan) */}
+      {/* Floating Top Bar: Brand VULKAS (tengah di mobile, kiri di desktop) + Kategori & GPS + User */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {/* Brand VULKAS: tengah atas di mobile (Vulkas-Teks.png), kiri di desktop (Vulkas-logo.png), tanpa bg */}
+          <span className="pointer-events-none absolute left-1/2 inline-flex h-10 -translate-x-1/2 select-none items-center justify-center md:static md:translate-x-0 md:px-1">
+            <img
+              src="/Vulkas-Teks.png"
+              alt="VULKAS"
+              draggable={false}
+              className="block h-5 w-auto select-none object-contain md:hidden"
+            />
+            <img
+              src="/Vulkas-logo.png"
+              alt="VULKAS"
+              draggable={false}
+              className="hidden h-6 w-auto select-none object-contain md:block"
+            />
+          </span>
+
           <button
             type="button"
             onClick={onOpenProfile}
@@ -457,17 +473,18 @@ export function CitizenMyRiskMap({
 
           <Badge
             variant={hasGps ? "safe-soft" : "warning-soft"}
-            className="pointer-events-auto border border-white/60 px-3 py-1.5 shadow-md"
+            title={hasGps ? `GPS Aktif • ${gpsAgeText}` : "Lokasi Belum Aktif"}
+            className="pointer-events-auto border border-white/60 px-2.5 py-2 shadow-md md:px-3 md:py-1.5"
           >
             {hasGps ? (
               <>
-                <MapPin className="size-3" aria-hidden="true" />
-                <span>GPS Aktif • {gpsAgeText}</span>
+                <MapPin className="size-3.5 md:size-3" aria-hidden="true" />
+                <span className="hidden md:inline">GPS Aktif • {gpsAgeText}</span>
               </>
             ) : (
               <>
-                <MapPinOff className="size-3" aria-hidden="true" />
-                <span>Lokasi Belum Aktif</span>
+                <MapPinOff className="size-3.5 md:size-3" aria-hidden="true" />
+                <span className="hidden md:inline">Lokasi Belum Aktif</span>
               </>
             )}
           </Badge>
@@ -477,7 +494,7 @@ export function CitizenMyRiskMap({
           href="/operator"
           aria-label="Buka Dashboard Operator Pusdalops"
           title="Dashboard Operator Pusdalops"
-          className="pointer-events-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_24px_rgba(15,11,44,0.12)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pointer-events-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <User className="size-5" aria-hidden="true" />
         </a>
