@@ -439,6 +439,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 - [x] Tindak lanjut CIRCLE-05 pada `feat/CIRCLE-05-all-volcanoes-on-risk-map`. Tampilkan seluruh puncak dari katalog pada peta S-19.
 
+- [x] Tindak lanjut CIRCLE-05 pada `feat/CIRCLE-05-family-volcano-catalog`. Tampilkan katalog puncak pada peta utama Lingkar Keluarga.
+
 ### - [x] CIRCLE-06: [Lingkar-UI Warga] Check-in Manual, Lapor Kondisi, *"Bersama Saya"*, & Layar Darurat (`S-09`..`S-11`, `S-18`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #87 | **Branch:** `feat/CIRCLE-06-circle-checkin-status-ui` | **Depends on:** `CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-09`, `S-10`, `S-11`, `S-18`)

@@ -2,7 +2,7 @@ import { haversineKm } from "@vulkas/shared";
 import { type ComponentProps, useEffect, useState } from "react";
 import { formatDateId } from "@/lib/circle-api";
 import { fetchVolcanoMapDetail, type VolcanoMapDetail } from "@/lib/radar-map-geo";
-import { fetchVolcano3dList, type Volcano3dItem } from "@/lib/volcano3d-api";
+import { useCircleVolcanoCatalog } from "./useCircleVolcanoCatalog";
 import { CircleMapCanvas } from "./CircleMapCanvas";
 
 type Props = Omit<ComponentProps<typeof CircleMapCanvas>, "volcano"> & {
@@ -18,23 +18,11 @@ export function CirclePointPickerMap({
   ...props
 }: Props) {
   const [initialFocus] = useState(Boolean(contextVolcanoCode || props.pickedPoint));
-  const [summits, setSummits] = useState<Volcano3dItem[]>([]);
-  const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<string | null>(null);
+  const { summits, catalogUpdatedAt } = useCircleVolcanoCatalog(
+    showAllSummits || !(contextVolcanoCode || pointVolcanoCode),
+  );
   const [viewport, setViewport] = useState<{ lat: number; lng: number; zoom: number }>();
   const [detail, setDetail] = useState<VolcanoMapDetail | null>(null);
-
-  const needsCatalog = showAllSummits || !(contextVolcanoCode || pointVolcanoCode);
-  useEffect(() => {
-    if (!needsCatalog) return;
-    const controller = new AbortController();
-    void fetchVolcano3dList(controller.signal)
-      .then(({ data, meta }) => {
-        setSummits(data.filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng)));
-        setCatalogUpdatedAt(meta?.fetched_at ?? null);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [needsCatalog]);
 
   let nearbyCode: string | undefined;
   if (viewport && viewport.zoom >= 8) {
