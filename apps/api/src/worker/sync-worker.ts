@@ -1,3 +1,4 @@
+import { liveRecommendations } from "../pic/live-recommendations";
 import {
   OFFICIAL_ATTRIBUTION,
   type DataMode,
@@ -7,7 +8,6 @@ import { createLiveSyncDataProvider } from "./live-provider";
 import type { LlmClient } from "../llm";
 import {
   formatStatusSince,
-  loadPostmanEndpointList,
   mapEarthquakeToRecommendation,
   mapGroundMovementToRecommendation,
   mapVarToRecommendation,
@@ -18,6 +18,7 @@ import {
 import {
   createPrismaSyncStorage,
   type ProposalProcessSummary,
+  type RecommendationUpsertInput,
   type PurgeRetentionSummary,
   type RefreshCurrentSummary,
   type SyncJobName,
@@ -146,37 +147,6 @@ const defaultLogger: SyncWorkerLogger = {
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-export function createPostmanSyncDataProvider(
-  customSnapshotPath?: string,
-): SyncDataProvider {
-  return {
-    async fetchVolcanoList() {
-      return loadPostmanEndpointList("/api/v2/volcano/list", customSnapshotPath);
-    },
-    async fetchVarAll() {
-      return loadPostmanEndpointList("/api/v2/volcano/var", customSnapshotPath);
-    },
-    async fetchVenPage1() {
-      return loadPostmanEndpointList("/api/v2/volcano/ven", customSnapshotPath);
-    },
-    async fetchVonaPage1() {
-      return loadPostmanEndpointList("/api/v2/volcano/vona", customSnapshotPath);
-    },
-    async fetchGroundMovement() {
-      return loadPostmanEndpointList(
-        "/api/v2/ground-movement",
-        customSnapshotPath,
-      );
-    },
-    async fetchEarthquake() {
-      return loadPostmanEndpointList(
-        "/api/v2/earthquake-tsunami",
-        customSnapshotPath,
-      );
-    },
-  };
-}
 
 function sanitizeErrorMessage(err: unknown): string {
   const raw =
@@ -401,6 +371,16 @@ export function createMagmaSyncWorker(
     });
   }
 
+  async function saveRecommendation(row: RecommendationUpsertInput) {
+    await storage.upsertRecommendation(row);
+    if (!options.provider) liveRecommendations.record(row.id, row.fetchedAt);
+    await storage.applyRecommendationChangeRule?.(
+      row.id,
+      row.contentHash,
+      row.fetchedAt,
+    );
+  }
+
   async function syncVAR(): Promise<SyncJobResult> {
     return executeWithMutex("var", async (fetchedAt) => {
       const rawItems = await paceMagmaCall(() => provider.fetchVarAll());
@@ -446,12 +426,7 @@ export function createMagmaSyncWorker(
           mapped.recommendation.officialStatusSince = statusSince;
         }
 
-        await storage.upsertRecommendation(mapped.recommendation);
-        await storage.applyRecommendationChangeRule?.(
-          mapped.recommendation.id,
-          mapped.recommendation.contentHash,
-          fetchedAt,
-        );
+        await saveRecommendation(mapped.recommendation);
         processed += 1;
       }
 
@@ -474,12 +449,7 @@ export function createMagmaSyncWorker(
         if (!mapped) continue;
 
         const alreadySeen = await storage.hasSeenEvent("VEN", mapped.id);
-        await storage.upsertRecommendation(mapped.recommendation);
-        await storage.applyRecommendationChangeRule?.(
-          mapped.recommendation.id,
-          mapped.recommendation.contentHash,
-          fetchedAt,
-        );
+        await saveRecommendation(mapped.recommendation);
         processed += 1;
 
         if (!alreadySeen) {
@@ -587,12 +557,7 @@ export function createMagmaSyncWorker(
       for (const raw of rawItems) {
         const mapped = mapGroundMovementToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
-        await storage.upsertRecommendation(mapped);
-        await storage.applyRecommendationChangeRule?.(
-          mapped.id,
-          mapped.contentHash,
-          fetchedAt,
-        );
+        await saveRecommendation(mapped);
         processed += 1;
       }
 
@@ -611,12 +576,7 @@ export function createMagmaSyncWorker(
       for (const raw of rawItems) {
         const mapped = mapEarthquakeToRecommendation(raw, fetchedAt);
         if (!mapped) continue;
-        await storage.upsertRecommendation(mapped);
-        await storage.applyRecommendationChangeRule?.(
-          mapped.id,
-          mapped.contentHash,
-          fetchedAt,
-        );
+        await saveRecommendation(mapped);
         processed += 1;
       }
 

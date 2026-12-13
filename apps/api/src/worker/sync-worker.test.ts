@@ -1,9 +1,9 @@
+import { createPostmanSyncDataProvider } from "./postman.fixture";
 import { describe, expect, it } from "bun:test";
 import { sourcesSchema } from "@vulkas/shared";
 import {
   createMagmaSyncWorker,
   createMemorySyncStorage,
-  createPostmanSyncDataProvider,
   DEFAULT_MIN_CALL_DELAY_MS,
   SYNC_INTERVALS_MS,
   type SyncActivityEvent,

@@ -1,3 +1,4 @@
+import { liveRecommendations } from "../pic/live-recommendations";
 import {
   Prisma,
   type AssignmentOrigin,
@@ -459,6 +460,7 @@ export function createPrismaSyncStorage(
       // Backfill otomatis: rekomendasi aktif tanpa assignment dan belum di antrean
       const missingRecs = await db.recommendation.findMany({
         where: {
+          ...liveRecommendations.where(),
           isCurrent: true,
           assignment: null,
           proposalQueue: null,
@@ -481,6 +483,7 @@ export function createPrismaSyncStorage(
       }
 
       const queuedRows = await db.proposalQueue.findMany({
+        where: { recommendation: liveRecommendations.where() },
         include: {
           recommendation: {
             include: { assignment: true },
@@ -556,7 +559,7 @@ export function createPrismaSyncStorage(
 
       const loadRows = await db.assignment.groupBy({
         by: ["primaryAgencyId"],
-        where: { recommendation: { isCurrent: true } },
+        where: { recommendation: { ...liveRecommendations.where(), isCurrent: true } },
         _count: { _all: true },
       });
       const loads = new Map<string, number>();

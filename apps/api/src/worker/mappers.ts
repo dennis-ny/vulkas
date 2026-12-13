@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import type { WorkPriority } from "@prisma/client";
 import { VOLCANO_LEVEL_LABELS, VOLCANO_CODE_RE } from "@vulkas/shared";
 import type {
@@ -10,10 +8,9 @@ import type {
 
 export type RawRecord = Record<string, unknown>;
 
-const POSTMAN_FILENAME = "MAGMA - OPEN API v2 (Public).postman_collection.json";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-function asRecord(value: unknown): RawRecord | null {
+export function asRecord(value: unknown): RawRecord | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as RawRecord)
     : null;
@@ -561,72 +558,4 @@ export function mapEarthquakeToRecommendation(
     isCurrent: isRecommendationCurrent("GEMPA_BUMI", publishedAt, fetchedAt),
     fetchedAt,
   };
-}
-
-/**
- * Pembaca ringan koleksi Postman untuk default snapshot provider worker
- * (dipakai saat kredensial MAGMA belum diisi atau pada pengujian lokal).
- */
-export function loadPostmanEndpointList(
-  templatePath: string,
-  customSnapshotPath?: string,
-): RawRecord[] {
-  const candidates = [
-    customSnapshotPath,
-    process.env.MAGMA_SNAPSHOT_PATH,
-    path.resolve(process.cwd(), "docs", POSTMAN_FILENAME),
-    path.resolve(process.cwd(), "..", "..", "docs", POSTMAN_FILENAME),
-    path.resolve(import.meta.dir, "..", "..", "..", "..", "docs", POSTMAN_FILENAME),
-    path.resolve("/app/docs", POSTMAN_FILENAME),
-  ].filter((p): p is string => Boolean(p && p.trim()));
-
-  const filePath = candidates.find((p) => existsSync(p));
-  if (!filePath) return [];
-
-  const collection = JSON.parse(readFileSync(filePath, "utf8")) as {
-    item?: Array<{
-      item?: unknown[];
-      request?: { url?: { path?: string[] } };
-      response?: Array<{ code?: number; body?: string }>;
-    }>;
-  };
-
-  let found: unknown = null;
-  function walk(items?: unknown[]): void {
-    if (!Array.isArray(items) || found !== null) return;
-    for (const rawItem of items) {
-      const item = asRecord(rawItem);
-      if (!item) continue;
-      if (Array.isArray(item.item)) {
-        walk(item.item);
-        continue;
-      }
-      const url = asRecord(asRecord(item.request)?.url);
-      const segs = Array.isArray(url?.path) ? (url.path as string[]) : [];
-      if (`/${segs.join("/")}` !== templatePath) continue;
-      const responses = Array.isArray(item.response) ? item.response : [];
-      for (const r of responses) {
-        const resp = asRecord(r);
-        if (resp?.code !== 200 || typeof resp.body !== "string") continue;
-        try {
-          found = JSON.parse(resp.body) as unknown;
-          return;
-        } catch {
-          // skip non-JSON
-        }
-      }
-    }
-  }
-
-  walk(collection.item);
-  if (Array.isArray(found)) {
-    return found.filter((x): x is RawRecord => asRecord(x) !== null);
-  }
-  const obj = asRecord(found);
-  if (Array.isArray(obj?.data)) {
-    return (obj.data as unknown[]).filter(
-      (x): x is RawRecord => asRecord(x) !== null,
-    );
-  }
-  return [];
 }

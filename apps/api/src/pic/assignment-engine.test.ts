@@ -1,3 +1,4 @@
+import { createPostmanSyncDataProvider, loadPostmanEndpointList } from "../worker/postman.fixture";
 import { describe, expect, it } from "bun:test";
 import {
   createLlmClient,
@@ -15,9 +16,7 @@ import {
   computeVenPriority,
   createMagmaSyncWorker,
   createMemorySyncStorage,
-  createPostmanSyncDataProvider,
   extractRecommendationPoints,
-  loadPostmanEndpointList,
   mapEarthquakeToRecommendation,
   mapGroundMovementToRecommendation,
   mapVarToRecommendation,
