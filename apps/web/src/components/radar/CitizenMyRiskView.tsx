@@ -259,10 +259,8 @@ export function CitizenMyRiskView({
       if (!geo.ok) {
         onLocationErrorNotice(
           geo.reason === "denied"
-            ? "Izin lokasi ditolak. Aktifkan izin lokasi di Pengaturan Aplikasi HP atau browser Anda."
-            : geo.reason === "gps_disabled"
-              ? "GPS / Lokasi perangkat sedang mati. Nyalakan Lokasi (GPS) di panel cepat atas HP Anda lalu ketuk ulang tombol lokasi."
-              : "Gagal mengambil posisi GPS saat ini. Pastikan GPS perangkat aktif.",
+            ? "Izin lokasi ditolak browser. Aktifkan izin lokasi di pengaturan situs browser atau panel Profil."
+            : "Gagal mengambil posisi GPS saat ini. Pastikan GPS perangkat aktif.",
         );
         return;
       }

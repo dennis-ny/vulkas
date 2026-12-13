@@ -5,7 +5,6 @@ import type {
   SourcesMetadata,
   VulnerabilityCategory,
 } from "@vulkas/shared";
-import { requestCapacitorLocationOnce } from "./capacitor-bridge";
 
 export const CITIZEN_LOCATION_CONSENT_TEXT =
   "Lokasi perangkat saya disimpan secara anonim untuk menghitung jarak ke gunung api. Demi keselamatan darurat, titik lokasi dan kategori kerentanan saya hanya ditampilkan ke petugas Pusdalops saat gunung berstatus Siaga (Level III), Awas (Level IV), terjadi letusan, atau selama simulasi latihan evakuasi.";
@@ -184,12 +183,7 @@ export type GeoCaptureResult =
     }
   | {
       ok: false;
-      reason:
-        | "denied"
-        | "gps_disabled"
-        | "unavailable"
-        | "timeout"
-        | "unsupported";
+      reason: "denied" | "unavailable" | "timeout" | "unsupported";
     };
 
 const ONBOARDING_SKIPPED_KEY = "vulkas_citizen_onboarding_skipped_v1";
@@ -425,19 +419,11 @@ export async function requestNotificationPermissionSafe(): Promise<BrowserPermis
   }
 }
 
-export async function requestBrowserLocationOnce(
+export function requestBrowserLocationOnce(
   timeoutMs = 10_000,
 ): Promise<GeoCaptureResult> {
-  // Di dalam Capacitor Android APK, prioritaskan plugin native @capacitor/geolocation
-  const nativeRes = await requestCapacitorLocationOnce(
-    Math.max(timeoutMs, 12_000),
-  );
-  if (nativeRes !== null) {
-    return nativeRes;
-  }
-
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
-    return { ok: false, reason: "unsupported" };
+    return Promise.resolve({ ok: false, reason: "unsupported" });
   }
 
   return new Promise((resolve) => {

@@ -21,46 +21,11 @@ interface CapacitorPushNotificationsPlugin {
   ): Promise<CapacitorPluginHandle> | CapacitorPluginHandle;
 }
 
-interface CapacitorGeolocationPermissionStatus {
-  location: string;
-  coarseLocation?: string;
-}
-
-interface CapacitorGeolocationPosition {
-  coords: {
-    latitude: number;
-    longitude: number;
-    accuracy?: number;
-  };
-}
-
-interface CapacitorGeolocationPlugin {
-  checkPermissions(): Promise<CapacitorGeolocationPermissionStatus>;
-  requestPermissions(options?: {
-    permissions?: Array<"location" | "coarseLocation">;
-  }): Promise<CapacitorGeolocationPermissionStatus>;
-  getCurrentPosition(options?: {
-    enableHighAccuracy?: boolean;
-    timeout?: number;
-    maximumAge?: number;
-  }): Promise<CapacitorGeolocationPosition>;
-}
-
-interface VulkasLocationPlugin {
-  ensureLocationEnabled(): Promise<{
-    enabled?: boolean;
-    cancelled?: boolean;
-    openedSettings?: boolean;
-  }>;
-}
-
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
   Plugins?: {
     PushNotifications?: CapacitorPushNotificationsPlugin;
-    Geolocation?: CapacitorGeolocationPlugin;
-    VulkasLocation?: VulkasLocationPlugin;
   };
 }
 
@@ -73,87 +38,6 @@ function getCapacitor(): CapacitorGlobal | null {
 export function isCapacitorNativeApp(): boolean {
   const cap = getCapacitor();
   return Boolean(cap?.isNativePlatform?.());
-}
-
-export type CapacitorLocationResult =
-  | { ok: true; lat: number; lng: number; accuracy_m?: number }
-  | {
-      ok: false;
-      reason: "denied" | "gps_disabled" | "timeout" | "unavailable" | "unsupported";
-    };
-
-/**
- * Mengambil koordinat GPS langsung lewat plugin native `@capacitor/geolocation`
- * saat berjalan di dalam APK Android (memicu pop-up izin lokasi native & FusedLocationProvider).
- * Mengembalikan null bila tidak berjalan di Capacitor native agar pemanggil fallback ke browser API.
- */
-export async function requestCapacitorLocationOnce(
-  timeoutMs = 12_000,
-): Promise<CapacitorLocationResult | null> {
-  const cap = getCapacitor();
-  const geo = cap?.Plugins?.Geolocation;
-  if (!cap?.isNativePlatform?.() || !geo) {
-    return null;
-  }
-
-  try {
-    let perm = await geo.checkPermissions();
-    const granted =
-      perm.location === "granted" || perm.coarseLocation === "granted";
-    if (!granted) {
-      perm = await geo.requestPermissions({
-        permissions: ["location", "coarseLocation"],
-      });
-      const grantedAfter =
-        perm.location === "granted" || perm.coarseLocation === "granted";
-      if (!grantedAfter) {
-        return { ok: false, reason: "denied" };
-      }
-    }
-
-    // Jika plugin native VulkasLocation tersedia di APK, munculkan pop-up sistem
-    // Android ("Aktifkan lokasi perangkat [Oke]") sebelum memanggil getCurrentPosition
-    const vulkasLocation = cap.Plugins?.VulkasLocation;
-    if (vulkasLocation) {
-      const gpsCheck = await vulkasLocation.ensureLocationEnabled();
-      if (!gpsCheck?.enabled) {
-        return { ok: false, reason: "gps_disabled" };
-      }
-    }
-
-    const pos = await geo.getCurrentPosition({
-      enableHighAccuracy: true,
-      timeout: timeoutMs,
-      maximumAge: 0,
-    });
-
-    return {
-      ok: true,
-      lat: pos.coords.latitude,
-      lng: pos.coords.longitude,
-      accuracy_m:
-        typeof pos.coords.accuracy === "number" &&
-        Number.isFinite(pos.coords.accuracy)
-          ? Math.round(pos.coords.accuracy)
-          : undefined,
-    };
-  } catch (err) {
-    const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
-    if (msg.includes("denied") || msg.includes("permission")) {
-      return { ok: false, reason: "denied" };
-    }
-    if (
-      msg.includes("not enabled") ||
-      msg.includes("disabled") ||
-      msg.includes("os-plug-gloc-0007")
-    ) {
-      return { ok: false, reason: "gps_disabled" };
-    }
-    if (msg.includes("timeout")) {
-      return { ok: false, reason: "timeout" };
-    }
-    return { ok: false, reason: "unavailable" };
-  }
 }
 
 async function registerFcmTokenWithBackend(fcmToken: string): Promise<void> {

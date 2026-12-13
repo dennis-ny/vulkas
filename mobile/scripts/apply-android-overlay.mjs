@@ -42,10 +42,6 @@ fs.copyFileSync(
   path.join(overlayDir, "VulkasFirebaseMessagingService.kt"),
   path.join(pkgDir, "VulkasFirebaseMessagingService.kt"),
 );
-fs.copyFileSync(
-  path.join(overlayDir, "VulkasLocationPlugin.kt"),
-  path.join(pkgDir, "VulkasLocationPlugin.kt"),
-);
 
 // 3. Patch mobile/android/build.gradle untuk plugin Kotlin & Google Services
 const rootGradlePath = path.join(androidDir, "build.gradle");
@@ -82,12 +78,7 @@ if (fs.existsSync(appGradlePath)) {
   if (!appGradle.includes("com.google.firebase:firebase-messaging")) {
     appGradle = appGradle.replace(
       /(dependencies\s*\{)/,
-      "$1\n    implementation 'com.google.firebase:firebase-messaging:24.1.0'\n    implementation 'com.google.android.gms:play-services-location:21.3.0'\n    implementation 'androidx.core:core-ktx:1.13.1'",
-    );
-  } else if (!appGradle.includes("play-services-location")) {
-    appGradle = appGradle.replace(
-      /(dependencies\s*\{)/,
-      "$1\n    implementation 'com.google.android.gms:play-services-location:21.3.0'",
+      "$1\n    implementation 'com.google.firebase:firebase-messaging:24.1.0'\n    implementation 'androidx.core:core-ktx:1.13.1'",
     );
   }
 
