@@ -11,7 +11,7 @@ import {
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import type { CircleMemberStateDto } from "@/lib/circle-api";
 import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
@@ -37,7 +37,7 @@ export interface CitizenMyRiskMapProps {
   onMapTap?: () => void;
 }
 
-const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru fallback
+const DEFAULT_CENTER: [number, number] = [118, -2.5];
 
 function createOsmStyle(): maplibregl.StyleSpecification {
   return {
@@ -171,7 +171,8 @@ export function CitizenMyRiskMap({
   const familyMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   const { summits } = useVolcanoCatalog();
-  const catalogViewRef = useRef(false);
+  const catalogViewRef = useRef(true);
+  const initialCatalogFitRef = useRef(false);
   const selectedVolcanoCode = volcano?.code;
 
   const [mapError, setMapError] = useState(false);
@@ -193,17 +194,11 @@ export function CitizenMyRiskMap({
         if (cancelled || !containerRef.current) return;
         const ml = mod;
         ml.setWorkerUrl(maplibreWorkerUrl);
-        const initialCenter: [number, number] = volcano
-          ? [volcano.lng, volcano.lat]
-          : userCoords
-            ? [userCoords.lng, userCoords.lat]
-            : DEFAULT_CENTER;
-
         const map = new ml.Map({
           container: containerRef.current,
           style: createOsmStyle(),
-          center: initialCenter,
-          zoom: 11,
+          center: DEFAULT_CENTER,
+          zoom: 4,
           attributionControl: false,
         });
 
@@ -307,19 +302,42 @@ export function CitizenMyRiskMap({
     };
   }, [summits, selectedVolcanoCode]);
 
+  const fitSummitCatalog = useCallback((map: maplibregl.Map, bounds: maplibregl.LngLatBounds, duration: number) => {
+    for (const summit of summits) bounds.extend([summit.lng, summit.lat]);
+    const bottom = fullScreen
+      ? Math.min(0.45, bottomOffsetPct / 100) * map.getContainer().clientHeight
+      : 56;
+    map.fitBounds(bounds, {
+      padding: { top: 85, bottom, left: 24, right: 24 },
+      maxZoom: 10,
+      duration,
+    });
+  }, [summits, fullScreen, bottomOffsetPct]);
+
+  useEffect(() => {
+    if (!summits.length || initialCatalogFitRef.current) return;
+    let cancelled = false;
+    void import("maplibre-gl").then(({ LngLatBounds }) => {
+      const map = mapRef.current;
+      if (cancelled || !map) return;
+      const fit = () => {
+        if (cancelled || !catalogViewRef.current || initialCatalogFitRef.current) return;
+        initialCatalogFitRef.current = true;
+        fitSummitCatalog(map, new LngLatBounds(), 0);
+      };
+      if (mapLoadedRef.current) fit();
+      else map.once("load", fit);
+    });
+    return () => { cancelled = true; };
+  }, [summits.length, fitSummitCatalog]);
+
   async function showAllSummits() {
     const map = mapRef.current;
     if (!map || !summits.length) return;
     const { LngLatBounds } = await import("maplibre-gl");
     if (map !== mapRef.current) return;
-    const bounds = new LngLatBounds();
-    for (const summit of summits) bounds.extend([summit.lng, summit.lat]);
     catalogViewRef.current = true;
-    map.fitBounds(bounds, {
-      padding: { top: 85, bottom: fullScreen ? Math.min(0.45, bottomOffsetPct / 100) * map.getContainer().clientHeight : 56, left: 24, right: 24 },
-      maxZoom: 10,
-      duration: 450,
-    });
+    fitSummitCatalog(map, new LngLatBounds(), 450);
   }
 
   // Sinkronkan poligon zona, marker puncak, & titik GPS pengguna
