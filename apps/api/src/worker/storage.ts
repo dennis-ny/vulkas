@@ -138,6 +138,7 @@ export interface SyncStorage {
     input: VolcanoRecommendationUpsertInput,
   ): Promise<void>;
 
+  insertMissingRecommendations(rows: RecommendationUpsertInput[]): Promise<void>;
   upsertRecommendation(input: RecommendationUpsertInput): Promise<void>;
   applyRecommendationChangeRule?(
     recommendationId: string,
@@ -320,6 +321,10 @@ export function createPrismaSyncStorage(
           fetchedAt: input.fetchedAt,
         },
       });
+    },
+
+    async insertMissingRecommendations(rows) {
+      await db.recommendation.createMany({ data: rows, skipDuplicates: true });
     },
 
     async upsertRecommendation(input) {
@@ -871,6 +876,12 @@ export function createMemorySyncStorage(): MemorySyncStorage {
       volcanoRecommendations.set(`${input.volcanoCode}|${input.source}`, {
         ...input,
       });
+    },
+
+    async insertMissingRecommendations(rows) {
+      for (const row of rows) {
+        if (!recommendations.has(row.id)) recommendations.set(row.id, { ...row });
+      }
     },
 
     async upsertRecommendation(input) {

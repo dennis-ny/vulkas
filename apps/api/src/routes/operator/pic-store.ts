@@ -455,6 +455,7 @@ function computePicSources(
 
   return {
     ...buildSources({
+      ...(liveRecommendations.usingSnapshot ? { mode: "SNAPSHOT LOKAL", stale: true } : {}),
       updatedAt: oldestSuccessMs ? new Date(oldestSuccessMs) : nowDate,
       staleSources,
     }),

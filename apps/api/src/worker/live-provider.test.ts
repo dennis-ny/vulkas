@@ -1,3 +1,5 @@
+import { createLiveRecommendationFilter } from "../pic/live-recommendations";
+import { createPostmanSyncDataProvider } from "./postman";
 import { expect, it } from "bun:test";
 import { createLiveSyncDataProvider } from "./live-provider";
 import { createMagmaSyncWorker } from "./sync-worker";
@@ -57,4 +59,49 @@ it("menolak payload error walau status HTTP sukses", async () => {
     async apiV2<T>() { return { message: "error" } as T; },
   });
   await expect(provider.fetchVarAll()).rejects.toThrow("Format respons");
+});
+
+it("PIC memilih MAGMA, memakai JSON saat kosong atau gagal, lalu kembali ke MAGMA", async () => {
+  const storage = createMemorySyncStorage();
+  const visibility = createLiveRecommendationFilter();
+  const snapshot = createPostmanSyncDataProvider();
+  const calls: string[] = [];
+  let state = "empty";
+  const worker = createMagmaSyncWorker({
+    storage, visibility, minCallDelayMs: 0, dataMode: "LIVE API",
+    logger: { info() {}, warn() {}, error() {} },
+    provider: {
+      ...snapshot,
+      async fetchVarAll() {
+        calls.push("live");
+        if (state === "empty") return [];
+        if (state === "error") throw new Error("timeout");
+        return [{
+          gunung_api: { code: "SMR" },
+          laporan_terakhir: { noticenumber: "live-1", rekomendasi: "Uji MAGMA" },
+        }];
+      },
+    },
+    fallbackProvider: {
+      ...snapshot,
+      async fetchVarAll() {
+        calls.push("json");
+        return snapshot.fetchVarAll();
+      },
+    },
+  });
+  expect((await worker.syncVAR()).ok).toBe(false);
+  expect(storage.recommendations.size).toBe(69);
+  expect(storage.volcanoRecommendations.size).toBe(0);
+  expect((await worker.buildSources()).mode).toBe("SNAPSHOT LOKAL");
+  expect((await storage.getSyncState("var"))?.lastSuccessAt).toBeNull();
+  state = "live";
+  expect((await worker.syncVAR()).ok).toBe(true);
+  expect((await worker.buildSources()).mode).toBe("LIVE API");
+  expect(storage.recommendations.get("VAR-SMR")?.sourceRef).toBe("live-1");
+  state = "error";
+  await worker.syncVAR();
+  expect(visibility.usingSnapshot).toBe(true);
+  expect(storage.recommendations.get("VAR-SMR")?.sourceRef).toBe("live-1");
+  expect(calls).toEqual(["live", "json", "live", "live", "json"]);
 });

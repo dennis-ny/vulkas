@@ -1,3 +1,5 @@
+import { createPostmanSyncDataProvider } from "./postman";
+import { readPicFallback } from "./pic-fallback";
 import { liveRecommendations } from "../pic/live-recommendations";
 import {
   OFFICIAL_ATTRIBUTION,
@@ -109,6 +111,8 @@ export interface SyncWorkerLogger {
 export interface SyncWorkerOptions {
   storage?: SyncStorage;
   provider?: SyncDataProvider;
+  fallbackProvider?: SyncDataProvider;
+  visibility?: typeof liveRecommendations;
   extractor?: RecommendationExtractor;
   llmClient?: LlmClient | null;
   minCallDelayMs?: number;
@@ -172,6 +176,22 @@ export function createMagmaSyncWorker(
 ): MagmaSyncWorker {
   const storage = options.storage ?? createPrismaSyncStorage();
   const provider = options.provider ?? createLiveSyncDataProvider();
+  const fallback = options.fallbackProvider ??
+    (options.provider ? undefined : createPostmanSyncDataProvider());
+  const visibility = options.visibility ?? (options.provider ? undefined : liveRecommendations);
+
+  async function useFallback(job: SyncJobName, at: Date) {
+    if (!fallback) return;
+    try {
+      const rows = await readPicFallback(fallback, job, at);
+      if (!rows.length) return;
+      await storage.insertMissingRecommendations(rows);
+      visibility?.setFallback(job, rows.map((row) => row.id));
+    } catch {
+      logger.warn(`[worker] cadangan PIC untuk ${job} tidak tersedia`);
+    }
+  }
+
   const extractor = options.extractor;
   const llmClient = options.llmClient;
   const minCallDelayMs = Math.max(
@@ -261,6 +281,7 @@ export function createMagmaSyncWorker(
         existingState?.notBefore &&
         attemptMs < existingState.notBefore.getTime()
       ) {
+        await useFallback(job, attemptDate);
         return {
           job,
           ok: true,
@@ -273,7 +294,7 @@ export function createMagmaSyncWorker(
 
       const { processed, eventsEmitted } = await handler(attemptDate);
 
-      if ((job === "var" || job === "volcano_list") && processed === 0) {
+      if (processed === 0 && (job === "var" || job === "volcano_list" || (fallback && job !== "vona"))) {
         throw new Error(`Tidak ada data valid untuk ${job}`);
       }
 
@@ -286,6 +307,7 @@ export function createMagmaSyncWorker(
         notBefore: null,
       };
       await storage.saveSyncState(successState);
+      visibility?.setFallback(job, []);
 
       return {
         job,
@@ -307,6 +329,7 @@ export function createMagmaSyncWorker(
         notBefore: retryMs ? new Date(now() + retryMs) : null,
       };
       await storage.saveSyncState(failedState);
+      await useFallback(job, attemptDate);
       logger.warn(
         `[worker] job ${job} gagal (${nextFails}x berturut-turut): ${errorMsg}`,
       );
@@ -373,7 +396,7 @@ export function createMagmaSyncWorker(
 
   async function saveRecommendation(row: RecommendationUpsertInput) {
     await storage.upsertRecommendation(row);
-    if (!options.provider) liveRecommendations.record(row.id, row.fetchedAt);
+    visibility?.record(row.id, row.fetchedAt);
     await storage.applyRecommendationChangeRule?.(
       row.id,
       row.contentHash,
@@ -696,7 +719,7 @@ export function createMagmaSyncWorker(
 
     return {
       provider: OFFICIAL_ATTRIBUTION.provider,
-      mode: modeOverride ?? defaultDataMode,
+      mode: modeOverride ?? (visibility?.usingSnapshot ? "SNAPSHOT LOKAL" : defaultDataMode),
       updated_at: new Date(latestSuccessMs || now()).toISOString(),
       stale: staleSources.length > 0,
       stale_sources: staleSources,

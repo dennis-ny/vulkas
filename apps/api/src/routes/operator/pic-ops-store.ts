@@ -486,6 +486,7 @@ export function computePicOpsSources(
 
   return {
     ...buildSources({
+      ...(liveRecommendations.usingSnapshot ? { mode: "SNAPSHOT LOKAL", stale: true } : {}),
       updatedAt: oldestSuccessMs ? new Date(oldestSuccessMs) : nowDate,
       staleSources,
     }),
@@ -1360,7 +1361,7 @@ export function createPrismaOperatorPicOpsStore(
       });
 
       return {
-        mode: resolveMagmaDataMode(env),
+        mode: liveRecommendations.usingSnapshot ? "SNAPSHOT LOKAL" : resolveMagmaDataMode(env),
         sync_state: syncStateList,
         llm: resolveLlmStatusInfo(llmRow?.requests ?? 0, env),
         queue_length: queueLength,

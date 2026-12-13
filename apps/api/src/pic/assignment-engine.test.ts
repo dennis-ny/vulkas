@@ -1,4 +1,4 @@
-import { createPostmanSyncDataProvider, loadPostmanEndpointList } from "../worker/postman.fixture";
+import { createPostmanSyncDataProvider, loadPostmanEndpointList } from "../worker/postman";
 import { describe, expect, it } from "bun:test";
 import {
   createLlmClient,

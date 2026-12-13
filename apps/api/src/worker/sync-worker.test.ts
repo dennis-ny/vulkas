@@ -1,4 +1,4 @@
-import { createPostmanSyncDataProvider } from "./postman.fixture";
+import { createPostmanSyncDataProvider } from "./postman";
 import { describe, expect, it } from "bun:test";
 import { sourcesSchema } from "@vulkas/shared";
 import {

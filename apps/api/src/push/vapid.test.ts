@@ -634,6 +634,7 @@ describe("RADAR-04: Pengirim Web Push asinkron, Drill Level IV, cleanup 404/410,
       },
       async upsertVolcanoRecommendation() {},
       async upsertRecommendation() {},
+      async insertMissingRecommendations() {},
       async hasSeenEvent() {
         return false;
       },
