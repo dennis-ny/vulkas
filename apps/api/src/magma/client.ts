@@ -7,9 +7,10 @@ import {
 import { officialUrl, type QueryParams } from "./whitelist";
 
 export const LOGIN_COOLDOWN_MS = 3_600_000;
-export const REQUEST_TIMEOUT_MS = 10_000;
+export const REQUEST_TIMEOUT_MS = 12_000;
 export const LOGIN_TIMEOUT_MS = 15_000;
-export const HOST_DOWN_MS = 60_000;
+export const HOST_DOWN_MS = 15_000;
+export const HOST_DOWN_FAILURE_THRESHOLD = 3;
 export const EXPIRY_MARGIN_MS = 5 * 60_000;
 export const BUDGET_PER_MINUTE = 50;
 export const BUDGET_PER_DAY = 4_800;
@@ -211,7 +212,21 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
   let storeHydrated = false;
   let tokenInFlight: Promise<string> | null = null;
   let hostDownUntil = 0;
+  let consecutiveNetworkFailures = 0;
   let rateLimitedUntil = 0;
+
+  function recordNetworkFailure(): void {
+    consecutiveNetworkFailures += 1;
+    if (consecutiveNetworkFailures >= HOST_DOWN_FAILURE_THRESHOLD) {
+      hostDownUntil = now() + HOST_DOWN_MS;
+      consecutiveNetworkFailures = 0;
+    }
+  }
+
+  function recordNetworkSuccess(): void {
+    consecutiveNetworkFailures = 0;
+    hostDownUntil = 0;
+  }
 
   // Local sliding-window & daily budget tracker
   const minuteWindow: number[] = [];
@@ -342,8 +357,9 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
         redirect: "error",
         signal: controller.signal,
       });
+      recordNetworkSuccess();
     } catch {
-      hostDownUntil = now() + HOST_DOWN_MS;
+      recordNetworkFailure();
       logSafe(
         "error",
         "[magma] login gagal: host MAGMA tidak dapat dihubungi atau timeout",
@@ -508,15 +524,17 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
-      return await fetchImpl(url.toString(), {
+      const res = await fetchImpl(url.toString(), {
         method: "GET",
         headers,
         // Cegah kebocoran Bearer token ke domain lain lewat redirect
         redirect: opts.bearer ? "error" : "follow",
         signal: controller.signal,
       });
+      recordNetworkSuccess();
+      return res;
     } catch {
-      hostDownUntil = now() + HOST_DOWN_MS;
+      recordNetworkFailure();
       logSafe(
         "error",
         `[magma] permintaan jaringan gagal pada ${url.pathname}`,
