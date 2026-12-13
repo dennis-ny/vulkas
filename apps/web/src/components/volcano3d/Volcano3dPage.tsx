@@ -4,7 +4,6 @@ import {
   Info,
   Loader2,
   MapPin,
-  Mountain,
   RotateCcw,
   RotateCw,
   Search,
@@ -502,23 +501,45 @@ export function Volcano3dPage() {
     >
       {/* Header Mengambang di atas Peta 3D (tanpa background header) */}
       <header className="topbar pointer-events-none absolute inset-x-0 top-3 z-30 px-3 sm:px-4">
-        <div className="mx-auto flex items-start justify-between gap-2">
-          {/* Brand (disembunyikan pada mode embed) */}
-          {!embed && (
-            <div className="brand pointer-events-auto flex items-center gap-2">
+        <div className="relative mx-auto flex items-start justify-between gap-2">
+          {/* Brand VULKAS: tengah atas di mobile (Vulkas-Teks.png), kiri di desktop (Vulkas-logo.png), tanpa bg */}
+          <div className="brand pointer-events-none absolute left-1/2 inline-flex h-9 -translate-x-1/2 select-none items-center justify-center md:pointer-events-auto md:static md:h-10 md:translate-x-0 md:px-1">
+            {embed ? (
+              <>
+                <img
+                  src="/Vulkas-Teks.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="block h-5 w-auto select-none object-contain md:hidden"
+                />
+                <img
+                  src="/Vulkas-logo.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="hidden h-6 w-auto select-none object-contain md:block"
+                />
+              </>
+            ) : (
               <a
                 href="/"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-ink/95 pr-3.5 pl-1 text-white no-underline shadow-floating"
+                className="inline-flex items-center no-underline"
+                aria-label="Beranda VULKAS"
               >
-                <span className="inline-flex size-8 items-center justify-center rounded-full bg-accent text-ink">
-                  <Mountain className="size-4" aria-hidden="true" />
-                </span>
-                <span className="hidden text-xs font-extrabold tracking-tight sm:inline">
-                  Gunung Api 3D
-                </span>
+                <img
+                  src="/Vulkas-Teks.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="block h-5 w-auto select-none object-contain md:hidden"
+                />
+                <img
+                  src="/Vulkas-logo.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="hidden h-6 w-auto select-none object-contain md:block"
+                />
               </a>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Pemilih 69 Gunung menggunakan shadcn/ui Select + Search */}
           <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-md">
@@ -529,7 +550,7 @@ export function Volcano3dPage() {
               <Select value={selectedCode} onValueChange={setSelectedCode}>
                 <SelectTrigger
                   id="volcano-select"
-                  className="h-9 w-full max-w-[125px] rounded-full border border-accent bg-accent px-3 text-[11px] font-bold text-ink shadow-floating focus-visible:border-primary sm:h-10 sm:max-w-none sm:px-3.5 sm:text-xs"
+                  className="h-9 w-full max-w-[115px] rounded-full border border-accent bg-accent px-3 text-[11px] font-bold text-ink shadow-floating focus-visible:border-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none"
                 >
                   {selectedVolcano ? (
                     <span className="truncate">
@@ -644,7 +665,7 @@ export function Volcano3dPage() {
                   "inline-flex size-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-bold shadow-floating transition-colors sm:h-10 sm:w-auto sm:px-3.5",
                   panelOpen
                     ? "border-accent bg-accent text-ink"
-                    : "border-white/20 bg-ink/95 text-accent hover:bg-ink",
+                    : "border-white/20 bg-ink text-accent hover:bg-card",
                 )}
               >
                 {panelOpen ? (
@@ -685,9 +706,22 @@ export function Volcano3dPage() {
           <div
             className={cn(
               "pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col gap-2",
+              embed ? "md:bottom-28 lg:bottom-24" : "md:bottom-24",
               panelOpen && "lg:right-[384px]",
             )}
           >
+            {/* Desktop: Inspektor Titik ditaruh tepat di atas Timeline */}
+            {selectedVolcano && inspectedPoint && (
+              <div className="pointer-events-auto hidden max-h-[42dvh] w-[400px] max-w-full overflow-y-auto rounded-[24px] border border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:block">
+                <Volcano3dInspector
+                  volcano={selectedVolcano}
+                  detail={detail}
+                  point={inspectedPoint}
+                  onClose={clearInspection}
+                />
+              </div>
+            )}
+
             {/* Baris 1: Timeline sejajar horizontal dengan tombol kontrol & Lokasi Saya */}
             <div className="flex items-end justify-between gap-2">
               {/* Tombol Timeline — Biru Gelap Midnight Navy (#0F0B2C), menutup inspektor & pengaturan saat dibuka */}
@@ -822,6 +856,24 @@ export function Volcano3dPage() {
                 <span>Abu</span>
               </span>
             </div>
+          </div>
+
+          {/* Desktop: Sumber data footer berbentuk card kotak sejajar horizontal dengan navigasi bawah */}
+          <div
+            className={cn(
+              "pointer-events-auto absolute left-3 z-20 hidden w-fit max-w-[165px] md:block lg:max-w-[260px] xl:max-w-sm",
+              embed ? "bottom-4" : "bottom-3",
+            )}
+          >
+            <AttributionFooter
+              updatedAt={meta?.fetched_at}
+              dataMode={dataMode}
+              variant="dark"
+              hideHackathonBrand
+              dense
+              compact
+              className="rounded-[20px] border border-white/15 bg-ink shadow-floating"
+            />
           </div>
         </section>
 
@@ -1016,11 +1068,11 @@ export function Volcano3dPage() {
           </section>
         )}
 
-        {/* Sheet Bawah Inspektor Titik (absolute di dalam <main> sehingga selalu tepat di atas footer) */}
+        {/* Mobile: Sheet Bawah Inspektor Titik (absolute di dalam <main>; di desktop tampil di atas Timeline) */}
         {selectedVolcano && inspectedPoint && (
           <section
             aria-label="Inspektor Titik Peta 3D"
-            className="absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:inset-x-auto md:bottom-3 md:left-3 md:w-[400px] md:rounded-[28px] md:border"
+            className="absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:hidden"
           >
             <Volcano3dInspector
               volcano={selectedVolcano}
@@ -1036,7 +1088,7 @@ export function Volcano3dPage() {
           <aside
             id="side-panel"
             tabIndex={-1}
-            className="absolute inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink/95 p-4 text-white shadow-floating lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border"
+            className="absolute inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink p-4 text-white shadow-floating lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border"
           >
             {errorMsg && (
               <div
@@ -1063,18 +1115,19 @@ export function Volcano3dPage() {
         )}
       </main>
 
-      {/* Footer Atribusi Resmi (di bawah peta, rata kiri dengan ruang aman untuk floating pill nav saat embed) */}
+      {/* Mobile: Footer Atribusi Resmi di bawah peta (di desktop tampil sebagai card di bawah legenda) */}
       <AttributionFooter
         updatedAt={meta?.fetched_at}
         dataMode={dataMode}
         variant="dark"
         hideHackathonBrand
         dense
-        className={
+        className={cn(
+          "flex-none md:hidden",
           embed
-            ? "flex-none pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
-            : "flex-none pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
-        }
+            ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
+            : "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
       />
     </div>
   );
