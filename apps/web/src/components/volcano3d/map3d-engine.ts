@@ -1190,7 +1190,7 @@ export function createMap3dEngine(
         ((rBase + (rTop - rBase) * fm ** 0.75) * billow * cap) / 1000;
 
       // Warna: coklat-abu gelap di bawah, abu kebiruan terang di atas
-      const g = Math.round(18 + 26 * fm);
+      const g = Math.round(46 + 76 * fm);
       const coreColor = `rgb(${g + Math.round(8 * (1 - fm))}, ${g}, ${g + Math.round(4 * fm)})`;
 
       for (let p = 0; p < ASH_PUFFS; p++) {
