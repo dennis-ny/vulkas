@@ -82,6 +82,31 @@ function createOsmStyle(): maplibregl.StyleSpecification {
   };
 }
 
+function createSummitIcon() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 48;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  context.beginPath();
+  context.arc(24, 24, 22, 0, 2 * Math.PI);
+  context.fillStyle = "#0F0B2C";
+  context.fill();
+  context.lineWidth = 4;
+  context.strokeStyle = "#FFFFFF";
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(24, 15);
+  context.lineTo(33, 31);
+  context.lineTo(15, 31);
+  context.closePath();
+  context.fillStyle = "#FED41E";
+  context.fill();
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 function makeSummitEl(name: string, statusLabel: string): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "flex flex-col items-center pointer-events-none select-none";
@@ -331,15 +356,17 @@ export function CircleMapCanvas({
               type: "geojson",
               data: { type: "FeatureCollection", features: [] },
             });
+            const icon = createSummitIcon();
+            if (!icon) return;
+            map.addImage("circle-summit-icon", icon, { pixelRatio: 2 });
             map.addLayer({
               id: "circle-summits",
-              type: "circle",
+              type: "symbol",
               source: "circle-summits",
-              paint: {
-                "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 3, 10, 6],
-                "circle-color": "#303CEC",
-                "circle-stroke-color": "#FFFFFF",
-                "circle-stroke-width": 1,
+              layout: {
+                "icon-image": "circle-summit-icon",
+                "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 10, 1],
+                "icon-allow-overlap": true,
               },
             });
 
@@ -646,7 +673,9 @@ export function CircleMapCanvas({
             </span>
             {catalogSummits ? (
               <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+                <span className="inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-ink text-[8px] leading-none text-accent" aria-hidden="true">
+                  ▲
+                </span>
                 Puncak gunung
               </span>
             ) : !interactivePick && (
