@@ -835,12 +835,20 @@ export function formatAuditActionLabel(item: PicAuditHistoryItem): string {
   const jam = formatTimeOnlyId(item.at, "WIB");
   const actor = item.operator_name || "Sistem";
   switch (item.action) {
+    case "propose":
+      if (item.detail?.origin === "llm") return `Diusulkan AI ${jam}`;
+      if (item.detail?.origin === "rules") return `Diusulkan aturan lokal ${jam}`;
+      return `Usulan dibuat ${jam}`;
+    case "auto_restored_approved":
+      return `Persetujuan dipulihkan otomatis ${jam}`;
     case "propose_ai":
       return `Diusulkan AI ${jam}`;
     case "propose_local":
       return `Diusulkan aturan lokal ${jam}`;
     case "approve":
-      return `Disetujui ${actor} ${jam}`;
+      return item.detail?.bulk === true
+        ? `Disetujui massal ${actor} ${jam}`
+        : `Disetujui ${actor} ${jam}`;
     case "approve_bulk":
       return `Disetujui massal ${actor} ${jam}`;
     case "edit":

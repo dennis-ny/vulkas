@@ -304,6 +304,20 @@ describe("PIC-05: Detail Rekomendasi & Penugasan S-03 (anti-XSS, snapshot, share
     ).toBe("Disetujui Budi 10.03");
   });
 
+  it("menampilkan asal usulan dari detail audit tanpa nama model atau kode aksi", () => {
+    const entry = {
+      id: "h-2", at: "2026-12-11T02:40:00.000Z", operator_id: null,
+      operator_name: "Sistem", action: "propose", target: "VAR-WUR", detail: null,
+    };
+    expect(formatAuditActionLabel({ ...entry, detail: { origin: "llm", model: "gemma3" } }))
+      .toBe("Diusulkan AI 09.40");
+    expect(formatAuditActionLabel({ ...entry, detail: { origin: "rules" } }))
+      .toBe("Diusulkan aturan lokal 09.40");
+    expect(formatAuditActionLabel(entry)).toBe("Usulan dibuat 09.40");
+    expect(formatAuditActionLabel({ ...entry, action: "auto_restored_approved" }))
+      .toBe("Persetujuan dipulihkan otomatis 09.40");
+  });
+
   it("extractSnapshotComparison & buildSingleItemShareText menyusun pembanding dan ringkasan WA", () => {
     const detail: PicRecommendationDetailResponse = {
       recommendation: {

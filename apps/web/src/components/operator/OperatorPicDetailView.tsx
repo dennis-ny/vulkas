@@ -45,6 +45,8 @@ import { cn } from "@/lib/utils";
 import { OperatorPicEditAssignmentForm } from "./OperatorPicEditAssignmentForm";
 import { OperatorPicReproposeModal } from "./OperatorPicReproposeModal";
 
+const HISTORY_PREVIEW_SIZE = 2;
+
 export interface OperatorPicDetailViewProps {
   recommendationId: string;
   onBack: () => void;
@@ -72,6 +74,7 @@ export function OperatorPicDetailView({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [showSnapshotCompare, setShowSnapshotCompare] = useState(false);
 
   const [approving, setApproving] = useState(false);
@@ -101,6 +104,7 @@ export function OperatorPicDetailView({
 
   useEffect(() => {
     setIsEditing(false);
+    setHistoryExpanded(false);
     void loadDetail();
   }, [loadDetail]);
 
@@ -212,6 +216,7 @@ export function OperatorPicDetailView({
 
   const { recommendation: rec, assignment, primary_workload, history, sources } =
     detail;
+  const visibleHistory = historyExpanded ? history : history.slice(0, HISTORY_PREVIEW_SIZE);
   const volcanoLevel =
     rec.category === "VAR" || rec.category === "VEN"
       ? extractVolcanoLevelFromStatus(rec.official_status)
@@ -741,13 +746,40 @@ export function OperatorPicDetailView({
             {/* 8. Riwayat Audit */}
             {history.length > 0 && (
               <div className="space-y-2 border-t border-border pt-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <History className="size-3.5" aria-hidden="true" />
-                  <span>Riwayat</span>
-                </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {history.map(formatAuditActionLabel).join(" · ")}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <History className="size-3.5" aria-hidden="true" />
+                    Riwayat
+                  </p>
+                  {history.length > HISTORY_PREVIEW_SIZE && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={historyExpanded}
+                      aria-controls="pic-audit-history"
+                      className="text-xs text-primary"
+                      onClick={() => setHistoryExpanded((open) => !open)}
+                    >
+                      {historyExpanded ? (
+                        <>Ringkas <ChevronUp className="size-4" aria-hidden="true" /></>
+                      ) : (
+                        <>Lihat {history.length - HISTORY_PREVIEW_SIZE} lainnya <ChevronDown className="size-4" aria-hidden="true" /></>
+                      )}
+                    </Button>
+                  )}
+                </div>
+                <ol
+                  id="pic-audit-history"
+                  aria-label="Riwayat penugasan, terbaru dahulu"
+                  className="max-h-52 space-y-1.5 overflow-y-auto text-xs leading-relaxed text-muted-foreground"
+                >
+                  {visibleHistory.map((entry) => (
+                    <li key={entry.id} className="break-words">
+                      {formatAuditActionLabel(entry)}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
 
