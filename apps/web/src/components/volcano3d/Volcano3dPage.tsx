@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  GraduationCap,
   Info,
   Loader2,
   MapPin,
@@ -44,6 +45,7 @@ import {
   type InspectPinKind,
 } from "./map3d-config";
 import type { Map3dEngine } from "./map3d-engine";
+import { Volcano3dEducationPlayer } from "./Volcano3dEducationPlayer";
 import {
   Volcano3dInspector,
   type InspectedPointState,
@@ -181,6 +183,7 @@ export function Volcano3dPage() {
   const [panelOpen, setPanelOpen] = useState(!embed);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [eduOpen, setEduOpen] = useState(false);
   const [inspectorSnap, setInspectorSnap] = useState<InspectorSheetSnap>("peek");
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -214,9 +217,14 @@ export function Volcano3dPage() {
   wmsLayerInputRef.current = wmsLayerInput;
   const lastAshRef = useRef<AshPlumeData | null>(null);
   const lastInspectRef = useRef<{ lngLat: [number, number]; kind: InspectPinKind } | null>(null);
+  const eduOpenRef = useRef<boolean>(eduOpen);
+  eduOpenRef.current = eduOpen;
 
   const inspectPoint = useCallback(
     (lngLat: [number, number], kind: InspectPinKind) => {
+      if (eduOpenRef.current && kind === "click") {
+        return;
+      }
       const [lng, lat] = lngLat;
       if (!isInIndonesia(lat, lng)) {
         setGpsError(
@@ -489,7 +497,7 @@ export function Volcano3dPage() {
         setErrorMsg(null);
         if (engine) {
           void engine.ready.then(() => {
-            if (!ac.signal.aborted) {
+            if (!ac.signal.aborted && !eduOpenRef.current) {
               engine.updateVolcanoZones(
                 res.data.rekomendasi.max_extent_km,
                 res.data.rekomendasi.zones,
@@ -574,6 +582,29 @@ export function Volcano3dPage() {
   const handleResetCamera = () => {
     engineRef.current?.resetCamera(detail?.rekomendasi.max_extent_km);
   };
+
+  const closeEduMode = useCallback(() => {
+    setEduOpen(false);
+    const eng = engineRef.current;
+    if (eng) {
+      eng.setZones(detail?.rekomendasi.zones ?? []);
+      eng.setAsh(lastAshRef.current);
+      eng.resetCamera(detail?.rekomendasi.max_extent_km);
+    }
+  }, [detail]);
+
+  const openEduMode = useCallback(() => {
+    clearInspection();
+    setTimelineOpen(false);
+    setSettingsOpen(false);
+    setPanelOpen(false);
+    setVolcanoPickerOpen(false);
+    // Kunci studi kasus edukasi khusus di G. Semeru (SMR) agar geometri sektor 13 km tenggara akurat
+    if (selectedCode !== "SMR") {
+      setSelectedCode("SMR");
+    }
+    setEduOpen(true);
+  }, [clearInspection, selectedCode]);
 
   const applyWms = (enabled: boolean, layerName: string) => {
     setWmsErrorCount(0);
@@ -660,11 +691,28 @@ export function Volcano3dPage() {
               <button
                 id="volcano-select"
                 type="button"
+                disabled={eduOpen}
                 aria-haspopup="dialog"
                 aria-expanded={volcanoPickerOpen}
-                aria-label="Pilih gunung api"
-                onClick={() => setVolcanoPickerOpen(true)}
-                className="flex h-10 min-w-0 max-w-[150px] cursor-pointer items-center justify-between gap-1.5 rounded-full border border-accent bg-accent px-3 text-left text-xs font-bold text-ink shadow-floating transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:max-w-[240px] sm:px-3.5 md:w-full md:max-w-md"
+                aria-label={
+                  eduOpen
+                    ? "Pemilih gunung dikunci pada G. Semeru selama simulasi edukasi"
+                    : "Pilih gunung api"
+                }
+                title={
+                  eduOpen
+                    ? "Studi kasus edukasi dikunci pada G. Semeru (tutup Edukasi untuk memilih gunung lain)"
+                    : undefined
+                }
+                onClick={() => {
+                  if (!eduOpen) setVolcanoPickerOpen(true);
+                }}
+                className={cn(
+                  "flex h-10 min-w-0 max-w-[150px] items-center justify-between gap-1.5 rounded-full border border-accent bg-accent px-3 text-left text-xs font-bold text-ink shadow-floating transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:max-w-[240px] sm:px-3.5 md:w-full md:max-w-md",
+                  eduOpen
+                    ? "cursor-not-allowed opacity-85"
+                    : "cursor-pointer hover:brightness-95",
+                )}
               >
                 <span className="truncate">
                   {selectedVolcano ? (
@@ -709,14 +757,16 @@ export function Volcano3dPage() {
                   onClick={() =>
                     setPanelOpen((prev) => {
                       const next = !prev;
-                      if (
-                        next &&
-                        typeof window !== "undefined" &&
-                        window.innerWidth < 1024
-                      ) {
-                        setTimelineOpen(false);
-                        setSettingsOpen(false);
-                        clearInspection();
+                      if (next) {
+                        if (eduOpen) closeEduMode();
+                        if (
+                          typeof window !== "undefined" &&
+                          window.innerWidth < 1024
+                        ) {
+                          setTimelineOpen(false);
+                          setSettingsOpen(false);
+                          clearInspection();
+                        }
                       }
                       return next;
                     })
@@ -805,7 +855,8 @@ export function Volcano3dPage() {
             </div>
           )}
 
-          {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
+          {/* Panel Kontrol Peta 3D (disembunyikan sementara selama Mode Edukasi aktif) */}
+          {!eduOpen && (
           <div
             className={cn(
               "pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col gap-2 md:bottom-24",
@@ -824,48 +875,63 @@ export function Volcano3dPage() {
               </div>
             )}
 
-            {/* Baris 1: Timeline sejajar horizontal dengan tombol kontrol & Lokasi Saya */}
+            {/* Baris 1: Timeline + Edukasi sejajar horizontal dengan tombol kontrol & Lokasi Saya */}
             <div className="flex items-end justify-between gap-2">
-              {/* Tombol Timeline — Biru Gelap Midnight Navy (#0F0B2C), menutup inspektor & pengaturan saat dibuka */}
-              <button
-                type="button"
-                aria-expanded={timelineOpen}
-                aria-controls="timeline"
-                onClick={() => {
-                  setTimelineOpen((prev) => {
-                    const next = !prev;
-                    if (next) {
-                      clearInspection();
-                      setSettingsOpen(false);
-                      if (
-                        typeof window !== "undefined" &&
-                        window.innerWidth < 1024
-                      ) {
-                        setPanelOpen(false);
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Tombol Timeline — Biru Gelap Midnight Navy (#0F0B2C), menutup inspektor & pengaturan saat dibuka */}
+                <button
+                  type="button"
+                  aria-expanded={timelineOpen}
+                  aria-controls="timeline"
+                  onClick={() => {
+                    setTimelineOpen((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        clearInspection();
+                        setSettingsOpen(false);
+                        if (
+                          typeof window !== "undefined" &&
+                          window.innerWidth < 1024
+                        ) {
+                          setPanelOpen(false);
+                        }
                       }
-                    }
-                    return next;
-                  });
-                }}
-                className={cn(
-                  "pointer-events-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold shadow-floating transition-colors",
-                  timelineOpen
-                    ? "border-accent bg-accent text-ink"
-                    : "border-white/15 bg-ink/95 text-white hover:bg-ink",
-                )}
-              >
-                <ChevronRight
+                      return next;
+                    });
+                  }}
                   className={cn(
-                    "size-3.5 transition-transform",
-                    timelineOpen ? "rotate-90 text-ink" : "text-accent",
+                    "pointer-events-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold shadow-floating transition-colors",
+                    timelineOpen
+                      ? "border-accent bg-accent text-ink"
+                      : "border-white/15 bg-ink/95 text-white hover:bg-ink",
                   )}
-                  aria-hidden="true"
-                />
-                <span>
-                  Timeline
-                  <span className="hidden sm:inline"> · Terkini / Replay</span>
-                </span>
-              </button>
+                >
+                  <ChevronRight
+                    className={cn(
+                      "size-3.5 transition-transform",
+                      timelineOpen ? "rotate-90 text-ink" : "text-accent",
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Timeline
+                    <span className="hidden sm:inline"> · Terkini / Replay</span>
+                  </span>
+                </button>
+
+                {/* Tombol Mode Simulasi Edukasi 7 Babak */}
+                {selectedVolcano && engineReady && (
+                  <button
+                    id="btn-edukasi"
+                    type="button"
+                    onClick={openEduMode}
+                    className="pointer-events-auto inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/60 bg-ink/95 px-3.5 py-2 text-xs font-extrabold text-accent shadow-floating transition-colors hover:border-accent hover:bg-ink"
+                  >
+                    <GraduationCap className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Edukasi</span>
+                  </button>
+                )}
+              </div>
 
               {/* Kanan: ⚙ Pengaturan Peta + ↺ Reset + 📍 Lokasi Saya (sejajar dengan Timeline) */}
               <div className="map-fab pointer-events-auto flex shrink-0 items-center gap-1.5">
@@ -974,6 +1040,20 @@ export function Volcano3dPage() {
               </div>
             )}
           </div>
+          )}
+
+          {/* Player Simulasi Edukasi Evakuasi 7 Babak (dikunci khusus G. Semeru / SMR) */}
+          {eduOpen &&
+            !loadingDetail &&
+            selectedVolcano &&
+            selectedVolcano.code === "SMR" && (
+              <Volcano3dEducationPlayer
+                volcano={selectedVolcano}
+                engine={engineRef.current}
+                embed={embed}
+                onClose={closeEduMode}
+              />
+            )}
 
           {/* Desktop lebar (>=1280px embed, atau semua desktop standalone): footer card sejajar kiri bawah */}
           <div
@@ -1388,6 +1468,7 @@ export function Volcano3dPage() {
                           key={v.code}
                           type="button"
                           onClick={() => {
+                            setEduOpen(false);
                             setSelectedCode(v.code);
                             setSearch("");
                             setVolcanoPickerOpen(false);
