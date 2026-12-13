@@ -581,6 +581,17 @@ export function CitizenMyRiskMap({
               className="hidden h-6 w-auto select-none object-contain md:block"
             />
           </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <a
+            href="/operator"
+            aria-label="Buka Dashboard Operator Pusdalops"
+            title="Dashboard Operator Pusdalops"
+            className="pointer-events-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <User className="size-5" aria-hidden="true" />
+          </a>
 
           <button
             type="button"
@@ -592,15 +603,6 @@ export function CitizenMyRiskMap({
             <Settings className="size-5" aria-hidden="true" />
           </button>
         </div>
-
-        <a
-          href="/operator"
-          aria-label="Buka Dashboard Operator Pusdalops"
-          title="Dashboard Operator Pusdalops"
-          className="pointer-events-auto inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <User className="size-5" aria-hidden="true" />
-        </a>
       </div>
 
       {/* Kontrol GPS + Legenda ringkas + Atribusi OpenStreetMap */}

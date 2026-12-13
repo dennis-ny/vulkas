@@ -859,23 +859,6 @@ export function CitizenMyRiskView({
                   Longsor: {matchedRisk.geohazard.landslide_class}
                 </Badge>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onOpenProfile}
-                className="h-auto border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20 hover:text-white"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: vulnOption.dotColor }}
-                />
-                <span>
-                  {vulnOption.label} • GPS {formatGpsAgeId(gpsUpdatedAt)}
-                </span>
-                <SlidersHorizontal className="size-3 text-white/80" />
-              </Button>
             </div>
 
             {activeEmergency && reportedStatus && (
