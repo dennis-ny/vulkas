@@ -6,7 +6,7 @@ import type {
 } from "@vulkas/shared";
 import { fetchVolcano3dList, type Volcano3dItem } from "./volcano3d-api";
 
-export type OperatorRole = "admin" | "operator";
+export type OperatorRole = "admin" | "operator" | "instansi";
 
 export interface OperatorUserDto {
   id: string;

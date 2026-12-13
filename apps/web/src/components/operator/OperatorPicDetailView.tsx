@@ -48,6 +48,7 @@ import {
   type PicRecommendationDetailResponse,
   PRIORITY_TAG_META,
   sanitizeExternalHttpUrl,
+  taskLabels,
 } from "@/lib/operator-pic";
 import { cn } from "@/lib/utils";
 import { OperatorPicEditAssignmentForm } from "./OperatorPicEditAssignmentForm";
@@ -753,6 +754,27 @@ export function OperatorPicDetailView({
               </>
             )}
 
+            {!!detail.agency_progress?.length && (
+              <section className="space-y-3 border-t border-border pt-4">
+                <h3 className="text-sm font-bold">Progres instansi</h3>
+                {detail.agency_progress.map(item => (
+                  <div key={item.id} className="space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>{item.name}{!item.active && " (nonaktif)"}</strong>
+                      <Badge variant="outline" className={item.status === "returned" ? "text-destructive" : ""}>
+                        {taskLabels[item.status]}
+                      </Badge>
+                    </div>
+                    {item.note && <p className="break-words">{item.note}</p>}
+                    {item.updated_at && <p className="text-muted-foreground">{formatDateTimeWibId(item.updated_at)}</p>}
+                  </div>
+                ))}
+                {detail.agency_progress.some(item => item.status === "returned") && (
+                  <p className="text-xs font-semibold">Tinjau alasan pengembalian. Ubah penugasan untuk mengirim versi baru ke semua instansi terkait.</p>
+                )}
+              </section>
+            )}
+
             {/* 8. Riwayat Audit */}
             {history.length > 0 && (
               <div className="space-y-2 border-t border-border pt-4">
@@ -787,6 +809,7 @@ export function OperatorPicDetailView({
                   {visibleHistory.map((entry) => (
                     <li key={entry.id} className="break-words">
                       {formatAuditActionLabel(entry)}
+                      {entry.action === "agency_task" && typeof entry.detail?.note === "string" && entry.detail.note && <span className="block font-normal">{entry.detail.note}</span>}
                     </li>
                   ))}
                 </ol>

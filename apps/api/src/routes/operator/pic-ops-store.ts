@@ -1,3 +1,4 @@
+import { activeLoads, tasksInstalled } from "../../pic/agency-tasks";
 import { randomBytes } from "node:crypto";
 import type {
   AssignmentOrigin,
@@ -332,6 +333,7 @@ export interface PublicRecommendationDetailResult {
 
 export interface OperatorPicOpsStore {
   getWorkload(): Promise<AgencyWorkloadItem[]>;
+  usesAgencyTasks?(): Promise<boolean>;
   listAgencies(): Promise<AgencyApiItem[]>;
   createAgency(
     input: CreateAgencyInput,
@@ -1065,13 +1067,11 @@ export function createPrismaOperatorPicOpsStore(
   env: Record<string, string | undefined> = process.env,
 ): OperatorPicOpsStore {
   return {
+    usesAgencyTasks: () => tasksInstalled(db),
     async getWorkload() {
       const [agencies, assignments] = await Promise.all([
         db.agency.findMany(),
-        db.assignment.findMany({
-          where: { recommendation: { isCurrent: true } },
-          select: { primaryAgencyId: true, priority: true },
-        }),
+        activeLoads(db),
       ]);
 
       return buildWorkloadList(agencies.map(mapPrismaAgency), assignments);
@@ -1082,16 +1082,12 @@ export function createPrismaOperatorPicOpsStore(
         db.agency.findMany({
           orderBy: [{ active: "desc" }, { name: "asc" }],
         }),
-        db.assignment.groupBy({
-          by: ["primaryAgencyId"],
-          where: { recommendation: { isCurrent: true } },
-          _count: { _all: true },
-        }),
+        activeLoads(db),
       ]);
-
-      const countMap = new Map(
-        groupedCounts.map((g) => [g.primaryAgencyId, g._count._all]),
-      );
+      const countMap = new Map<string, number>();
+      for (const {primaryAgencyId: id} of groupedCounts) {
+        countMap.set(id, (countMap.get(id) ?? 0) + 1);
+      }
 
       return agencies.map((ag) =>
         toAgencyApiItem(mapPrismaAgency(ag), countMap.get(ag.id) ?? 0),
@@ -1225,12 +1221,7 @@ export function createPrismaOperatorPicOpsStore(
           },
         });
 
-        const activeAssignmentsCount = await tx.assignment.count({
-          where: {
-            primaryAgencyId: id,
-            recommendation: { isCurrent: true },
-          },
-        });
+        const activeAssignmentsCount = (await activeLoads(tx, id)).length;
 
         return {
           ok: true,
@@ -1277,7 +1268,11 @@ export function createPrismaOperatorPicOpsStore(
           },
         });
 
-        if (refCount > 0) {
+        const linked = await tasksInstalled(tx) && (
+          await tx.agencyAccount.count({where:{agencyId:id}}) > 0 ||
+          await tx.agencyTask.count({where:{agencyId:id}}) > 0
+        );
+        if (refCount > 0 || linked) {
           const updated = await tx.agency.update({
             where: { id },
             data: { active: false },
@@ -1294,7 +1289,7 @@ export function createPrismaOperatorPicOpsStore(
           return {
             ok: true,
             deleted: false,
-            agency: toAgencyApiItem(mapPrismaAgency(updated), refCount),
+            agency: toAgencyApiItem(mapPrismaAgency(updated), (await activeLoads(tx, id)).length),
           };
         }
 

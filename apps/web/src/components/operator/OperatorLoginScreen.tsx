@@ -189,7 +189,7 @@ export function OperatorLoginScreen({
               <h1 className="text-[30px] font-extrabold leading-[1.2] tracking-tight text-foreground">
                 Masuk Dasbor
                 <br />
-                Operator Pusdalops
+                Pusdalops dan Instansi
               </h1>
             </div>
 

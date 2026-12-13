@@ -331,8 +331,10 @@ export function createOperatorWorkloadRoutes(
   router.use("*", ...guards);
 
   router.get("/", async (c) => {
-    const items = await store.getWorkload();
-    return c.json({ items });
+    const [items, usesAgencyTasks] = await Promise.all([
+      store.getWorkload(), store.usesAgencyTasks?.(),
+    ]);
+    return c.json({ items, uses_agency_tasks: usesAgencyTasks });
   });
 
   return router;

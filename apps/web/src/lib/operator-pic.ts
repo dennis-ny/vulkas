@@ -595,9 +595,9 @@ export function fetchOperatorAgencies(): Promise<
 }
 
 export function fetchOperatorWorkload(): Promise<
-  PicApiResult<{ items: PicWorkloadItem[] }>
+  PicApiResult<{ items: PicWorkloadItem[]; uses_agency_tasks?: boolean }>
 > {
-  return requestPicJson<{ items: PicWorkloadItem[] }>(
+  return requestPicJson<{ items: PicWorkloadItem[]; uses_agency_tasks?: boolean }>(
     "/api/operator/workload",
     undefined,
     "Gagal memuat data beban kerja instansi.",
@@ -758,7 +758,19 @@ export interface PicAuditHistoryItem {
   detail: Record<string, unknown> | null;
 }
 
+export const taskLabels = {
+  pending: "Menunggu konfirmasi",
+  accepted: "Diterima",
+  returned: "Dikembalikan",
+  in_progress: "Sedang diproses",
+  completed: "Selesai",
+};
+export type TaskState = keyof typeof taskLabels;
+
 export interface PicRecommendationDetailResponse {
+  agency_progress?: Array<{
+    id: string; name: string; active: boolean; status: TaskState; note: string; updated_at: string | null;
+  }>;
   recommendation: PicRecommendationDetailItem;
   assignment: PicAssignmentDetail | null;
   primary_workload: PicPrimaryWorkload | null;
@@ -832,6 +844,11 @@ export function formatAuditActionLabel(item: PicAuditHistoryItem): string {
   const jam = formatTimeOnlyId(item.at, "WIB");
   const actor = item.operator_name || "Sistem";
   switch (item.action) {
+    case "agency_task": {
+      const state = item.detail?.status as TaskState;
+      const agency = String(item.detail?.agency_name ?? "Instansi");
+      return `${agency} · ${taskLabels[state] ?? "Diperbarui"} oleh ${actor} · ${jam}`;
+    }
     case "propose":
       if (item.detail?.origin === "llm") return `Diusulkan AI ${jam}`;
       if (item.detail?.origin === "rules") return `Diusulkan aturan lokal ${jam}`;
@@ -1106,13 +1123,14 @@ export function buildOperatorExportDownloadUrl(
 // S-06, S-07, S-08, S-10, S-11: Beban Kerja, Instansi, Status Sistem, Operator (PIC-07)
 // ---------------------------------------------------------------------------
 
-export type OperatorAccountRole = "admin" | "operator";
+export type OperatorAccountRole = "admin" | "operator" | "instansi";
 
 export interface OperatorAccountItem {
   id: string;
   username: string;
   display_name: string;
   role: OperatorAccountRole;
+  agency_id?: string;
   disabled_at: string | null;
   last_seen_at: string | null;
   created_at: string;
@@ -1141,6 +1159,7 @@ export interface CreateOperatorUserPayload {
   username: string;
   display_name: string;
   role: OperatorAccountRole;
+  agency_id?: string;
   password: string;
 }
 

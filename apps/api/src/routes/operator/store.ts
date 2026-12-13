@@ -1,3 +1,4 @@
+import { tasksInstalled } from "../../pic/agency-tasks";
 import { randomUUID } from "node:crypto";
 import type { OperatorRole, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../../db";
@@ -6,6 +7,7 @@ export const OPERATOR_IDLE_TIMEOUT_MS = 12 * 60 * 60 * 1000; // 12 jam
 export const OPERATOR_MAX_SESSION_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
 
 export interface OperatorRecord {
+  agencyAccount?: { agencyId: string } | null;
   id: string;
   username: string;
   displayName: string;
@@ -17,6 +19,7 @@ export interface OperatorRecord {
 }
 
 export interface PublicOperatorUser {
+  agency_id?: string;
   id: string;
   username: string;
   display_name: string;
@@ -47,7 +50,10 @@ export interface OperatorAuthStore {
   findById(id: string): Promise<OperatorRecord | null>;
   listOperators(): Promise<OperatorRecord[]>;
   countActiveAdmins(): Promise<number>;
+  hasAgencyTasks?(): Promise<boolean>;
+  isActiveAgency?(id: string): Promise<boolean>;
   createOperator(input: {
+    agencyId?: string;
     username: string;
     displayName: string;
     passwordHash: string;
@@ -86,6 +92,7 @@ export function toPublicOperatorUser(op: OperatorRecord): PublicOperatorUser {
     username: op.username,
     display_name: op.displayName,
     role: op.role,
+    agency_id: op.agencyAccount?.agencyId,
     disabled_at: op.disabledAt ? op.disabledAt.toISOString() : null,
     last_seen_at: op.lastSeenAt ? op.lastSeenAt.toISOString() : null,
     created_at: op.createdAt.toISOString(),
@@ -119,9 +126,18 @@ export function createPrismaOperatorAuthStore(
     },
 
     async listOperators() {
-      return db.operator.findMany({
+      const users = await db.operator.findMany({
         orderBy: [{ role: "asc" }, { username: "asc" }],
       });
+      if (!users.some((u) => u.role === "instansi")) return users;
+      const links = await db.agencyAccount.findMany();
+      const byId = new Map(links.map((link) => [link.operatorId, link]));
+      return users.map((u) => ({ ...u, agencyAccount: byId.get(u.id) }));
+    },
+
+    hasAgencyTasks: () => tasksInstalled(db),
+    async isActiveAgency(id) {
+      return !!(await db.agency.findFirst({ where: { id, active: true } }));
     },
 
     async countActiveAdmins() {
@@ -137,6 +153,7 @@ export function createPrismaOperatorAuthStore(
           displayName: input.displayName,
           passwordHash: input.passwordHash,
           role: input.role,
+          ...(input.agencyId ? { agencyAccount: { create: { agencyId: input.agencyId } } } : {}),
         },
       });
     },
@@ -307,6 +324,7 @@ export function createMemoryOperatorAuthStore(
         displayName: input.displayName,
         passwordHash: input.passwordHash,
         role: input.role,
+        agencyAccount: input.agencyId ? { agencyId: input.agencyId } : null,
         disabledAt: null,
         lastSeenAt: null,
         createdAt: new Date(),

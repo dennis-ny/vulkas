@@ -2,11 +2,11 @@
 
 # Progres, penyelesaian dan dampak pada kuota
 
-> Usulan pengembangan. Belum tersedia di aplikasi dan belum menetapkan kontrak API atau skema baru.
+> Rancangan awal sebelum implementasi. Lihat [portal instansi](../06-rekomendasi-pic/portal-instansi.md) untuk perilaku setelah migrasi.
 
-## Kondisi saat ini
+## Kondisi awal
 
-Beban sekarang berasal dari penugasan utama untuk rekomendasi aktif. Pengarsipan sumber mengurangi hitungan. Belum ada siklus pelaporan progres atau penyelesaian oleh instansi.
+Beban awal berasal dari penugasan utama untuk rekomendasi aktif. Pengarsipan sumber mengurangi hitungan. Belum ada siklus pelaporan progres atau penyelesaian oleh instansi.
 
 ## Keputusan yang perlu dibahas
 

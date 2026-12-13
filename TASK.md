@@ -588,6 +588,14 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Pulihkan tab Disposisi Rekomendasi & PIC dan seluruh alur operator beserta pembatasan sesi dan peran yang sudah ada.
   - Portal Warga tetap memiliki tab Risiko Saya, Lingkar Keluarga, dan Peta 3D. Tautan Portal Publik dari halaman login menuju beranda.
 
+### - [x] PIC-11 — Akun dan penugasan instansi
+- **Branch** `dev` sesuai permintaan, implementasi lokal tanpa commit.
+- [x] Admin membuat akun terikat satu instansi. Akses ke data internal operator dibatasi di server.
+- [x] Terima, kembalikan, laporkan progres dan selesaikan tugas per instansi serta versi.
+- [x] Tampilkan progres di detail PIC, catat riwayat dan hitung beban aktif.
+- [x] Uji dengan PostgreSQL terisolasi dan browser. Aktivasi database bersama terpisah.
+- [Panduan portal instansi](docs/dokumentasi-kode/06-rekomendasi-pic/portal-instansi.md)
+
 ---
 
 ### 🟣 JALUR D — Pilar 4: Simulasi Gunung Api 3D (`/3d`)

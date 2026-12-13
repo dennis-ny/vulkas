@@ -303,7 +303,7 @@ export function OperatorPicAgenciesView({
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin
-              ? "Kelola mandat, kata kunci pencocokan, kapasitas maksimal, dan status aktif instansi. Instansi tidak dapat dihapus agar riwayat penugasan tetap utuh."
+              ? "Kelola mandat, kata kunci pencocokan, kapasitas maksimal, dan status aktif instansi. Untuk memberikan akses, buka Kelola Akun lalu pilih Tambah akun."
               : "Daftar instansi penanggung jawab koordinasi kebencanaan (mode baca-saja)."}
           </p>
         </div>
@@ -503,6 +503,7 @@ export function OperatorPicAgenciesView({
               <DialogDescription>
                 Kata kunci mandat dipakai aturan lokal dan AI untuk mencocokkan
                 poin rekomendasi. Perubahan berlaku untuk usulan berikutnya.
+                {!editingAgency && " Menambah instansi tidak otomatis membuat akun petugas."}
               </DialogDescription>
             </DialogHeader>
 

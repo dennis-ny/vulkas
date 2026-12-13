@@ -1,3 +1,4 @@
+import { AgencyDashboard } from "./AgencyDashboard";
 import type { SourcesMetadata } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataSourceMode } from "@/components/shared";
@@ -211,7 +212,7 @@ export function OperatorPortalApp({
 
   // Muat overview + detail gunung saat operator masuk
   useEffect(() => {
-    if (!operator) return;
+    if (!operator || operator.role === "instansi") return;
     void loadOverviewAndSelected();
   }, [operator, loadOverviewAndSelected]);
 
@@ -229,7 +230,7 @@ export function OperatorPortalApp({
   );
 
   // Koneksi SSE Real-Time `/api/events/operator`
-  const operatorId = operator?.id ?? null;
+  const operatorId = operator?.role === "instansi" ? null : operator?.id ?? null;
   useEffect(() => {
     if (
       !operatorId ||
@@ -389,6 +390,10 @@ export function OperatorPortalApp({
         </a>
       </div>
     );
+  }
+
+  if (operator.role === "instansi") {
+    return <AgencyDashboard displayName={operator.display_name} onLogout={handleLogout} onUnauthorized={handleUnauthorized} />;
   }
 
   const isAdmin = operator.role === "admin";

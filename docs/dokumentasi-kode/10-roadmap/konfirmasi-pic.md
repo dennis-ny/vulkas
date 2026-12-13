@@ -2,11 +2,11 @@
 
 # Konfirmasi penerimaan oleh instansi
 
-> Usulan pengembangan. Belum tersedia di aplikasi dan belum menetapkan kontrak API atau skema baru.
+> Rancangan awal sebelum implementasi. Lihat [portal instansi](../06-rekomendasi-pic/portal-instansi.md) untuk perilaku setelah migrasi.
 
-## Kondisi saat ini
+## Kondisi awal
 
-Persetujuan saat ini merekam keputusan operator. Belum ada bukti penerimaan oleh instansi dari status approved. Ringkasan yang disalin juga tidak membuktikan pesan telah dibaca.
+Persetujuan awal merekam keputusan operator. Belum ada bukti penerimaan oleh instansi dari status approved. Ringkasan yang disalin juga tidak membuktikan pesan telah dibaca.
 
 ## Keputusan yang perlu dibahas
 

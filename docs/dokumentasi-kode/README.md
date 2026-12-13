@@ -1,6 +1,6 @@
 # Dokumentasi kode VULKAS
 
-Panduan untuk menelusuri perilaku aplikasi pada revisi `47d32b2` di `dev`. Ada 48 topik dalam 10 bagian. Bagian 01–09 membahas implementasi dan cara memeriksanya. Bagian 10 berisi rencana yang belum diimplementasikan. Skenario uji adalah panduan reproduksi, bukan laporan hasil pengujian.
+Panduan untuk menelusuri perilaku aplikasi di `dev`. Ada 49 topik dalam 10 bagian. Bagian 01–09 membahas implementasi dan cara memeriksanya. Bagian 10 mencatat rancangan awal dan perkembangan implementasi. Skenario uji adalah panduan reproduksi, bukan laporan hasil pengujian.
 
 ## Mulai dari kebutuhan
 
@@ -66,6 +66,7 @@ Untuk data kebencanaan, pertahankan atribusi **Sumber: MAGMA Indonesia, PVMBG**,
 - [Daftar, filter dan ekspor](06-rekomendasi-pic/antrean-pic.md)
 - [Detail dan penyuntingan penugasan](06-rekomendasi-pic/detail-penugasan.md)
 - [Konfirmasi, konflik versi dan peninjauan ulang](06-rekomendasi-pic/persetujuan.md)
+- [Portal instansi dan tindak lanjut](06-rekomendasi-pic/portal-instansi.md)
 - [Beban aktif dan target waktu tindak lanjut](06-rekomendasi-pic/kapasitas-dan-sla.md)
 - [Daftar instansi dan kapasitas](06-rekomendasi-pic/manajemen-instansi.md)
 - [Riwayat tindakan dan jejak audit](06-rekomendasi-pic/riwayat-aktivitas.md)

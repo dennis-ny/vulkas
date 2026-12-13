@@ -508,7 +508,7 @@ export function OperatorDashboardShell({
           </nav>
         )}
 
-        {/* Subhalaman Penuh Mobile (S-10 Status Sistem / S-11 Kelola Operator) */}
+        {/* Subhalaman Penuh Mobile (S-10 Status Sistem / S-11 Kelola Akun) */}
         {mobileActiveSubPage && (
           <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
             <div className="flex min-h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 py-2">
@@ -523,7 +523,7 @@ export function OperatorDashboardShell({
                 <span>Kembali</span>
               </Button>
               <h1 className="truncate text-base font-extrabold text-foreground">
-                Kelola Operator
+                Kelola Akun
               </h1>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -644,7 +644,7 @@ export function OperatorDashboardShell({
                 >
                   <span className="flex items-center gap-3">
                     <Users className="size-4 text-primary" aria-hidden="true" />
-                    <span>Kelola Operator</span>
+                    <span>Kelola Akun</span>
                   </span>
                   <Badge variant="accent" className="text-[10px]">
                     Admin
@@ -808,7 +808,7 @@ export function OperatorDashboardShell({
                           className="size-4 text-primary"
                           aria-hidden="true"
                         />
-                        <span>Kelola Operator</span>
+                        <span>Kelola Akun</span>
                       </span>
                       <Badge variant="accent" className="text-[10px]">
                         Admin

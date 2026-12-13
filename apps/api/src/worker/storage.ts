@@ -1,3 +1,4 @@
+import { activeLoads } from "../pic/agency-tasks";
 import {
   Prisma,
   type AssignmentOrigin,
@@ -554,14 +555,9 @@ export function createPrismaSyncStorage(
         active: a.active,
       }));
 
-      const loadRows = await db.assignment.groupBy({
-        by: ["primaryAgencyId"],
-        where: { recommendation: { isCurrent: true } },
-        _count: { _all: true },
-      });
       const loads = new Map<string, number>();
-      for (const lr of loadRows) {
-        loads.set(lr.primaryAgencyId, lr._count._all);
+      for (const {primaryAgencyId: id} of await activeLoads(db)) {
+        loads.set(id, (loads.get(id) ?? 0) + 1);
       }
 
       const proposals = await proposeAssignments(candidates, agencies, loads, {

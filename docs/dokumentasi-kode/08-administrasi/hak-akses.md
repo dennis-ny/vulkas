@@ -8,7 +8,7 @@ Publik dapat membaca informasi publik. Sesi perangkat mengikat profil warga. Ses
 
 ## Aturan dan batasan
 
-Cek guard di setiap router sebelum menambah tombol. Izin admin lingkar tidak memberikan sesi operator. Hak akses radar juga tunduk pada privasi per gunung. Agency yang terdaftar tidak otomatis memiliki kredensial.
+Cek guard di setiap router sebelum menambah tombol. Izin admin lingkar tidak memberikan sesi operator. Hak akses radar juga tunduk pada privasi per gunung. Agency yang terdaftar tidak otomatis memiliki kredensial. Akun instansi dapat membaca sesi, keluar dan mengelola tugas instansinya. Akses radar, SSE operator, antrean lintas instansi, ekspor dan pengelolaan akun ditolak.
 
 ## Cara memeriksa
 

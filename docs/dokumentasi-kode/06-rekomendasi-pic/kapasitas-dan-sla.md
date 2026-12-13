@@ -4,15 +4,15 @@
 
 ## Alur dan data
 
-`GET /api/operator/workload` menghitung Assignment yang rekomendasinya `isCurrent`. `buildWorkloadList` mengelompokkan menurut `primaryAgencyId`. Status proposed, approved dan `needs_review` ikut dihitung. Pendukung dan data tanpa Assignment tidak menambah hitungan tersebut.
+`GET /api/operator/workload` memakai [activeLoads](../../../apps/api/src/pic/agency-tasks.ts). Setelah migrasi, setiap instansi yang menerima atau memproses tugas memperoleh satu beban untuk versi aktif. Beberapa akun instansi berbagi hitungan yang sama. Rekomendasi harus aktif, penugasan disetujui dan hash sumber masih sesuai. Jika `uses_agency_tasks` bernilai false, sistem masih memakai hitungan lama dari seluruh penugasan utama aktif.
 
 ## Aturan dan batasan
 
-Contoh kapasitas 10 dengan 6 usulan, 3 disetujui dan 2 perlu ditinjau menghasilkan `active_count` 11 dan `over_capacity` true. Tepat 10 belum melebihi. `SLA_TARGET_BY_PRIORITY` menetapkan Kritis kurang dari 1 jam, Tinggi kurang dari 4 jam, Sedang kurang dari 24 jam dan Rendah pemantauan rutin. Ini target internal.
+Contoh kapasitas 10 dengan 6 tugas diterima dan 5 diproses menghasilkan `active_count` 11 dan `over_capacity` true. Tepat 10 belum melebihi. `SLA_TARGET_BY_PRIORITY` menetapkan Kritis kurang dari 1 jam, Tinggi kurang dari 4 jam, Sedang kurang dari 24 jam dan Rendah pemantauan rutin. Ini target internal.
 
 ## Cara memeriksa
 
-Uji beban 9, 10 dan 11. Pindahkan satu PIC utama atau arsipkan fixture non-VAR dan hitung ulang. Persetujuan saja tidak mengurangi beban. Belum tersedia konfirmasi instansi atau status selesai yang membebaskan kuota.
+Uji beban 9, 10 dan 11. Terima tugas pendukung, perbarui progres lalu tandai selesai. Hitungan bertambah satu, tetap sama lalu berkurang satu. Lihat [portal instansi](portal-instansi.md).
 
 ## Fungsi utama
 

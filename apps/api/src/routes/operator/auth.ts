@@ -223,7 +223,7 @@ export function createOperatorAuthRoutes(options: OperatorRoutesOptions = {}) {
     },
   );
 
-  router.post("/logout", requireOperator(), async (c) => {
+  router.post("/logout", requireOperator(true), async (c) => {
     const op = c.get("operator")!;
     const tokenHash = c.get("operatorTokenHash");
     const nowDate = new Date(now());
@@ -243,7 +243,7 @@ export function createOperatorAuthRoutes(options: OperatorRoutesOptions = {}) {
     return c.body(null, 204);
   });
 
-  router.get("/me", requireOperator(), (c) => {
+  router.get("/me", requireOperator(true), (c) => {
     const op = c.get("operator")!;
     return c.json({
       operator: {

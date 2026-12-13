@@ -1,3 +1,4 @@
+import { createAgencyRoutes } from "./routes/operator/agency";
 import type { DataMode } from "@vulkas/shared";
 import { Hono } from "hono";
 import { createEventRoutes, getSseBroadcastHub } from "./events";
@@ -70,6 +71,7 @@ app.route(
   }),
 );
 app.route("/api/circles", createCircleRoutes());
+app.route("/api/operator/agency-tasks", createAgencyRoutes());
 app.route("/api/operator/auth", createOperatorAuthRoutes());
 app.route("/api/operator/users", createOperatorUsersRoutes());
 app.route("/api/operator/radar", createOperatorRadarRoutes());

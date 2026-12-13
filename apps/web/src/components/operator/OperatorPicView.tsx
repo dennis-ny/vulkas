@@ -57,7 +57,7 @@ const PIC_SUB_NAV_ITEMS: readonly PicSubNavItem[] = [
   { id: "workload", label: "Beban Kerja", icon: BarChart3 },
   { id: "agencies", label: "Instansi", icon: Building2 },
   { id: "system", label: "Status Sistem", icon: Activity },
-  { id: "operators", label: "Operator", icon: Users, adminOnly: true },
+  { id: "operators", label: "Kelola Akun", icon: Users, adminOnly: true },
 ];
 
 const MOBILE_PIC_SEGMENT_ITEMS: readonly {

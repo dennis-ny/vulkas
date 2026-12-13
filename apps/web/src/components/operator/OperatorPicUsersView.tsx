@@ -36,6 +36,8 @@ import {
 import {
   createOperatorUser,
   fetchOperatorUsers,
+  fetchOperatorAgencies,
+  type PicAgencyItem,
   formatDateTimeWibId,
   type OperatorAccountItem,
   type OperatorAccountRole,
@@ -56,7 +58,7 @@ type ConfirmAction =
   | { type: "change_role"; user: OperatorAccountItem; nextRole: OperatorAccountRole };
 
 /**
- * S-11 Kelola Operator (khusus Admin).
+ * S-11 Kelola Akun (khusus Admin).
  * Menampilkan daftar akun operator, tambah operator baru, reset kata sandi,
  * ubah peran (Admin/Operator), dan aktifkan/nonaktifkan akun.
  */
@@ -70,10 +72,12 @@ export function OperatorPicUsersView({
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Dialog Tambah Operator
+  // Dialog Tambah akun
   const [createOpen, setCreateOpen] = useState(false);
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newUsername, setNewUsername] = useState("");
+  const [agencyId, setAgencyId] = useState("");
+  const [agencies, setAgencies] = useState<PicAgencyItem[]>([]);
   const [newRole, setNewRole] = useState<OperatorAccountRole>("operator");
   const [newPassword, setNewPassword] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -111,6 +115,9 @@ export function OperatorPicUsersView({
         }
         setErrorMessage(null);
         setUsers(res.data.users);
+        const list = await fetchOperatorAgencies();
+        if (list.ok) setAgencies(list.data.agencies);
+        else setErrorMessage(list.message);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -144,6 +151,10 @@ export function OperatorPicUsersView({
     e.preventDefault();
     setCreateError(null);
 
+    if (newRole === "instansi" && !agencyId) {
+      setCreateError("Pilih instansi aktif untuk akun ini.");
+      return;
+    }
     if (newPassword.length < MIN_PASSWORD_LEN) {
       setCreateError(`Kata sandi minimal ${MIN_PASSWORD_LEN} karakter.`);
       return;
@@ -155,6 +166,7 @@ export function OperatorPicUsersView({
         display_name: newDisplayName.trim(),
         username: newUsername.trim().toLowerCase(),
         role: newRole,
+        agency_id: newRole === "instansi" ? agencyId : undefined,
         password: newPassword,
       });
       if (!res.ok) {
@@ -165,11 +177,12 @@ export function OperatorPicUsersView({
         setCreateError(res.message);
         return;
       }
-      toast.success(`Akun operator "${res.data.user.display_name}" berhasil dibuat.`);
+      toast.success(`Akun "${res.data.user.display_name}" berhasil dibuat.`);
       setCreateOpen(false);
       setNewDisplayName("");
       setNewUsername("");
       setNewRole("operator");
+      setAgencyId("");
       setNewPassword("");
       await loadUsers(true);
     } finally {
@@ -252,12 +265,12 @@ export function OperatorPicUsersView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold tracking-tight text-foreground">
-            Kelola Operator
+            Kelola Akun
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kelola akun petugas Pusdalops dan wewenang Admin. Menonaktifkan akun
+            Buat akun terpisah untuk setiap petugas Pusdalops atau instansi. Menonaktifkan akun
             atau mengatur ulang kata sandi langsung mengeluarkan seluruh sesi
-            operator tersebut.
+            milik pengguna tersebut.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -279,12 +292,17 @@ export function OperatorPicUsersView({
             type="button"
             size="sm"
             onClick={() => {
+              setNewPassword("");
+              setNewUsername("");
+              setNewDisplayName("");
+              setNewRole("operator");
+              setAgencyId("");
               setCreateError(null);
               setCreateOpen(true);
             }}
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>Tambah operator</span>
+            <span>Tambah akun</span>
           </Button>
         </div>
       </div>
@@ -316,7 +334,7 @@ export function OperatorPicUsersView({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Users className="size-4 text-primary" aria-hidden="true" />
-            <span>Daftar Akun Operator ({users.length})</span>
+            <span>Daftar Akun ({users.length})</span>
           </CardTitle>
           <CardDescription>
             Minimal harus ada 1 admin aktif. Admin tidak dapat menonaktifkan
@@ -327,11 +345,11 @@ export function OperatorPicUsersView({
           {loading && users.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              <span>Memuat daftar akun operator…</span>
+              <span>Memuat daftar akun…</span>
             </div>
           ) : users.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              Belum ada akun operator terdaftar.
+              Belum ada akun terdaftar.
             </p>
           ) : (
             <div className="space-y-3">
@@ -358,7 +376,7 @@ export function OperatorPicUsersView({
                         <Badge
                           variant={user.role === "admin" ? "primary" : "outline"}
                         >
-                          {user.role === "admin" ? "Admin" : "Operator"}
+                          {user.role === "instansi" ? "Instansi · " + (agencies.find(a => a.id === user.agency_id)?.name ?? user.agency_id ?? "Belum terhubung") : user.role === "admin" ? "Admin" : "Operator"}
                         </Badge>
                         <Badge variant={isDisabled ? "danger" : "safe"}>
                           {isDisabled ? "Nonaktif" : "Aktif"}
@@ -398,6 +416,7 @@ export function OperatorPicUsersView({
                         <span>Atur ulang kata sandi</span>
                       </Button>
 
+                      {user.role !== "instansi" && (
                       <Button
                         type="button"
                         variant="outline"
@@ -422,6 +441,7 @@ export function OperatorPicUsersView({
                             : "Jadikan Admin"}
                         </span>
                       </Button>
+                      )}
 
                       <Button
                         type="button"
@@ -455,18 +475,18 @@ export function OperatorPicUsersView({
         </CardContent>
       </Card>
 
-      {/* Dialog Tambah Operator */}
+      {/* Dialog Tambah akun */}
       <Dialog
         open={createOpen}
         onOpenChange={(open) => {
           if (!creating) setCreateOpen(open);
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Tambah Operator</DialogTitle>
+            <DialogTitle>Tambah akun</DialogTitle>
             <DialogDescription>
-              Buat akun petugas baru untuk mengakses Dashboard Pusdalops.
+              Pilih peran sesuai tanggung jawab pemilik akun.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => void handleCreateSubmit(e)} className="space-y-4">
@@ -537,11 +557,25 @@ export function OperatorPicUsersView({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="instansi">Instansi</SelectItem>
                   <SelectItem value="operator">Operator</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+
+            {newRole === "instansi" && (
+              <div className="space-y-1.5">
+                <label htmlFor="op-agency" className="text-xs font-bold">Instansi</label>
+                <Select value={agencyId} onValueChange={setAgencyId}>
+                  <SelectTrigger id="op-agency"><SelectValue placeholder="Pilih instansi aktif" /></SelectTrigger>
+                  <SelectContent>
+                    {agencies.filter(a => a.active).map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Akun ini hanya dapat melihat penugasan instansi yang dipilih. Instansi tidak bisa diganti setelah akun dibuat.</p>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label
@@ -600,7 +634,7 @@ export function OperatorPicUsersView({
             <DialogTitle>Atur Ulang Kata Sandi</DialogTitle>
             <DialogDescription>
               {resetTarget
-                ? `Atur ulang kata sandi untuk ${resetTarget.display_name} (@${resetTarget.username}). Semua sesi operator tersebut akan ikut keluar.`
+                ? `Atur ulang kata sandi untuk ${resetTarget.display_name} (@${resetTarget.username}). Semua sesi pengguna tersebut akan ikut keluar.`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -672,8 +706,8 @@ export function OperatorPicUsersView({
             <DialogTitle>
               {confirmAction?.type === "toggle_active"
                 ? confirmAction.nextDisabled
-                  ? "Nonaktifkan Akun Operator?"
-                  : "Aktifkan Akun Operator?"
+                  ? "Nonaktifkan Akun?"
+                  : "Aktifkan Akun?"
                 : confirmAction?.nextRole === "admin"
                   ? "Jadikan Admin?"
                   : "Jadikan Operator?"}

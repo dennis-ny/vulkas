@@ -8,7 +8,7 @@
 
 ## Aturan dan batasan
 
-Admin memakai GET dan `POST /api/operator/users` serta `PATCH /api/operator/users/:id`. Role yang tersedia admin dan operator. Skrip create-admin juga dapat mereset sandi akun yang ada dan mencabut sesi. Jangan memakainya sebagai pemeriksaan akun.
+Admin memakai GET dan `POST /api/operator/users` serta `PATCH /api/operator/users/:id`. Role yang tersedia adalah admin, operator dan [instansi](../06-rekomendasi-pic/portal-instansi.md). Saat membuat akun instansi, admin wajib memilih satu instansi aktif. Skrip create-admin juga dapat mereset sandi akun yang ada dan mencabut sesi. Jangan memakainya sebagai pemeriksaan akun.
 
 ## Cara memeriksa
 

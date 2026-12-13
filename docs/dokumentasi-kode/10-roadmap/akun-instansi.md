@@ -2,11 +2,11 @@
 
 # Akun khusus instansi
 
-> Usulan pengembangan. Belum tersedia di aplikasi dan belum menetapkan kontrak API atau skema baru.
+> Rancangan awal sebelum implementasi. Lihat [portal instansi](../06-rekomendasi-pic/portal-instansi.md) untuk perilaku setelah migrasi.
 
-## Kondisi saat ini
+## Kondisi awal
 
-Saat ini skema permintaan pengguna hanya menerima admin dan operator. Agency menyimpan instansi yang dapat ditugaskan. TNI, Polri atau instansi lain belum memperoleh akun dari pemilihan PIC.
+Sebelum migrasi, skema permintaan pengguna hanya menerima admin dan operator. Agency menyimpan instansi yang dapat ditugaskan. TNI, Polri atau instansi lain belum memperoleh akun dari pemilihan PIC.
 
 ## Keputusan yang perlu dibahas
 

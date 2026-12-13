@@ -36,7 +36,8 @@ const createUserSchema = z
       .trim()
       .min(1, "Nama tampilan wajib diisi.")
       .max(80, "Nama tampilan maksimal 80 karakter."),
-    role: z.enum(["admin", "operator"]),
+    role: z.enum(["admin", "operator", "instansi"]),
+    agency_id: z.string().trim().min(1).max(64).optional(),
     password: z
       .string()
       .min(
@@ -113,6 +114,12 @@ export function createOperatorUsersRoutes(options: OperatorRoutesOptions = {}) {
     async (c) => {
       const actor = c.get("operator")!;
       const body = c.req.valid("json");
+      if (body.role === "instansi" && !(await store.hasAgencyTasks?.())) {
+        return c.json({error:"MIGRATION_REQUIRED",message:"Migrasi database penugasan instansi belum diterapkan."}, 503);
+      }
+      if (body.role === "instansi" ? !body.agency_id || !await store.isActiveAgency?.(body.agency_id) : !!body.agency_id) {
+        return c.json({ error: "INVALID_AGENCY", message: "Pilih instansi aktif hanya untuk akun instansi." }, 400);
+      }
       const normalizedUsername = body.username.toLowerCase();
 
       const existing = await store.findByUsername(normalizedUsername);
@@ -132,6 +139,7 @@ export function createOperatorUsersRoutes(options: OperatorRoutesOptions = {}) {
         displayName: body.display_name,
         passwordHash,
         role: body.role,
+        agencyId: body.agency_id,
       });
 
       await store.writeAuditLog({
@@ -141,6 +149,7 @@ export function createOperatorUsersRoutes(options: OperatorRoutesOptions = {}) {
         detail: {
           username: created.username,
           role: created.role,
+          agency_id: body.agency_id,
         },
         at: new Date(now()),
       });
@@ -172,6 +181,10 @@ export function createOperatorUsersRoutes(options: OperatorRoutesOptions = {}) {
           },
           404,
         );
+      }
+
+      if (target.role === "instansi" && body.role !== undefined) {
+        return c.json({ error: "FIXED_AGENCY", message: "Akun instansi tidak bisa dialihkan ke peran internal." }, 409);
       }
 
       // Larangan mengubah role atau status aktif diri sendiri (409 SELF_CHANGE)
