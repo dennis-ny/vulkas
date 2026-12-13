@@ -1,13 +1,18 @@
 package id.web.vulkas.app
 
 import android.Manifest
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.getcapacitor.BridgeActivity
@@ -18,7 +23,20 @@ class MainActivity : BridgeActivity() {
         private const val REQ_PERMISSIONS = 2026
     }
 
+    private var pendingGpsCallback: ((Boolean) -> Unit)? = null
+    private lateinit var gpsResolutionLauncher: ActivityResultLauncher<IntentSenderRequest>
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(VulkasLocationPlugin::class.java)
+        gpsResolutionLauncher = registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult()
+        ) { result ->
+            val turnedOn = result.resultCode == Activity.RESULT_OK
+            val cb = pendingGpsCallback
+            pendingGpsCallback = null
+            cb?.invoke(turnedOn)
+        }
+
         super.onCreate(savedInstanceState)
 
         // Pastikan channel alarm prioritas tinggi sudah terdaftar sejak aplikasi dibuka pertama kali
@@ -26,6 +44,18 @@ class MainActivity : BridgeActivity() {
 
         handleEmergencyIntent(intent)
         requestInitialPermissions()
+    }
+
+    fun launchGpsResolution(intentSender: IntentSender, onResult: (Boolean) -> Unit) {
+        pendingGpsCallback?.invoke(false)
+        pendingGpsCallback = onResult
+        try {
+            val req = IntentSenderRequest.Builder(intentSender).build()
+            gpsResolutionLauncher.launch(req)
+        } catch (_: Throwable) {
+            pendingGpsCallback = null
+            onResult(false)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

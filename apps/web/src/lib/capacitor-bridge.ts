@@ -46,12 +46,21 @@ interface CapacitorGeolocationPlugin {
   }): Promise<CapacitorGeolocationPosition>;
 }
 
+interface VulkasLocationPlugin {
+  ensureLocationEnabled(): Promise<{
+    enabled?: boolean;
+    cancelled?: boolean;
+    openedSettings?: boolean;
+  }>;
+}
+
 interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
   Plugins?: {
     PushNotifications?: CapacitorPushNotificationsPlugin;
     Geolocation?: CapacitorGeolocationPlugin;
+    VulkasLocation?: VulkasLocationPlugin;
   };
 }
 
@@ -99,6 +108,16 @@ export async function requestCapacitorLocationOnce(
         perm.location === "granted" || perm.coarseLocation === "granted";
       if (!grantedAfter) {
         return { ok: false, reason: "denied" };
+      }
+    }
+
+    // Jika plugin native VulkasLocation tersedia di APK, munculkan pop-up sistem
+    // Android ("Aktifkan lokasi perangkat [Oke]") sebelum memanggil getCurrentPosition
+    const vulkasLocation = cap.Plugins?.VulkasLocation;
+    if (vulkasLocation) {
+      const gpsCheck = await vulkasLocation.ensureLocationEnabled();
+      if (!gpsCheck?.enabled) {
+        return { ok: false, reason: "gps_disabled" };
       }
     }
 
