@@ -198,7 +198,7 @@ VAPID_PRIVATE_KEY=""
 
 ## 5. Penjelasan Kepatuhan Alternatif Open Source (Untuk Dokumentasi Pengumpulan Juri)
 
-Sesuai **Bagian 10 Angka 5–7 Ketentuan Teknis dan Keamanan** pada [Peraturan_MAGMA_API_Hack_2026.pdf](file:///home/dns/Projects/magma/docs/Peraturan_MAGMA_API_Hack_2026.pdf), berikut penjelasan resmi yang wajib dicantumkan pada `README.md` pengumpulan akhir:
+Sesuai **Bagian 10 Angka 5–7 Ketentuan Teknis dan Keamanan** pada Peraturan MAGMA API Hackathon 2026, berikut penjelasan resmi yang wajib dicantumkan pada `README.md` pengumpulan akhir:
 
 1. **Basis Data (Neon Serverless PostgreSQL → Alternatif Open Source: PostgreSQL 16/17):**
    - Aplikasi berkomunikasi semata-mata menggunakan protokol standar PostgreSQL melalui **Prisma ORM** (Apache-2.0) tanpa memakai SDK atau ekstensi proprietary terkunci.
