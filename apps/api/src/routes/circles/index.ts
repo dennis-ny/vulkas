@@ -55,6 +55,10 @@ export {
   CREATE_RATE_LIMIT,
   createCircleRoutes,
   JOIN_RATE_LIMIT,
+  ME_RATE_LIMIT,
+  MEMBER_ACTION_RATE_LIMIT,
+  SLIDING_COOKIE_THRESHOLD_MS,
+  STATE_RATE_LIMIT,
   type CircleRoutesOptions,
 } from "./routes";
 export {

@@ -109,7 +109,12 @@ function buildHarness(initialNowMs = Date.parse("2026-12-12T10:00:00.000Z")) {
       const m = set.match(new RegExp(`${COOKIE}=([^;]*)`));
       if (m) cookie = m[1] ? `${COOKIE}=${m[1]}` : "";
       const text = await res.text();
-      return { status: res.status, text, json: text ? JSON.parse(text) : null };
+      return {
+        status: res.status,
+        text,
+        json: text ? JSON.parse(text) : null,
+        set,
+      };
     }
     return { call };
   }
@@ -532,5 +537,63 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     });
     expect(await geoPurge.runOnce()).toBe(1);
     expect(geoStore.size()).toBe(0);
+  });
+
+  it("sliding cookie > 1 hari di /state, rate limiter /state (6/mnt) & /me (12/mnt), dan format sumber gunung di share-text", async () => {
+    const h = buildHarness();
+    const d1 = h.device();
+    const c1 = await d1.call("POST", "/", {
+      circle_name: "Keluarga Merapi",
+      nickname: "Ayah",
+      consent: true,
+    });
+    h.stateStore.seedCircle({
+      id: c1.json.circle.id,
+      name: "Keluarga Merapi",
+      code: (c1.json.circle.code as string).replace("-", ""),
+    });
+    h.stateStore.seedMember({
+      id: c1.json.member.id,
+      circleId: c1.json.circle.id,
+      nickname: "Ayah",
+      role: "admin",
+    });
+
+    await d1.call("POST", "/location", {
+      lat: -8.17,
+      lng: 112.96,
+      recorded_at: h.getNow().toISOString(),
+    });
+
+    // Verifikasi share-text menyertakan gunung, level resmi, tanggal sejak, & rekomendasi (Bagian 7.12)
+    const share = await d1.call("GET", "/share-text");
+    expect(share.status).toBe(200);
+    expect(share.json.text).toContain("G. Semeru");
+    expect(share.json.text).toContain("Level III (Siaga)");
+    expect(share.json.text).toContain("sejak");
+    expect(share.json.text).toContain("rekomendasi VAR");
+    expect(share.json.text).not.toContain("-8.17");
+
+    // Maju 25 jam -> GET /state memicu sliding cookie (Set-Cookie ulang)
+    h.advanceMs(25 * 60 * 60_000);
+    const afterDay = await d1.call("GET", "/state");
+    expect(afterDay.status).toBe(200);
+    expect(afterDay.set).toContain(`${COOKIE}=`);
+
+    // Rate limit GET /state: 6 per menit per sesi (call 1 sudah dipakai di atas -> 5 lagi OK, ke-7 -> 429)
+    for (let i = 0; i < 5; i++) {
+      expect((await d1.call("GET", "/state")).status).toBe(200);
+    }
+    const seventhState = await d1.call("GET", "/state");
+    expect(seventhState.status).toBe(429);
+    expect(seventhState.json.error).toBe("RATE_LIMITED");
+
+    // Rate limit GET /me: 12 per menit per sesi -> ke-13 -> 429
+    for (let i = 0; i < 12; i++) {
+      expect((await d1.call("GET", "/me")).status).toBe(200);
+    }
+    const thirteenthMe = await d1.call("GET", "/me");
+    expect(thirteenthMe.status).toBe(429);
+    expect(thirteenthMe.json.error).toBe("RATE_LIMITED");
   });
 });

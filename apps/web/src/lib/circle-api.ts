@@ -400,14 +400,12 @@ export interface CircleMemberStateDto {
   is_me: boolean;
   last_seen_at: string;
   location: {
-    source: "gps" | "pin" | "with_member";
+    source: "gps" | "pin";
     lat: number | null;
     lng: number | null;
     accuracy_m: number | null;
     pin_id: string | null;
     pin_label: string | null;
-    with_member_id: string | null;
-    with_member_name: string | null;
     recorded_at: string;
     age_ms: number | null;
     stale_24h: boolean;
