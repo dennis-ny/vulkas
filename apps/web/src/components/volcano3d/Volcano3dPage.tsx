@@ -1,5 +1,7 @@
 import { INDONESIA_BOUNDS } from "@vulkas/shared";
 import {
+  Check,
+  ChevronDown,
   ChevronRight,
   Info,
   Loader2,
@@ -19,14 +21,12 @@ import {
 } from "@/components/shared";
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Input,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
 } from "@/components/ui";
 import {
   fetchVolcano3dDetail,
@@ -48,6 +48,7 @@ import {
   Volcano3dInspector,
   type InspectedPointState,
 } from "./Volcano3dInspector";
+import { Volcano3dMobileSheet } from "./Volcano3dMobileSheet";
 import { Volcano3dObservatoryTabs } from "./Volcano3dObservatoryTabs";
 import {
   Volcano3dTimeline,
@@ -157,6 +158,7 @@ export function Volcano3dPage() {
 
   const [volcanoes, setVolcanoes] = useState<Volcano3dItem[]>([]);
   const [selectedCode, setSelectedCode] = useState<string>(initialCode ?? "SMR");
+  const [volcanoPickerOpen, setVolcanoPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<Volcano3dDetail | null>(null);
   const [meta, setMeta] = useState<Volcano3dMeta | null>(null);
@@ -646,19 +648,21 @@ export function Volcano3dPage() {
             )}
           </div>
 
-          {/* Pemilih 69 Gunung menggunakan shadcn/ui Select + Search */}
+          {/* Pemilih 69 Gunung menggunakan Modal Picker stabil (anti-blink saat keyboard mobile muncul) */}
           <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-md">
             <div className="min-w-0 flex-1">
-              <label htmlFor="volcano-select" className="sr-only">
-                Pilih gunung api
-              </label>
-              <Select value={selectedCode} onValueChange={setSelectedCode}>
-                <SelectTrigger
-                  id="volcano-select"
-                  className="h-9 w-full max-w-[115px] rounded-full border border-accent bg-accent px-3 text-[11px] font-bold text-ink shadow-floating focus-visible:border-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none [&_svg]:!text-ink"
-                >
+              <button
+                id="volcano-select"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={volcanoPickerOpen}
+                aria-label="Pilih gunung api"
+                onClick={() => setVolcanoPickerOpen(true)}
+                className="flex h-9 w-full max-w-[115px] cursor-pointer items-center justify-between gap-2 rounded-full border border-accent bg-accent px-3 text-left text-[11px] font-bold text-ink shadow-floating transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none"
+              >
+                <span className="truncate">
                   {selectedVolcano ? (
-                    <span className="truncate">
+                    <>
                       <span className="sm:hidden">
                         {selectedVolcano.name} ({selectedVolcano.code})
                       </span>
@@ -666,69 +670,18 @@ export function Volcano3dPage() {
                         {selectedVolcano.name} ({selectedVolcano.code}) —{" "}
                         {selectedVolcano.province}
                       </span>
-                    </span>
+                    </>
+                  ) : loadingList ? (
+                    "Memuat 69 gunung…"
                   ) : (
-                    <SelectValue
-                      placeholder={
-                        loadingList
-                          ? "Memuat 69 gunung…"
-                          : "Pilih gunung"
-                      }
-                    />
+                    "Pilih gunung"
                   )}
-                </SelectTrigger>
-                <SelectContent
-                  align="start"
-                  className="max-h-72 w-[calc(100vw-24px)] max-w-[340px] border-border bg-card text-white sm:max-h-80 sm:w-auto sm:max-w-none"
-                >
-                  <div className="sticky top-0 z-10 border-b border-border bg-card p-1.5">
-                    <div className="relative">
-                      <Search
-                        className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <label htmlFor="volcano-search" className="sr-only">
-                        Cari gunung api
-                      </label>
-                      <Input
-                        id="volcano-search"
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        placeholder="Cari nama, kode, provinsi…"
-                        autoComplete="off"
-                        className="h-9 rounded-full border-border bg-background pl-8 pr-3 text-xs text-white placeholder:text-muted-foreground"
-                      />
-                    </div>
-                  </div>
-
-                  {groupedVolcanoes.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                      {loadingList
-                        ? "Memuat 69 gunung api…"
-                        : "Tidak ada gunung cocok"}
-                    </div>
-                  ) : (
-                    groupedVolcanoes.map((group) => (
-                      <SelectGroup key={group.level}>
-                        <SelectLabel className="text-[11px] font-extrabold text-accent">
-                          {group.label}
-                        </SelectLabel>
-                        {group.items.map((v) => (
-                          <SelectItem
-                            key={v.code}
-                            value={v.code}
-                            className="text-xs font-semibold text-white focus:bg-primary focus:text-white"
-                          >
-                            {v.name} ({v.code}) — {v.province}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-ink"
+                  aria-hidden="true"
+                />
+              </button>
             </div>
           </div>
 
@@ -1041,11 +994,34 @@ export function Volcano3dPage() {
         </section>
         )}
 
-        {/* Sheet Bawah Pengaturan Peta (absolute di dalam <main> sehingga selalu menempel tepat di atas footer) */}
+        {/* Mobile Scrim Penangkap Tap: menutup sheet saat user tap area peta di atasnya (mencegah salah pencet inspeksi titik) */}
+        {(settingsOpen ||
+          timelineOpen ||
+          Boolean(inspectedPoint) ||
+          (panelOpen && !webglUnsupported)) && (
+          <div
+            role="presentation"
+            aria-hidden="true"
+            onClick={() => {
+              setSettingsOpen(false);
+              setTimelineOpen(false);
+              setPanelOpen(false);
+              clearInspection();
+            }}
+            className={cn(
+              "absolute inset-0 z-25 bg-black/30",
+              panelOpen && !webglUnsupported ? "lg:hidden" : "md:hidden",
+            )}
+          />
+        )}
+
+        {/* Sheet Bawah Pengaturan Peta (swipe-down di mobile, kartu melayang di desktop) */}
         {settingsOpen && !timelineOpen && !inspectedPoint && (
-          <section
+          <Volcano3dMobileSheet
+            desktopBreakpoint="md"
             role="group"
-            aria-label="Kontrol peta 3D"
+            ariaLabel="Kontrol peta 3D"
+            onClose={() => setSettingsOpen(false)}
             className={cn(
               "map-controls absolute inset-x-0 bottom-0 z-30 flex max-h-[65dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-xs text-primary-foreground shadow-floating md:inset-x-auto md:right-3 md:w-[320px] md:rounded-[28px] md:border",
               embed ? "md:bottom-24" : "md:bottom-3",
@@ -1227,13 +1203,15 @@ export function Volcano3dPage() {
                 </p>
               </div>
             </details>
-          </section>
+          </Volcano3dMobileSheet>
         )}
 
-        {/* Sheet Bawah Timeline (absolute di dalam <main> sehingga selalu tepat di atas footer) */}
+        {/* Sheet Bawah Timeline (swipe-down di mobile, kartu melayang di desktop) */}
         {timelineOpen && !inspectedPoint && (
-          <section
-            aria-label="Timeline Kejadian Gunung Api"
+          <Volcano3dMobileSheet
+            desktopBreakpoint="md"
+            ariaLabel="Timeline Kejadian Gunung Api"
+            onClose={() => setTimelineOpen(false)}
             className={cn(
               "absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:inset-x-auto md:left-3 md:w-[440px] md:rounded-[28px] md:border",
               embed ? "md:bottom-24" : "md:bottom-3",
@@ -1246,13 +1224,15 @@ export function Volcano3dPage() {
               onAshChange={handleAshChange}
               onClose={() => setTimelineOpen(false)}
             />
-          </section>
+          </Volcano3dMobileSheet>
         )}
 
-        {/* Mobile: Sheet Bawah Inspektor Titik (absolute di dalam <main>; di desktop tampil di atas Timeline) */}
+        {/* Mobile: Sheet Bawah Inspektor Titik (swipe-down untuk tutup) */}
         {selectedVolcano && inspectedPoint && (
-          <section
-            aria-label="Inspektor Titik Peta 3D"
+          <Volcano3dMobileSheet
+            desktopBreakpoint="md"
+            ariaLabel="Inspektor Titik Peta 3D"
+            onClose={clearInspection}
             className="absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:hidden"
           >
             <Volcano3dInspector
@@ -1261,22 +1241,47 @@ export function Volcano3dPage() {
               point={inspectedPoint}
               onClose={clearInspection}
             />
-          </section>
+          </Volcano3dMobileSheet>
         )}
 
-
-        {/* Panel Samping Informasi Gunung (bisa dilipat; selebar layar jika WebGL2 tidak didukung) */}
+        {/* Panel Samping Informasi Gunung (swipe-down + tombol X di mobile, sidebar kanan di desktop) */}
         {(panelOpen || webglUnsupported) && (
-          <aside
+          <Volcano3dMobileSheet
+            as="aside"
             id="side-panel"
             tabIndex={-1}
+            desktopBreakpoint="lg"
+            handleTone="accent"
+            ariaLabel="Detail Gunung Api"
+            onClose={() => {
+              if (!webglUnsupported) setPanelOpen(false);
+            }}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink p-4 text-white shadow-floating lg:inset-x-auto lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border",
+              "absolute inset-x-0 bottom-0 z-30 flex max-h-[68dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink p-4 text-white shadow-floating lg:inset-x-auto lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border",
               embed ? "lg:bottom-24" : "lg:bottom-3",
               webglUnsupported &&
                 "inset-3 bottom-20 max-h-none w-auto rounded-[24px] border border-accent/35 lg:inset-x-3 lg:bottom-24 lg:top-[92px] lg:w-auto",
             )}
           >
+            {!webglUnsupported && (
+              <div className="flex items-center justify-between border-b border-white/15 pb-2 lg:hidden">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-white">
+                    {selectedVolcano
+                      ? `G. ${selectedVolcano.name} (${selectedVolcano.code})`
+                      : "Detail Gunung Api"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup detail gunung api"
+                  onClick={() => setPanelOpen(false)}
+                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {webglUnsupported && (
               <div
                 role="status"
@@ -1306,9 +1311,115 @@ export function Volcano3dPage() {
                 Memuat data 69 gunung api aktif…
               </p>
             )}
-          </aside>
+          </Volcano3dMobileSheet>
         )}
       </main>
+
+      {/* Dialog Pemilih 69 Gunung Api (stabil terhadap keyboard virtual Android/iOS, tanpa blur) */}
+      <Dialog
+        open={volcanoPickerOpen}
+        onOpenChange={(open) => {
+          setVolcanoPickerOpen(open);
+          if (!open) setSearch("");
+        }}
+      >
+        <DialogContent className="theme-3d-navy flex max-h-[80dvh] w-[calc(100vw-24px)] max-w-md flex-col gap-3 overflow-hidden rounded-[24px] border border-white/20 bg-ink p-4 text-white shadow-floating">
+          <DialogHeader className="gap-0.5 pr-8 text-left">
+            <DialogTitle className="text-base font-extrabold text-white">
+              Pilih Gunung Api (69 Aktif)
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Cari berdasarkan nama gunung, kode, atau provinsi.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative shrink-0">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <label htmlFor="volcano-search" className="sr-only">
+              Cari gunung api
+            </label>
+            <Input
+              id="volcano-search"
+              type="text"
+              inputMode="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Contoh: Semeru, MER, Jawa Timur…"
+              autoComplete="off"
+              className="h-11 rounded-full border-white/20 bg-card pl-10 pr-10 text-sm text-white placeholder:text-muted-foreground focus-visible:border-accent"
+            />
+            {search.length > 0 && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
+            {groupedVolcanoes.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                {loadingList
+                  ? "Memuat 69 gunung api…"
+                  : "Tidak ada gunung yang cocok dengan pencarian."}
+              </div>
+            ) : (
+              groupedVolcanoes.map((group) => (
+                <div key={group.level} className="space-y-1">
+                  <p className="sticky top-0 z-10 bg-ink/95 px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-accent">
+                    {group.label} ({group.items.length})
+                  </p>
+                  <div className="space-y-1">
+                    {group.items.map((v) => {
+                      const isSelected = v.code === selectedCode;
+                      return (
+                        <button
+                          key={v.code}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCode(v.code);
+                            setSearch("");
+                            setVolcanoPickerOpen(false);
+                          }}
+                          className={cn(
+                            "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition-colors",
+                            isSelected
+                              ? "bg-primary text-white"
+                              : "bg-card/80 text-white hover:bg-card",
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-white">
+                              G. {v.name}{" "}
+                              <span className="text-white/70">({v.code})</span>
+                            </p>
+                            <p className="truncate text-[11px] text-white/70">
+                              {v.province}
+                            </p>
+                          </div>
+                          {isSelected && (
+                            <Check
+                              className="size-4 shrink-0 text-accent"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Mobile: Footer Atribusi Resmi di bawah peta (di desktop tampil sebagai card di bawah legenda) */}
       <AttributionFooter
