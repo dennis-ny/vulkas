@@ -153,7 +153,7 @@ export function CitizenOnboardingScreen({
       device: null,
       riskProfile: null,
       notice:
-        "Anda masuk tanpa mengaktifkan lokasi GPS. Anda tetap dapat melihat daftar gunung, rekomendasi resmi, peta 3D, dan Lingkar Keluarga.",
+        "Anda masuk tanpa mengaktifkan lokasi GPS. Anda tetap dapat melihat daftar gunung dan Peta 3D serta mengakses Lingkar Keluarga.",
     });
   }
 
