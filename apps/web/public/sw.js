@@ -3,12 +3,12 @@
  * Snapshot offline dikelola oleh IndexedDB di sisi aplikasi.
  */
 
-const CACHE_VERSION = "vulkas-shell-v2";
+const CACHE_VERSION = "vulkas-shell-v3";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
   "/icons/vulkas-192.png",
-  "/icons/vulkas-icon.svg",
+  "/icons/vulkas-badge-96.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -150,7 +150,7 @@ self.addEventListener("push", (event) => {
       self.registration.showNotification(payload.title, {
         body: payload.body,
         icon: "/icons/vulkas-192.png",
-        badge: "/icons/vulkas-192.png",
+        badge: "/icons/vulkas-badge-96.png",
         tag: payload.tag || "vulkas-emergency",
         requireInteraction: payload.requireInteraction !== false,
         renotify: payload.renotify !== false,
