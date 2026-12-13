@@ -520,7 +520,7 @@ export function formatAssignmentStatusText(item: {
     return "Disetujui";
   }
   if (assignment.origin === "llm") {
-    return assignment.model ? `Usulan AI (${assignment.model})` : "Usulan AI";
+    return "Usulan AI";
   }
   return "Usulan aturan lokal";
 }
@@ -822,7 +822,7 @@ export function formatAssignmentOriginText(
   const jam = updatedAt ? formatTimeOnlyId(updatedAt, "WIB") : null;
   let base: string;
   if (origin === "llm") {
-    base = model ? `Usulan AI (${model})` : "Usulan AI";
+    base = "Dibuat Oleh AI";
   } else if (origin === "rules") {
     base = "Usulan aturan lokal";
   } else {
