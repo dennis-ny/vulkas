@@ -5,9 +5,28 @@ import {
   inArc,
   OFFICIAL_ATTRIBUTION,
 } from "@vulkas/shared";
-import { Loader2, MapPin, Navigation, X } from "lucide-react";
-import { memo, useMemo } from "react";
-import { Card, CardContent } from "@/components/ui";
+import {
+  ExternalLink,
+  FileText,
+  Loader2,
+  MapPin,
+  Navigation,
+  X,
+} from "lucide-react";
+import { memo, useMemo, useState } from "react";
+import { VolcanoLevelBadge, type VolcanoLevel } from "@/components/shared";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui";
 import type {
   Volcano3dDetail,
   Volcano3dItem,
@@ -53,6 +72,8 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
   point,
   onClose,
 }: Volcano3dInspectorProps) {
+  const [recSourceOpen, setRecSourceOpen] = useState(false);
+
   const geo = useMemo(() => {
     const crater: [number, number] = [volcano.lng, volcano.lat];
     const target: [number, number] = [point.lng, point.lat];
@@ -85,7 +106,10 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
     if (geo.insideMain && geo.mainRadius !== null) {
       return {
         tone: "border-l-destructive bg-destructive text-white",
-        text: `Di dalam radius larangan utama (${fmtRadius(geo.mainRadius)}) rekomendasi resmi PVMBG. Jarak terukur ${fmtKmId(geo.distanceKm)} km dari kawah.`,
+        linkClass: "decoration-accent hover:text-accent",
+        prefix: "Di dalam ",
+        linkLabel: `radius larangan utama (${fmtRadius(geo.mainRadius)})`,
+        suffix: ` rekomendasi resmi PVMBG. Jarak terukur ${fmtKmId(geo.distanceKm)} km dari kawah.`,
       };
     }
     if (geo.matchingSectors.length > 0) {
@@ -95,24 +119,44 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
       const dirs = top.directions?.join(", ") || geo.direction;
       return {
         tone: "border-l-alert bg-alert text-ink",
-        text: `Di dalam sektor bahaya arah ${dirs} (${fmtRadius(top.radius_km)}) rekomendasi resmi PVMBG. Jarak terukur ${fmtKmId(geo.distanceKm)} km dari kawah.`,
+        linkClass: "decoration-ink hover:opacity-80",
+        prefix: "Di dalam ",
+        linkLabel: `sektor bahaya arah ${dirs} (${fmtRadius(top.radius_km)})`,
+        suffix: ` rekomendasi resmi PVMBG. Jarak terukur ${fmtKmId(geo.distanceKm)} km dari kawah.`,
       };
     }
     if (geo.hasAnyZone) {
       const refText =
         geo.mainRadius !== null
-          ? `radius utama ${fmtRadius(geo.mainRadius)} dan sektor`
-          : "sektor";
+          ? `radius utama ${fmtRadius(geo.mainRadius)} dan sektor rekomendasi tertulis`
+          : "sektor rekomendasi tertulis";
       return {
         tone: "border-l-safe bg-safe text-white",
-        text: `Berada ${fmtKmId(geo.distanceKm)} km dari kawah (di luar ${refText} rekomendasi tertulis saat ini). Tetap patuhi arahan resmi PVMBG & BPBD setempat.`,
+        linkClass: "decoration-accent hover:text-accent",
+        prefix: `Berada ${fmtKmId(geo.distanceKm)} km dari kawah (di luar `,
+        linkLabel: refText,
+        suffix: " saat ini). Tetap patuhi arahan resmi PVMBG & BPBD setempat.",
       };
     }
     return {
       tone: "border-l-accent bg-ink text-white",
-      text: `Jarak terukur ${fmtKmId(geo.distanceKm)} km ke arah ${geo.direction} dari kawah. Belum ada radius/sektor numerik pada rekomendasi tertulis.`,
+      linkClass: "decoration-accent hover:text-accent",
+      prefix: `Jarak terukur ${fmtKmId(geo.distanceKm)} km ke arah ${geo.direction} dari kawah. Belum ada radius/sektor numerik pada `,
+      linkLabel: "rekomendasi tertulis resmi",
+      suffix: ".",
     };
   }, [geo]);
+
+  const activeLevel: VolcanoLevel =
+    volcano.level === 4
+      ? 4
+      : volcano.level === 3
+        ? 3
+        : volcano.level === 2
+          ? 2
+          : 1;
+  const recText = detail?.rekomendasi?.text?.trim() || null;
+  const recDate = detail?.rekomendasi?.report_date ?? null;
 
   const loc = point.data;
   const wilayah = [loc?.kab_kota, loc?.provinsi].filter(Boolean).join(", ");
@@ -167,14 +211,25 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
         </p>
       </div>
 
-      {/* Perbandingan Faktual Terhadap Radius & Sektor Rekomendasi */}
+      {/* Perbandingan Faktual Terhadap Radius & Sektor Rekomendasi (kutipan bergaris bawah bisa diklik untuk melihat laporan asli MAGMA) */}
       <div
         className={cn(
           "rounded-[18px] border-l-4 px-3.5 py-2.5 text-xs font-semibold leading-relaxed",
           comparison.tone,
         )}
       >
-        {comparison.text}
+        {comparison.prefix}
+        <button
+          type="button"
+          onClick={() => setRecSourceOpen(true)}
+          className={cn(
+            "inline cursor-pointer text-left font-extrabold underline decoration-2 underline-offset-4 transition-colors",
+            comparison.linkClass,
+          )}
+        >
+          {comparison.linkLabel}
+        </button>
+        {comparison.suffix}
       </div>
 
       {/* Profil Geohazard (/api/volcano3d/location) — Kartu Putih Kontras Tinggi */}
@@ -274,6 +329,76 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
           </CardContent>
         </Card>
       ) : null}
+      {/* Modal Sumber Laporan Rekomendasi Resmi MAGMA */}
+      <Dialog open={recSourceOpen} onOpenChange={setRecSourceOpen}>
+        <DialogContent className="theme-3d-navy max-h-[82dvh] w-[calc(100vw-24px)] max-w-[520px] overflow-y-auto rounded-[24px] border border-white/20 bg-ink text-white shadow-floating">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <VolcanoLevelBadge level={activeLevel} />
+              {recDate && (
+                <Badge
+                  variant="outline"
+                  className="border-white/25 text-white tabular-nums"
+                >
+                  Laporan {recDate.slice(0, 10)}
+                </Badge>
+              )}
+            </div>
+            <DialogTitle className="mt-1 flex items-center gap-2 text-base font-extrabold text-white">
+              <FileText className="size-4 text-accent" aria-hidden="true" />
+              <span>Sumber Rekomendasi Resmi — G. {volcano.name}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Kutipan teks rekomendasi resmi dari laporan aktivitas gunung api
+              (VAR) MAGMA Indonesia, PVMBG yang menjadi dasar perhitungan radius
+              &amp; sektor pada Inspektor Titik.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 text-xs leading-relaxed">
+            {recText ? (
+              <div className="rounded-2xl border border-white/15 bg-card p-3.5 whitespace-pre-line text-white/95">
+                {recText}
+              </div>
+            ) : (
+              <p className="rounded-2xl border border-white/15 bg-card p-3.5 text-muted-foreground">
+                Teks rekomendasi lengkap belum tersedia di cache saat ini.
+                Periksa langsung kanal resmi MAGMA Indonesia, PVMBG.
+              </p>
+            )}
+
+            <div className="rounded-2xl border border-white/15 bg-card/70 px-3.5 py-2.5 text-[11px] text-white/80">
+              <p className="font-bold text-white">
+                Sumber: {OFFICIAL_ATTRIBUTION.provider}
+                {recDate ? ` · Laporan ${recDate.slice(0, 10)}` : ""}
+              </p>
+              <p className="mt-0.5 text-muted-foreground">
+                {OFFICIAL_ATTRIBUTION.disclaimer}
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
+            <a
+              href="https://magma.esdm.go.id/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-accent hover:underline"
+            >
+              <span>Buka MAGMA ESDM</span>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
+            <Button
+              type="button"
+              size="sm"
+              variant="accent"
+              onClick={() => setRecSourceOpen(false)}
+            >
+              Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 });
