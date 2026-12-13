@@ -113,13 +113,24 @@ export function CitizenMyRiskView({
     null,
   );
   const [sheetHeightPct, setSheetHeightPct] = useState(36);
-  const [isDraggingSheet, setIsDraggingSheet] = useState(false);
   const [recSourceOpen, setRecSourceOpen] = useState(false);
 
-  const dragStartRef = useRef<{ startY: number; startPct: number } | null>(
-    null,
-  );
-  const contentTouchRef = useRef<{ y: number; scrollTop: number } | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const dragRef = useRef<{
+    startY: number;
+    startOffsetPx: number;
+    currentOffsetPx: number;
+    lastY: number;
+    lastTime: number;
+    velocityY: number;
+    moved: boolean;
+    fromContent: boolean;
+  } | null>(null);
+  const contentTouchStartRef = useRef<{
+    y: number;
+    scrollTop: number;
+    engaged: boolean;
+  } | null>(null);
   const lastSentAtRef = useRef<number | null>(null);
   const lastSentCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const sendingRef = useRef(false);
@@ -374,33 +385,167 @@ export function CitizenMyRiskView({
         ? "warning-soft"
         : "safe-soft";
 
+  const RISK_SHEET_MAX_VH = 84;
+  const RISK_SHEET_LOW_VH = 36;
+  const RISK_SHEET_HIGH_VH = 84;
+  const isSheetExpanded = sheetHeightPct >= 72;
+
+  const isMobileViewport = () =>
+    typeof window !== "undefined" && window.innerWidth < 768;
+
+  const getViewportHeight = () =>
+    typeof window !== "undefined" && window.innerHeight > 0
+      ? window.innerHeight
+      : 740;
+
+  const applySheetTransformPx = useCallback(
+    (offsetPx: number, animate: boolean) => {
+      const el = sheetRef.current;
+      if (!el || !isMobileViewport()) return;
+      el.style.transition = animate
+        ? "transform 320ms cubic-bezier(0.32, 0.72, 0, 1)"
+        : "none";
+      el.style.transform = `translate3d(0, ${offsetPx}px, 0)`;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    if (!isMobileViewport()) {
+      el.style.transition = "";
+      el.style.transform = "";
+      return;
+    }
+    const targetOffsetVh = Math.max(0, RISK_SHEET_MAX_VH - sheetHeightPct);
+    applySheetTransformPx((targetOffsetVh / 100) * getViewportHeight(), true);
+  }, [sheetHeightPct, applySheetTransformPx]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      const el = sheetRef.current;
+      if (!el || dragRef.current) return;
+      if (!isMobileViewport()) {
+        el.style.transition = "";
+        el.style.transform = "";
+        return;
+      }
+      const targetOffsetVh = Math.max(0, RISK_SHEET_MAX_VH - sheetHeightPct);
+      applySheetTransformPx((targetOffsetVh / 100) * getViewportHeight(), false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [sheetHeightPct, applySheetTransformPx]);
+
+  const startSheetDrag = useCallback(
+    (clientY: number, fromContent: boolean) => {
+      if (!isMobileViewport()) return;
+      const vh = getViewportHeight();
+      const startOffsetPx =
+        (Math.max(0, RISK_SHEET_MAX_VH - sheetHeightPct) / 100) * vh;
+      dragRef.current = {
+        startY: clientY,
+        startOffsetPx,
+        currentOffsetPx: startOffsetPx,
+        lastY: clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+        moved: false,
+        fromContent,
+      };
+    },
+    [sheetHeightPct],
+  );
+
+  const moveSheetDrag = useCallback(
+    (clientY: number) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - d.lastTime);
+      d.velocityY = (clientY - d.lastY) / dt;
+      d.lastY = clientY;
+      d.lastTime = now;
+
+      const deltaY = clientY - d.startY;
+      if (Math.abs(deltaY) > 4) {
+        d.moved = true;
+      }
+
+      const vh = getViewportHeight();
+      const minOffsetPx = ((RISK_SHEET_MAX_VH - 88) / 100) * vh;
+      const maxOffsetPx = ((RISK_SHEET_MAX_VH - 26) / 100) * vh;
+      const rawOffset = d.startOffsetPx + deltaY;
+      let clampedOffset = rawOffset;
+      if (rawOffset < minOffsetPx) {
+        clampedOffset = minOffsetPx + (rawOffset - minOffsetPx) * 0.25;
+      } else if (rawOffset > maxOffsetPx) {
+        clampedOffset = maxOffsetPx + (rawOffset - maxOffsetPx) * 0.25;
+      }
+
+      d.currentOffsetPx = clampedOffset;
+      applySheetTransformPx(clampedOffset, false);
+    },
+    [applySheetTransformPx],
+  );
+
+  const finishSheetDrag = useCallback(
+    (allowTapToggle: boolean) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d) return;
+
+      if (!d.moved) {
+        if (allowTapToggle) {
+          setSheetHeightPct((prev) =>
+            prev >= 72 ? RISK_SHEET_LOW_VH : RISK_SHEET_HIGH_VH,
+          );
+        }
+        return;
+      }
+
+      const vh = getViewportHeight();
+      let nextPct: number;
+      if (d.velocityY < -0.35) {
+        nextPct = RISK_SHEET_HIGH_VH;
+      } else if (d.velocityY > 0.35) {
+        nextPct = RISK_SHEET_LOW_VH;
+      } else {
+        const deltaY = d.currentOffsetPx - d.startOffsetPx;
+        if (Math.abs(deltaY) > 28) {
+          nextPct = deltaY < 0 ? RISK_SHEET_HIGH_VH : RISK_SHEET_LOW_VH;
+        } else {
+          const visiblePct =
+            RISK_SHEET_MAX_VH - (d.currentOffsetPx / vh) * 100;
+          nextPct = visiblePct >= 58 ? RISK_SHEET_HIGH_VH : RISK_SHEET_LOW_VH;
+        }
+      }
+
+      const targetOffsetVh = Math.max(0, RISK_SHEET_MAX_VH - nextPct);
+      applySheetTransformPx((targetOffsetVh / 100) * vh, true);
+      setSheetHeightPct(nextPct);
+    },
+    [applySheetTransformPx],
+  );
+
   const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragStartRef.current = { startY: e.clientY, startPct: sheetHeightPct };
-    setIsDraggingSheet(true);
+    startSheetDrag(e.clientY, false);
   };
 
   const handleSheetPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = dragStartRef.current;
-    if (!start || typeof window === "undefined") return;
-    const deltaPct = ((start.startY - e.clientY) / window.innerHeight) * 100;
-    const nextPct = Math.min(86, Math.max(24, start.startPct + deltaPct));
-    setSheetHeightPct(nextPct);
+    if (!dragRef.current || dragRef.current.fromContent) return;
+    moveSheetDrag(e.clientY);
   };
 
   const handleSheetPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = dragStartRef.current;
-    dragStartRef.current = null;
-    setIsDraggingSheet(false);
-    if (!start) return;
-
-    const deltaY = start.startY - e.clientY;
-    if (Math.abs(deltaY) < 6) {
-      setSheetHeightPct((prev) => (prev >= 72 ? 34 : 82));
-      return;
+    if (!dragRef.current || dragRef.current.fromContent) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
     }
-
-    setSheetHeightPct(deltaY > 0 ? 82 : 34);
+    finishSheetDrag(true);
   };
 
   return (
@@ -442,7 +587,7 @@ export function CitizenMyRiskView({
       <CitizenMyRiskMap
         fullScreen
         bottomOffsetPct={sheetHeightPct}
-        disableBottomTransition={isDraggingSheet}
+        disableBottomTransition={false}
         volcano={volcanoDetail}
         userCoords={userCoords}
         familyMembers={circleState?.members ?? []}
@@ -453,18 +598,15 @@ export function CitizenMyRiskView({
         onRefreshGps={handleManualRefreshGps}
       />
 
-      {/* Draggable Blue Bottom Sheet (Mobile) / Panel Samping Kiri 400px (Desktop) */}
+      {/* Draggable Blue Bottom Sheet (Mobile: 60 FPS GPU translate3d) / Panel Samping Kiri 400px (Desktop) */}
       <section
+        ref={sheetRef}
         aria-label="Ringkasan Risiko dan Anggota Keluarga"
-        style={
-          { "--risk-sheet-height": `${sheetHeightPct}dvh` } as CSSProperties
-        }
         className={cn(
-          "fixed inset-x-0 bottom-0 z-20 flex h-[var(--risk-sheet-height)] flex-col rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)]",
+          "fixed inset-x-0 bottom-0 z-20 flex h-[84dvh] flex-col rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)] will-change-transform",
           hasFamilyMembers
-            ? "md:inset-x-auto md:bottom-4 md:left-4 md:top-[76px] md:!h-auto md:w-[400px] md:rounded-[28px] md:border md:border-white/20"
-            : "md:inset-x-auto md:bottom-auto md:left-4 md:top-[76px] md:!h-auto md:max-h-[calc(100dvh-6rem)] md:w-[400px] md:rounded-[28px] md:border md:border-white/20",
-          !isDraggingSheet && "transition-[height] duration-200 ease-out",
+            ? "md:inset-x-auto md:bottom-4 md:left-4 md:top-[76px] md:!h-auto md:w-[400px] md:!translate-y-0 md:rounded-[28px] md:border md:border-white/20"
+            : "md:inset-x-auto md:bottom-auto md:left-4 md:top-[76px] md:!h-auto md:max-h-[calc(100dvh-6rem)] md:w-[400px] md:!translate-y-0 md:rounded-[28px] md:border md:border-white/20",
         )}
       >
         {/* Area Handle Geser Naik-Turun (hanya tampil di mobile) */}
@@ -472,61 +614,81 @@ export function CitizenMyRiskView({
           role="slider"
           tabIndex={0}
           aria-label="Tarik naik atau turun panel risiko dan keluarga"
-          aria-valuemin={24}
-          aria-valuemax={86}
+          aria-valuemin={RISK_SHEET_LOW_VH}
+          aria-valuemax={RISK_SHEET_HIGH_VH}
           aria-valuenow={Math.round(sheetHeightPct)}
           onPointerDown={handleSheetPointerDown}
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerEnd}
           onPointerCancel={handleSheetPointerEnd}
-          className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center gap-1 pt-3 pb-2 active:cursor-grabbing md:hidden"
+          className="flex min-h-11 shrink-0 cursor-grab touch-none select-none flex-col items-center justify-center gap-1 pt-2 pb-1 active:cursor-grabbing md:hidden"
         >
           <div
             aria-hidden="true"
             className="h-1.5 w-11 rounded-full bg-secondary/75"
           />
-
         </div>
 
         {/* Konten Sheet: hanya bisa di-scroll saat sheet terbuka penuh di mobile, selalu scrollable di desktop */}
         <div
           onTouchStart={(e) => {
-            if (typeof window !== "undefined" && window.innerWidth >= 768) return;
+            if (!isMobileViewport()) return;
             const y = e.touches[0]?.clientY;
             if (y === undefined) return;
-            contentTouchRef.current = {
+            contentTouchStartRef.current = {
               y,
               scrollTop: e.currentTarget.scrollTop,
+              engaged: false,
             };
           }}
           onTouchMove={(e) => {
-            const start = contentTouchRef.current;
-            if (!start) return;
-            const currentY = e.touches[0]?.clientY;
-            if (currentY === undefined) return;
-            const dy = start.y - currentY;
-            if (sheetHeightPct < 75 && dy > 24) {
-              contentTouchRef.current = null;
-              setSheetHeightPct(82);
-            } else if (sheetHeightPct >= 75 && start.scrollTop <= 0 && dy < -48) {
-              contentTouchRef.current = null;
-              setSheetHeightPct(34);
+            const st = contentTouchStartRef.current;
+            if (!st) return;
+            const y = e.touches[0]?.clientY;
+            if (y === undefined) return;
+            const dy = y - st.y;
+
+            if (!st.engaged) {
+              const shouldDragUp = !isSheetExpanded && dy < -6;
+              const shouldDragDown =
+                isSheetExpanded &&
+                st.scrollTop <= 0 &&
+                e.currentTarget.scrollTop <= 0 &&
+                dy > 8;
+              if (shouldDragUp || shouldDragDown) {
+                st.engaged = true;
+                startSheetDrag(y, true);
+              }
+            }
+            if (st.engaged) {
+              moveSheetDrag(y);
             }
           }}
           onTouchEnd={() => {
-            contentTouchRef.current = null;
+            const st = contentTouchStartRef.current;
+            contentTouchStartRef.current = null;
+            if (st?.engaged) {
+              finishSheetDrag(false);
+            }
+          }}
+          onTouchCancel={() => {
+            const st = contentTouchStartRef.current;
+            contentTouchStartRef.current = null;
+            if (st?.engaged) {
+              finishSheetDrag(false);
+            }
           }}
           onWheel={(e) => {
-            if (typeof window !== "undefined" && window.innerWidth >= 768) return;
-            if (sheetHeightPct < 75 && e.deltaY > 12) {
-              setSheetHeightPct(82);
+            if (!isMobileViewport()) return;
+            if (!isSheetExpanded && e.deltaY > 12) {
+              setSheetHeightPct(RISK_SHEET_HIGH_VH);
             }
           }}
           className={cn(
             "flex min-h-0 flex-1 flex-col gap-4 px-4 pb-24 md:overflow-y-auto md:pt-4 md:pb-4",
-            sheetHeightPct >= 75 && !isDraggingSheet
-              ? "overflow-y-auto"
-              : "overflow-hidden",
+            isSheetExpanded
+              ? "overflow-y-auto overscroll-contain"
+              : "overflow-hidden touch-none",
           )}
         >
 
