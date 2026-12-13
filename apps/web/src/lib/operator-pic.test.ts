@@ -235,9 +235,13 @@ describe("PIC-04: Validasi Redirect S-01 & Helper Dasbor Antrean S-02", () => {
       ),
     ).toBe("Usulan sedang disiapkan…");
 
-    expect(formatAssignmentStatusText(makeRecItem({ id: "VAR-3" }))).toBe(
-      "Usulan AI",
-    );
+    const proposed = makeRecItem({ id: "VAR-3" });
+    for (const origin of ["llm", "rules", "operator"] as const) {
+      expect(formatAssignmentStatusText({
+        ...proposed,
+        assignment: { ...proposed.assignment!, origin },
+      })).toBe("Menunggu persetujuan");
+    }
 
     expect(
       formatAssignmentStatusText(
@@ -283,10 +287,10 @@ describe("PIC-05: Detail Rekomendasi & Penugasan S-03 (anti-XSS, snapshot, share
   it("formatAssignmentOriginText & formatAuditActionLabel memformat asal usulan dan riwayat", () => {
     expect(
       formatAssignmentOriginText("llm", "gemma3", "2026-12-11T02:40:00.000Z"),
-    ).toBe("Dibuat Oleh AI · 09.40");
+    ).toBe("Usulan AI · 09.40");
     expect(
       formatAssignmentOriginText("rules", null, "2026-12-11T02:40:00.000Z"),
-    ).toBe("Usulan aturan lokal · 09.40");
+    ).toBe("Usulan otomatis (aturan lokal) · 09.40");
     expect(
       formatAssignmentOriginText("operator", null, "2026-12-11T03:02:00.000Z"),
     ).toBe("Diubah operator · 10.02");

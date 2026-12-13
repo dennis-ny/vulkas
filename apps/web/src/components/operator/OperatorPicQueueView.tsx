@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   ClipboardCheck,
   Download,
@@ -48,6 +49,7 @@ import {
   fetchOperatorSystemStatus,
   fetchOperatorWorkload,
   formatAssignmentStatusText,
+  formatAssignmentOriginText,
   formatCategoryLabel,
   formatDateTimeWibId,
   formatEarthquakeStatusText,
@@ -1245,28 +1247,39 @@ export function OperatorPicQueueView({
                     }}
                     className="min-w-0 flex-1 cursor-pointer space-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-lg"
                   >
-                    {/* Judul & Lokasi */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold leading-snug text-foreground">
-                        {item.title}
-                        {item.volcano_code &&
-                        !item.title.includes(`(${item.volcano_code})`)
-                          ? ` (${item.volcano_code})`
-                          : ""}
-                      </h3>
-                      {item.location && (
-                        <span className="text-xs font-semibold text-muted-foreground">
-                          — {item.location}
-                          {item.province && !item.location.includes(item.province)
-                            ? `, ${item.province}`
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 space-y-1 break-words">
+                        <h3 className="text-base font-extrabold leading-snug text-foreground">
+                          {item.title}
+                          {item.volcano_code &&
+                          !item.title.includes(`(${item.volcano_code})`)
+                            ? ` (${item.volcano_code})`
                             : ""}
-                        </span>
-                      )}
-                      {!item.is_current && (
-                        <Badge variant="outline" className="bg-muted text-muted-foreground">
-                          Arsip
-                        </Badge>
-                      )}
+                        </h3>
+                        {item.location && (
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            {item.location}
+                            {item.province && !item.location.includes(item.province)
+                              ? `, ${item.province}`
+                              : ""}
+                          </span>
+                        )}
+                        {!item.is_current && (
+                          <Badge variant="outline" className="bg-muted text-muted-foreground">
+                            Arsip
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 ml-auto shrink-0 rounded-full border-[1.5px] border-tint-blue bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "inline-block size-2 rounded-full",
+                            priorityMeta.dotClass,
+                          )}
+                        />
+                        <span><span className="sr-only">Prioritas internal </span>{priorityMeta.label}</span>
+                      </span>
                     </div>
 
                     {/* Status Resmi (badge level hanya untuk gunung api resmi) */}
@@ -1300,43 +1313,8 @@ export function OperatorPicQueueView({
                       ) : (
                         <span className="font-bold text-foreground">
                           {item.official_status}
-                          {item.location ? ` · ${item.location}` : ""}
-                          {item.province && !item.location.includes(item.province)
-                            ? `, ${item.province}`
-                            : ""}
                         </span>
                       )}
-                    </div>
-
-                    {/* Kategori & Waktu Terbit */}
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {formatCategoryLabel(item.category)} ·{" "}
-                      {formatDateTimeWibId(item.published_at, item.published_tz)}
-                    </p>
-
-                    {/* Tag kotak Prioritas internal + SLA + Status Penugasan */}
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-                      <span className="inline-flex items-center gap-1.5 rounded-[8px] border-[1.5px] border-tint-blue bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "inline-block size-2 rounded-full",
-                            priorityMeta.dotClass,
-                          )}
-                        />
-                        <span>{priorityMeta.label}</span>
-                      </span>
-
-                      {item.assignment?.sla_target && (
-                        <span className="font-semibold text-muted-foreground">
-                          SLA: {item.assignment.sla_target}
-                        </span>
-                      )}
-
-                      <span aria-hidden="true" className="text-muted-foreground">
-                        ·
-                      </span>
-
                       <span
                         className={cn(
                           "inline-flex items-center gap-1.5 font-bold",
@@ -1359,13 +1337,11 @@ export function OperatorPicQueueView({
                       </span>
                     </div>
 
-                    {/* Baris PIC utama (disembunyikan saat usulan sedang disiapkan) */}
-                    {!isPendingProposal && item.assignment && (
-                      <p className="text-xs font-bold text-foreground">
-                        PIC utama: {item.assignment.primary_agency_name}
-                        {supportCount > 0 ? ` + ${supportCount} pendukung` : ""}
-                      </p>
-                    )}
+                    {/* Kategori & Waktu Terbit */}
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {formatCategoryLabel(item.category)} ·{" "}
+                      {formatDateTimeWibId(item.published_at, item.published_tz)}
+                    </p>
 
                     {/* Cuplikan rekomendasi maksimal 2 baris (teks aman, tanpa HTML mentah) */}
                     {item.recommendation_snippet && (
@@ -1374,6 +1350,24 @@ export function OperatorPicQueueView({
                       </p>
                     )}
 
+                    {/* Baris PIC utama (disembunyikan saat usulan sedang disiapkan) */}
+                    {!isPendingProposal && item.assignment && (
+                      <p className="text-xs font-bold text-foreground">
+                        PIC utama: {item.assignment.primary_agency_name}
+                        {supportCount > 0 ? ` + ${supportCount} pendukung` : ""}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {!isPendingProposal && item.assignment && (
+                        <span className="font-medium text-muted-foreground">
+                          {formatAssignmentOriginText(item.assignment.origin, item.assignment.model, null)}
+                        </span>
+                      )}
+                      <span className="ml-auto inline-flex items-center gap-1 font-bold text-primary">
+                        Lihat detail <ChevronRight className="size-4" aria-hidden="true" />
+                      </span>
+                    </div>
                     {/* Baris sumber per blok data */}
                     <p className="text-[11px] font-medium text-muted-foreground/85">
                       Sumber: MAGMA Indonesia, PVMBG · diperbarui{" "}

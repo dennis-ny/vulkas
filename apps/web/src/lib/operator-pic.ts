@@ -519,10 +519,7 @@ export function formatAssignmentStatusText(item: {
     if (jam) return `Disetujui — ${jam}`;
     return "Disetujui";
   }
-  if (assignment.origin === "llm") {
-    return "Usulan AI";
-  }
-  return "Usulan aturan lokal";
+  return "Menunggu persetujuan";
 }
 
 export const PRIORITY_TAG_META: Readonly<
@@ -822,9 +819,9 @@ export function formatAssignmentOriginText(
   const jam = updatedAt ? formatTimeOnlyId(updatedAt, "WIB") : null;
   let base: string;
   if (origin === "llm") {
-    base = "Dibuat Oleh AI";
+    base = "Usulan AI";
   } else if (origin === "rules") {
-    base = "Usulan aturan lokal";
+    base = "Usulan otomatis (aturan lokal)";
   } else {
     base = "Diubah operator";
   }

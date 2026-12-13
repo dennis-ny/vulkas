@@ -23,6 +23,14 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   toast,
 } from "@/components/ui";
 import {
@@ -77,6 +85,7 @@ export function OperatorPicDetailView({
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [showSnapshotCompare, setShowSnapshotCompare] = useState(false);
 
+  const [moreOpen, setMoreOpen] = useState(false);
   const [approving, setApproving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [reproposeDialogOpen, setReproposeDialogOpen] = useState(false);
@@ -105,6 +114,7 @@ export function OperatorPicDetailView({
   useEffect(() => {
     setIsEditing(false);
     setHistoryExpanded(false);
+    setMoreOpen(false);
     void loadDetail();
   }, [loadDetail]);
 
@@ -578,7 +588,7 @@ export function OperatorPicDetailView({
                     (internal)
                   </span>
                   <span className="text-xs font-semibold text-foreground">
-                    · SLA: {assignment.sla_target}
+                    · Target waktu (SLA): {assignment.sla_target}
                   </span>
                 </div>
 
@@ -786,25 +796,54 @@ export function OperatorPicDetailView({
             {/* Aksi Operator */}
             <div className="sticky bottom-0 z-20 -mx-5 space-y-3 border-t border-border bg-card/95 px-5 py-3 md:static md:mx-0 md:bg-transparent md:px-0 md:py-0 md:pt-4">
               <div className="flex flex-wrap items-center gap-2">
-                {canApprove && (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    className="min-h-12 flex-1 md:min-h-9 md:flex-none"
-                    disabled={approving}
-                    onClick={() => void handleApprove()}
-                  >
-                    {approving ? (
-                      <Loader2
-                        className="size-3.5 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Check className="size-3.5" aria-hidden="true" />
-                    )}
-                    <span>Setujui</span>
-                  </Button>
+                {canApprove && assignment && (
+                  <Dialog key={rec.id}>
+                    <DialogTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        className="min-h-12 w-full md:min-h-9 md:w-auto"
+                        disabled={approving}
+                      >
+                        {approving ? (
+                          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Check className="size-3.5" aria-hidden="true" />
+                        )}
+                        Setujui penugasan
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-h-[90dvh] overflow-y-auto break-words">
+                      <DialogHeader>
+                        <DialogTitle>Setujui penugasan?</DialogTitle>
+                        <DialogDescription>
+                          Pastikan pembagian tugas sudah sesuai dengan rekomendasi resmi.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-3 rounded-[24px] bg-muted p-4 text-sm">
+                        <p className="font-bold">{rec.title}</p>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                          <dt>PIC utama</dt>
+                          <dd className="font-bold">{assignment.primary_agency?.name ?? "Belum ditetapkan"}</dd>
+                          <dt>Pendukung</dt>
+                          <dd>{assignment.support_agencies.length} instansi</dd>
+                          <dt>Prioritas internal</dt>
+                          <dd>{PRIORITY_TAG_META[assignment.priority].label}</dd>
+                        </dl>
+                      </div>
+                      <DialogFooter>
+                        <DialogClose asChild>
+                          <Button variant="outline">Batal</Button>
+                        </DialogClose>
+                        <DialogClose asChild>
+                          <Button variant="primary" onClick={() => void handleApprove()}>
+                            Ya, setujui
+                          </Button>
+                        </DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 )}
 
                 {canModify && assignment && (
@@ -822,10 +861,29 @@ export function OperatorPicDetailView({
                     }}
                   >
                     <Edit3 className="size-3.5" aria-hidden="true" />
-                    <span>Ubah</span>
+                    <span>Ubah penugasan</span>
                   </Button>
                 )}
 
+                {canModify && assignment && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-12 md:min-h-9"
+                    aria-expanded={moreOpen}
+                    aria-controls="pic-more-actions"
+                    onClick={() => setMoreOpen((open) => !open)}
+                  >
+                    Lainnya
+                    <ChevronDown className={cn("size-4", moreOpen && "rotate-180")} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+              <div
+                id="pic-more-actions"
+                className={cn("flex flex-wrap gap-2", canModify && assignment && !moreOpen && "hidden")}
+              >
                 {canModify && (
                   <Button
                     type="button"
@@ -834,7 +892,7 @@ export function OperatorPicDetailView({
                     onClick={() => setReproposeDialogOpen(true)}
                   >
                     <Sparkles className="size-3.5" aria-hidden="true" />
-                    <span>Minta usulan ulang</span>
+                    <span>Buat ulang usulan</span>
                   </Button>
                 )}
 
