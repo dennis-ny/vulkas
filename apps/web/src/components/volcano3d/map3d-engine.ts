@@ -21,70 +21,22 @@ import type {
   Volcano3dItem,
   Volcano3dZone,
 } from "@/lib/volcano3d-api";
+import {
+  BASEMAPS,
+  type BasemapConfig,
+  type BasemapId,
+  type InspectPinKind,
+  type Map3dCallbacks,
+} from "./map3d-config";
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
-export type BasemapId = "osm" | "topo" | "s2" | "esri";
-
-export interface BasemapConfig {
-  id: BasemapId;
-  label: string;
-  tiles: string[];
-  maxzoom: number;
-  tileSize?: number;
-  attribution: string;
-}
-
-export const BASEMAPS: readonly BasemapConfig[] = [
-  {
-    id: "osm",
-    label: "OpenStreetMap",
-    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-    maxzoom: 19,
-    attribution:
-      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>',
-  },
-  {
-    id: "topo",
-    label: "Topografi (OpenTopoMap)",
-    tiles: [
-      "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
-      "https://b.tile.opentopomap.org/{z}/{x}/{y}.png",
-      "https://c.tile.opentopomap.org/{z}/{x}/{y}.png",
-    ],
-    maxzoom: 17,
-    attribution:
-      'Peta: © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA) · Data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, SRTM',
-  },
-  {
-    id: "s2",
-    label: "Citra Sentinel-2 (EOX)",
-    tiles: [
-      "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
-    ],
-    maxzoom: 13,
-    tileSize: 512,
-    attribution:
-      '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
-  },
-  {
-    id: "esri",
-    label: "Citra Satelit (Esri)",
-    tiles: [
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    ],
-    maxzoom: 12,
-    tileSize: 512,
-    attribution:
-      'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-  },
-] as const;
+export { BASEMAPS };
+export type { BasemapConfig, BasemapId, InspectPinKind, Map3dCallbacks };
 
 export const DEM_SOURCE = {
   type: "raster-dem" as const,
-  tiles: [
-    "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
-  ],
+  tiles: ["/api/volcano3d/dem/{z}/{x}/{y}.png"],
   encoding: "terrarium" as const,
   tileSize: 256,
   maxzoom: 12,
@@ -189,7 +141,7 @@ function addLabelIcon(
   };
 
   const st = styles[kind];
-  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const ratio = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
   const font = `700 ${st.size}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
 
   const measureCanvas = document.createElement("canvas");
@@ -249,14 +201,12 @@ function addLabelIcon(
   return id;
 }
 
-export type InspectPinKind = "click" | "gps";
-
 function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
   const id = `pin:${kind}`;
   if (map.hasImage(id)) return id;
 
   const color = kind === "gps" ? "#be4bdb" : "#4dabf7";
-  const ratio = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const ratio = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
   const width = 24;
   const height = 32;
 
@@ -292,11 +242,6 @@ function addPinIcon(map: MapLibreMap, kind: InspectPinKind): string {
   return id;
 }
 
-export interface Map3dCallbacks {
-  onPick?: (lngLat: [number, number]) => void;
-  onSpinChange?: (spinning: boolean) => void;
-}
-
 export interface Map3dEngine {
   readonly ready: Promise<void>;
   getMap(): MapLibreMap;
@@ -328,7 +273,7 @@ export function createMap3dEngine(
   container: HTMLElement,
   callbacks: Map3dCallbacks = {},
 ): Map3dEngine {
-  const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+  const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   let currentVolcano: Volcano3dItem | null = null;
   let currentExaggeration = 1.5;
   let currentBasemap: BasemapId = "osm";
@@ -340,13 +285,25 @@ export function createMap3dEngine(
   let activeWmsErrorListener: ((e: MapLibreErrorEvent & { sourceId?: string }) => void) | null =
     null;
   let spinning = false;
+  let lowGpu = false;
   let destroyed = false;
-  let exagRafId: number | null = null;
+  let exagTimer: number | null = null;
+  let spinTimer: number | null = null;
+  let loadingGen = 0;
+
+  function markLoadingStart() {
+    const gen = ++loadingGen;
+    callbacks.onLoadingChange?.(true);
+    map.once("idle", () => {
+      if (!destroyed && gen === loadingGen) {
+        callbacks.onLoadingChange?.(false);
+      }
+    });
+  }
 
   // State animasi asap
   let ashPhase = 0;
   let ashTimer: number | null = null;
-  let lowGpu = false;
 
   const initialStyle: StyleSpecification = {
     version: 8,
@@ -516,23 +473,35 @@ export function createMap3dEngine(
     "top-right",
   );
 
+  const SPIN_DEG_PER_SEC = 12;
+  const SPIN_MAX_MS = 60_000;
+
   function stopSpin() {
+    if (spinTimer !== null) {
+      window.clearInterval(spinTimer);
+      spinTimer = null;
+    }
     if (!spinning) return;
     spinning = false;
     map.stop();
     callbacks.onSpinChange?.(false);
   }
 
-  function spinStep() {
-    if (!spinning || destroyed) return;
-    map.easeTo({
-      bearing: map.getBearing() + 60,
-      duration: 5000,
-      easing: (t: number) => t,
-    });
-    map.once("moveend", () => {
-      if (spinning && !destroyed) spinStep();
-    });
+  function startSpin() {
+    if (spinTimer !== null) {
+      window.clearInterval(spinTimer);
+      spinTimer = null;
+    }
+    const fps = lowGpu ? 20 : 30;
+    const step = SPIN_DEG_PER_SEC / fps;
+    const startedAt = performance.now();
+    spinTimer = window.setInterval(() => {
+      if (destroyed || performance.now() - startedAt > SPIN_MAX_MS) {
+        stopSpin();
+        return;
+      }
+      map.jumpTo({ bearing: map.getBearing() + step });
+    }, 1000 / fps);
   }
 
   function toggleSpin(): boolean {
@@ -542,9 +511,27 @@ export function createMap3dEngine(
     }
     spinning = true;
     callbacks.onSpinChange?.(true);
-    spinStep();
+    startSpin();
     return true;
   }
+
+  const onVisibilityChange = () => {
+    if (document.hidden) stopSpin();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
+  const intersectionObserver =
+    typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => !entry.isIntersecting)) {
+              stopSpin();
+            }
+          },
+          { threshold: 0.05 },
+        )
+      : null;
+  intersectionObserver?.observe(container);
 
   // Kontrol mouse linear + luncur halus (glide) di fase capture
   const canvasContainer = map.getCanvasContainer();
@@ -742,6 +729,13 @@ export function createMap3dEngine(
     window.addEventListener("blur", endDrag);
   };
 
+  const onCanvasContextLost = (e: Event) => {
+    e.preventDefault();
+    stopSpin();
+    callbacks.onContextLost?.();
+  };
+  canvas.addEventListener("webglcontextlost", onCanvasContextLost);
+
   canvasContainer.addEventListener("mousemove", onContainerMouseMove, true);
   canvasContainer.addEventListener("contextmenu", onContainerContextMenu, true);
   canvasContainer.addEventListener("click", onContainerClick, true);
@@ -754,20 +748,52 @@ export function createMap3dEngine(
     callbacks.onPick?.([e.lngLat.lng, e.lngLat.lat]);
   });
 
+  function basemapOptions(bm: BasemapConfig) {
+    if (lowGpu && (bm.id === "s2" || bm.id === "esri")) {
+      return {
+        tileSize: 512,
+        maxzoom: bm.id === "s2" ? 13 : 12,
+      };
+    }
+    return {
+      tileSize: bm.tileSize ?? 256,
+      maxzoom: bm.maxzoom,
+    };
+  }
+
+  let cancelTransition: ((restore?: boolean) => void) | undefined;
+
+  function clearLoadedBasemaps() {
+    cancelTransition?.();
+    for (const bmId of loadedBasemaps) {
+      const layerId = `base-${bmId}`;
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(bmId)) map.removeSource(bmId);
+    }
+    loadedBasemaps.clear();
+  }
+
   function ensureBasemapLoaded(id: BasemapId) {
     if (!currentCrop || loadedBasemaps.has(id)) return;
     const bm = BASEMAPS.find((b) => b.id === id);
     if (!bm) return;
 
-    const beforeLayer = map.getLayer("wms") ? "wms" : "crop-mask-fill";
+    const { tileSize, maxzoom } = basemapOptions(bm);
+    const beforeLayer = map.getLayer("hillshade")
+      ? "hillshade"
+      : map.getLayer("wms")
+        ? "wms"
+        : "crop-mask-fill";
     map.addSource(bm.id, {
       type: "raster",
       tiles: bm.tiles,
-      tileSize: bm.tileSize ?? 256,
-      maxzoom: bm.maxzoom,
+      tileSize,
+      maxzoom,
       attribution: bm.attribution,
       bounds: currentCrop,
     });
+    // Kurangi detail di horizon tanpa menurunkan resolusi area dekat kamera.
+    if (id !== "osm") map.setSourceTileLodParams(4, lowGpu ? 1.5 : 2, id);
     map.addLayer(
       {
         id: `base-${bm.id}`,
@@ -776,10 +802,34 @@ export function createMap3dEngine(
         layout: {
           visibility: bm.id === currentBasemap ? "visible" : "none",
         },
+        paint: {
+          "raster-fade-duration": 0,
+          "raster-contrast": id === "s2" || id === "esri" ? 0.09 : 0,
+        },
       },
       beforeLayer,
     );
     loadedBasemaps.add(id);
+  }
+
+  function addHillshade() {
+    if (lowGpu) return;
+    map.addLayer(
+      {
+        id: "hillshade",
+        type: "hillshade",
+        source: "dem",
+        paint: {
+          "hillshade-exaggeration": 0.25,
+          "hillshade-shadow-color": "#000000",
+          "hillshade-highlight-color": "#ffffff",
+          "hillshade-accent-color": "#000000",
+          "hillshade-illumination-anchor": "map",
+        },
+      },
+      map.getLayer("wms") ? "wms" : "crop-mask-fill",
+    );
+
   }
 
   function cropTiles(bounds: [number, number, number, number]) {
@@ -792,26 +842,25 @@ export function createMap3dEngine(
 
     if (currentCrop) {
       map.setTerrain(null);
+      if (map.getLayer("hillshade")) map.removeLayer("hillshade");
       if (map.getSource("dem")) map.removeSource("dem");
-      for (const bmId of loadedBasemaps) {
-        const layerId = `base-${bmId}`;
-        if (map.getLayer(layerId)) map.removeLayer(layerId);
-        if (map.getSource(bmId)) map.removeSource(bmId);
-      }
-      loadedBasemaps.clear();
+      clearLoadedBasemaps();
     }
 
     currentCrop = bounds;
+    markLoadingStart();
 
     map.addSource("dem", {
       ...DEM_SOURCE,
       bounds,
+      maxzoom: lowGpu ? 11 : DEM_SOURCE.maxzoom,
     });
 
     // Lazy-add: hanya muat basemap yang sedang aktif saat ini
     ensureBasemapLoaded(currentBasemap);
 
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+    addHillshade();
 
     if (currentWmsLayer) {
       setWms(currentWmsLayer, currentWmsOnError);
@@ -945,7 +994,10 @@ export function createMap3dEngine(
         id: "wms",
         type: "raster",
         source: "wms",
-        paint: { "raster-opacity": 0.65 },
+        paint: {
+          "raster-opacity": 0.65,
+          "raster-fade-duration": 0,
+        },
       },
       "crop-mask-fill",
     );
@@ -959,26 +1011,78 @@ export function createMap3dEngine(
   }
 
   function setBasemap(id: BasemapId) {
+    if (currentBasemap === id) return;
+    cancelTransition?.(true);
+    if (currentBasemap === id) return;
+    const previous = currentBasemap;
     currentBasemap = id;
     if (!currentCrop) return;
     ensureBasemapLoaded(id);
-    for (const bmId of loadedBasemaps) {
-      const layerId = `base-${bmId}`;
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(
-          layerId,
-          "visibility",
-          bmId === id ? "visible" : "none",
-        );
-      }
-    }
+    const target = `base-${id}`;
+    const anchor = map.getLayer("hillshade") ? "hillshade"
+      : map.getLayer("wms") ? "wms" : "crop-mask-fill";
+    map.moveLayer(target, anchor);
+    map.setLayoutProperty(target, "visibility", "visible");
+
+    // Pertahankan peta lama di bawah tile baru, termasuk saat kembali ke cache.
+    let hadError = false;
+    const onTileError = (event: MapLibreErrorEvent & { sourceId?: string }) => {
+      if (event.sourceId === id) hadError = true;
+    };
+    const finish = (restore = false) => {
+      window.clearTimeout(timeout);
+      map.off("render", checkReady);
+      map.off("error", onTileError);
+      cancelTransition = undefined;
+      if (restore) currentBasemap = previous;
+      map.setLayoutProperty(restore ? target : `base-${previous}`, "visibility", "none");
+      callbacks.onBasemapLoading?.(false);
+    };
+    const settle = () => {
+      finish(hadError);
+      if (hadError) callbacks.onBasemapError?.(previous);
+    };
+    const checkReady = () => {
+      if (map.isSourceLoaded(id)) settle();
+    };
+    const timeout = window.setTimeout(settle, 15000);
+    cancelTransition = finish;
+    callbacks.onBasemapLoading?.(true);
+    map.on("error", onTileError);
+    map.on("render", checkReady);
+  }
+
+  function reloadDem() {
+    if (!currentCrop) return;
+    markLoadingStart();
+    map.setTerrain(null);
+    if (map.getLayer("hillshade")) map.removeLayer("hillshade");
+    if (map.getSource("dem")) map.removeSource("dem");
+    map.addSource("dem", {
+      ...DEM_SOURCE,
+      bounds: currentCrop,
+      maxzoom: lowGpu ? 11 : DEM_SOURCE.maxzoom,
+    });
+    map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+    addHillshade();
   }
 
   function setLowGpuMode(enabled: boolean) {
+    if (lowGpu === enabled) return;
     lowGpu = enabled;
     if (enabled) stopAshAnim();
     else if (ashState) startAshAnim();
     map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
+    map.setMaxPitch(enabled ? 60 : 75);
+    if (map.getLayer("ash-column")) {
+      map.setPaintProperty("ash-column", "fill-extrusion-opacity", enabled ? 1 : 0.85);
+    }
+    if (spinTimer !== null) startSpin();
+    if (currentCrop) {
+      clearLoadedBasemaps();
+      ensureBasemapLoaded(currentBasemap);
+      reloadDem();
+    }
   }
 
   function elevationAt(p: [number, number]): number | null {
@@ -1178,13 +1282,13 @@ export function createMap3dEngine(
   function setExaggeration(value: number) {
     currentExaggeration = clamp(value, 1, 2.5);
     if (!currentCrop) return;
-    if (exagRafId !== null) return;
-    exagRafId = window.requestAnimationFrame(() => {
-      exagRafId = null;
+    if (exagTimer !== null) window.clearTimeout(exagTimer);
+    exagTimer = window.setTimeout(() => {
+      exagTimer = null;
       if (destroyed || !currentCrop) return;
       map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
       refreshAsh();
-    });
+    }, 150);
   }
 
   function updateCropMask(visualBounds: [number, number, number, number]) {
@@ -1242,6 +1346,13 @@ export function createMap3dEngine(
     maxExtentKm?: number | null,
     zones: Volcano3dZone[] = [],
   ) {
+    if (import.meta.env.DEV) {
+      const t0 = performance.now();
+      map.once("idle", () =>
+        console.log("[3d] medan siap:", Math.round(performance.now() - t0), "ms"),
+      );
+    }
+    markLoadingStart();
     stopSpin();
     currentVolcano = volcano;
     const center: [number, number] = [volcano.lng, volcano.lat];
@@ -1307,14 +1418,18 @@ export function createMap3dEngine(
   });
 
   function destroy() {
+    cancelTransition?.();
     destroyed = true;
-    if (exagRafId !== null) {
-      window.cancelAnimationFrame(exagRafId);
-      exagRafId = null;
+    if (exagTimer !== null) {
+      window.clearTimeout(exagTimer);
+      exagTimer = null;
     }
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    intersectionObserver?.disconnect();
     stopAshAnim();
     stopSpin();
     endDrag();
+    canvas.removeEventListener("webglcontextlost", onCanvasContextLost);
     canvasContainer.removeEventListener("mousemove", onContainerMouseMove, true);
     canvasContainer.removeEventListener(
       "contextmenu",

@@ -15,11 +15,10 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
     href="https://tile.openstreetmap.org"
     crossorigin
   />
-  <link
-    slot="head"
-    rel="preconnect"
-    href="https://s3.amazonaws.com"
-    crossorigin
-  />
+  <link slot="head" rel="preconnect" href="https://tiles.maps.eox.at" crossorigin />
+  <link slot="head" rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+  <link slot="head" rel="dns-prefetch" href="https://a.tile.opentopomap.org" />
+  <link slot="head" rel="dns-prefetch" href="https://b.tile.opentopomap.org" />
+  <link slot="head" rel="dns-prefetch" href="https://c.tile.opentopomap.org" />
   <Volcano3dPage client:only="react" />
 </BaseLayout>

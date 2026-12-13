@@ -427,6 +427,7 @@ export function OperatorPortalApp({
         <iframe
           title={`Pantauan 3D Gunung ${selectedVolcanoCode}`}
           src={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}&embed=1`}
+          loading="lazy"
           className="h-dvh w-full border-0"
         />
       </div>
@@ -451,6 +452,7 @@ export function OperatorPortalApp({
           <iframe
             title={`Pantauan 3D Gunung ${selectedVolcanoCode}`}
             src={`/3d?code=${encodeURIComponent(selectedVolcanoCode)}&embed=1`}
+            loading="lazy"
             className="h-[640px] w-full border-0"
           />
         </div>
