@@ -1,6 +1,7 @@
 import { haversineKm } from "@vulkas/shared";
 import { CheckCircle2, User } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApkDownloadButton } from "@/components/shared";
 import { Sheet, SheetContent } from "@/components/ui";
 import {
   type CircleInviteResponse,
@@ -623,21 +624,23 @@ export function CircleTabApp({
           />
         </div>
         <div className="pointer-events-none fixed inset-x-0 top-3 z-30 flex items-center justify-between px-3">
-          <span className="pointer-events-none absolute left-1/2 inline-flex h-11 -translate-x-1/2 select-none items-center justify-center md:static md:translate-x-0 md:px-1">
-            <img
-              src="/Vulkas-Teks.png"
-              alt="VULKAS"
-              draggable={false}
-              className="block h-5 w-auto select-none object-contain md:hidden"
-            />
-            <img
-              src="/Vulkas-logo.png"
-              alt="VULKAS"
-              draggable={false}
-              className="hidden h-6 w-auto select-none object-contain md:block"
-            />
-          </span>
-          <span className="hidden md:block" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <span className="pointer-events-none absolute left-1/2 inline-flex h-11 -translate-x-1/2 select-none items-center justify-center md:static md:translate-x-0 md:px-1">
+              <img
+                src="/Vulkas-Teks.png"
+                alt="VULKAS"
+                draggable={false}
+                className="block h-5 w-auto select-none object-contain md:hidden"
+              />
+              <img
+                src="/Vulkas-logo.png"
+                alt="VULKAS"
+                draggable={false}
+                className="hidden h-6 w-auto select-none object-contain md:block"
+              />
+            </span>
+            <ApkDownloadButton compact />
+          </div>
           <a
             href="/operator"
             aria-label="Buka Dashboard Operator Pusdalops"
