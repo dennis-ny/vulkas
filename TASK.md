@@ -451,6 +451,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Mengetuk titik di peta pada `S-13` langsung menampilkan kartu pratinjau profil risiko titik tersebut sebelum tombol *Simpan* ditekan.
 
+- [x] Tindak lanjut audit CIRCLE-05/06/07 dan RADAR-07 pada `fix/CIRCLE-p0-audit-fixes`. Tampilkan placeholder lokasi di Lingkar baru, tampilkan puncak dan radius resmi di S-13/S-19, dan sinkronkan laporan insiden yang sama antara W-03 dan S-18.
+
 ### - [x] CIRCLE-08: [Lingkar-UI Warga] Panel Pengelola Lingkar — Persetujuan Bergabung & Pengaturan (`S-14`, `S-15`)
 - **Epic:** `epic:lingkar-keluarga` | **Owner:** `Dev-B` | **Priority:** `P1` | **Issue:** #89 | **Branch:** `feat/CIRCLE-08-circle-manager-settings-ui` | **Depends on:** `CIRCLE-02, CIRCLE-05`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-alur-aplikasi.md` (`S-14`, `S-15`)

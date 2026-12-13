@@ -1,5 +1,6 @@
+import { haversineKm } from "@vulkas/shared";
 import { CheckCircle2, User } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent } from "@/components/ui";
 import {
   type CircleInviteResponse,
@@ -14,13 +15,15 @@ import {
   fetchCircleState,
   flushPendingCircleOutbox,
   formatClockHHmm,
+  sendCircleLocation,
   shouldShowEmergencyReportPrompt,
+  submitCircleSafetyStatus,
 } from "@/lib/circle-api";
 import {
   circleOfflineStore,
   requestCirclePersistentStorage,
 } from "@/lib/circle-offline-store";
-import { detectGeolocationPermission } from "@/lib/citizen-api";
+import { type ActiveEmergencyDto, detectGeolocationPermission } from "@/lib/citizen-api";
 import {
   CircleCheckinScreen,
   CircleEmergencyReportScreen,
@@ -98,6 +101,7 @@ type CircleViewState =
 export interface CircleTabAppProps {
   /** Jika true (halaman `/j/:code`), langsung buka form S-04 dengan kode terisi otomatis. */
   inviteMode?: boolean;
+  radarEmergency?: ActiveEmergencyDto | null;
   /** Callback opsional saat pengguna mengetuk "Cek Risiko Suatu Tempat". */
   onOpenRiskCheck?: () => void;
 }
@@ -108,6 +112,7 @@ export interface CircleTabAppProps {
  */
 export function CircleTabApp({
   inviteMode = false,
+  radarEmergency,
 }: CircleTabAppProps) {
   const [state, setState] = useState<CircleViewState>({ view: "loading" });
   const [circleState, setCircleState] = useState<CircleStateResponse | null>(
@@ -229,23 +234,14 @@ export function CircleTabApp({
       }
 
       void requestCirclePersistentStorage();
-      const loaded = await loadFullCircleState();
-      if (active) {
-        if (
-          loaded &&
-          shouldShowEmergencyReportPrompt(loaded, dismissedEmergencyUntil)
-        ) {
-          setState({ view: "S-18" });
-        } else {
-          setState({ view: "S-07" });
-        }
-      }
+      await loadFullCircleState();
+      if (active) setState((prev) => prev.view === "loading" ? { view: "S-07" } : prev);
     });
 
     return () => {
       active = false;
     };
-  }, [inviteMode, loadFullCircleState, dismissedEmergencyUntil, syncOutboxCount]);
+  }, [inviteMode, loadFullCircleState, syncOutboxCount]);
 
   // Kirim otomatis antrean outbox IndexedDB saat online / aplikasi kembali terlihat (Bagian 11.4)
   useEffect(() => {
@@ -294,16 +290,59 @@ export function CircleTabApp({
     };
   }, [loadFullCircleState]);
 
-  // Tampilkan S-18 otomatis jika polling S-07 mendeteksi Mode Darurat baru yang belum dilaporkan
+  const relatedVolcanoCode =
+    circleState?.emergency.volcano_code ??
+    circleState?.members.find((m) => m.is_me)?.risk_profile?.volcano?.code ??
+    circleState?.members.find((m) => m.risk_profile?.volcano)?.risk_profile?.volcano?.code ??
+    circleState?.fixed_pins.find((p) => p.risk_profile?.volcano)?.risk_profile?.volcano?.code;
+  const matchedRadar = radarEmergency && !radarEmergency.is_drill &&
+    circleState?.emergency.active &&
+    circleState.emergency.radar_incident_ref === radarEmergency.incident_ref
+      ? radarEmergency
+      : null;
+
   useEffect(() => {
-    if (
+    if (!circleState) return;
+    if (matchedRadar && state.view === "S-18") {
+      setState({ view: "S-07" });
+    } else if (
       state.view === "S-07" &&
-      circleState &&
+      !matchedRadar &&
       shouldShowEmergencyReportPrompt(circleState, dismissedEmergencyUntil)
     ) {
       setState({ view: "S-18" });
     }
-  }, [state.view, circleState, dismissedEmergencyUntil]);
+  }, [state.view, circleState, dismissedEmergencyUntil, matchedRadar]);
+
+  const radarReportSync = useRef<{ key: string; pending: boolean } | null>(null);
+  useEffect(() => {
+    if (!circleState || !matchedRadar?.my_state || radarReportSync.current?.pending) return;
+    const me = circleState.members.find((member) => member.id === circleState.me.id);
+    if (!me) return;
+    const report = matchedRadar.my_state;
+    if (me.safety_status && Date.parse(me.safety_status.created_at) >= Date.parse(report.reported_at)) return;
+
+    const key = JSON.stringify([circleState.circle.id, me.id, matchedRadar.incident_ref, report.reported_at]);
+    if (radarReportSync.current?.key === key) return;
+    radarReportSync.current = { key, pending: true };
+    void (async () => {
+      try {
+        const result = await submitCircleSafetyStatus({
+          member_id: me.id,
+          status: report.reported_status,
+        });
+        if (!result.ok) {
+          radarReportSync.current = null;
+          return;
+        }
+        radarReportSync.current = { key, pending: false };
+        if (result.queued) await syncOutboxCount();
+        else await loadFullCircleState();
+      } catch {
+        radarReportSync.current = null;
+      }
+    })();
+  }, [circleState, matchedRadar, loadFullCircleState, syncOutboxCount]);
 
   // Polling state setiap 30 detik selama S-07/S-08 terbuka & tab terlihat (Bagian 11.2)
   useEffect(() => {
@@ -318,6 +357,164 @@ export function CircleTabApp({
     }, 30_000);
     return () => clearInterval(timer);
   }, [state.view, loadFullCircleState]);
+
+  // Pengiriman lokasi GPS otomatis saat S-07/S-08 terlihat (Bagian 11.1):
+  // - getCurrentPosition saat dibuka / visibilitychange -> visible
+  // - watchPosition: kirim bila pindah >= 200 m & >= 30 detik dari kiriman terakhir
+  // - heartbeat: setiap 5 menit (normal) atau 60 detik (Mode Darurat)
+  // - clearWatch & hentikan heartbeat saat tab tersembunyi / unmount
+  const lastAutoSentRef = useRef<{
+    lat: number;
+    lng: number;
+    sentAtMs: number;
+  } | null>(null);
+  const emergencyActive = Boolean(circleState?.emergency.active);
+  const isMapViewActive =
+    (state.view === "S-07" || state.view === "S-08") && circleState !== null;
+
+  useEffect(() => {
+    if (
+      !isMapViewActive ||
+      locationDenied ||
+      typeof window === "undefined" ||
+      typeof navigator === "undefined" ||
+      !("geolocation" in navigator)
+    ) {
+      return;
+    }
+
+    const MIN_SEND_INTERVAL_MS = 30_000;
+    const MIN_MOVE_M = 200;
+    const heartbeatMs = emergencyActive ? 60_000 : 5 * 60_000;
+
+    let cancelled = false;
+    let watchId: number | null = null;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    let inFlight = false;
+
+    const trySendPosition = async (
+      pos: GeolocationPosition,
+      force: boolean,
+    ) => {
+      if (cancelled || inFlight) return;
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const accuracy_m = Number.isFinite(pos.coords.accuracy)
+        ? Math.round(pos.coords.accuracy)
+        : undefined;
+      const nowMs = Date.now();
+      const prev = lastAutoSentRef.current;
+
+      if (prev) {
+        const elapsed = nowMs - prev.sentAtMs;
+        if (elapsed < MIN_SEND_INTERVAL_MS) return;
+        if (!force) {
+          const movedM = haversineKm([prev.lng, prev.lat], [lng, lat]) * 1000;
+          if (movedM < MIN_MOVE_M && elapsed < heartbeatMs) return;
+        }
+      }
+
+      inFlight = true;
+      try {
+        const res = await sendCircleLocation({
+          lat,
+          lng,
+          accuracy_m,
+          recorded_at: new Date(nowMs).toISOString(),
+        });
+        if (cancelled) return;
+        if (res.ok) {
+          lastAutoSentRef.current = { lat, lng, sentAtMs: nowMs };
+          if (res.queued) {
+            await syncOutboxCount();
+          } else {
+            await loadFullCircleState();
+          }
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const handleGeoError = (err: GeolocationPositionError) => {
+      if (cancelled) return;
+      if (err.code === err.PERMISSION_DENIED) {
+        setLocationDenied(true);
+      }
+    };
+
+    const requestOnce = (force: boolean) => {
+      if (
+        cancelled ||
+        (typeof document !== "undefined" &&
+          document.visibilityState !== "visible")
+      ) {
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          void trySendPosition(pos, force);
+        },
+        handleGeoError,
+        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+      );
+    };
+
+    const stopTracking = () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (heartbeatTimer !== null) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+
+    const startTracking = () => {
+      if (cancelled) return;
+      stopTracking();
+      requestOnce(true);
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          void trySendPosition(pos, false);
+        },
+        handleGeoError,
+        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 30_000 },
+      );
+      heartbeatTimer = setInterval(() => {
+        requestOnce(true);
+      }, heartbeatMs);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        startTracking();
+      } else {
+        stopTracking();
+      }
+    };
+
+    if (
+      typeof document === "undefined" ||
+      document.visibilityState === "visible"
+    ) {
+      startTracking();
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibility);
+      stopTracking();
+    };
+  }, [
+    isMapViewActive,
+    locationDenied,
+    emergencyActive,
+    loadFullCircleState,
+    syncOutboxCount,
+  ]);
 
   const openInviteScreen = useCallback(
     async (circleName: string) => {
@@ -356,6 +553,10 @@ export function CircleTabApp({
     async (me: Extract<CircleMeResponse, { state: "active" }>) => {
       const perm = await detectGeolocationPermission();
       if (perm === "granted") {
+        if (inviteMode && typeof window !== "undefined") {
+          window.location.href = "/?tab=keluarga";
+          return;
+        }
         await loadFullCircleState();
         setState({
           view: "S-07",
@@ -370,7 +571,7 @@ export function CircleTabApp({
         });
       }
     },
-    [loadFullCircleState],
+    [inviteMode, loadFullCircleState],
   );
 
   if (state.view === "loading") {
@@ -428,7 +629,7 @@ export function CircleTabApp({
 
   if (state.view === "S-02") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleCreateScreen
           onBack={() => setState({ view: "S-01" })}
           onCreated={handleCreated}
@@ -439,24 +640,26 @@ export function CircleTabApp({
 
   if (state.view === "S-03" && !circleState) {
     return (
-      <CircleInviteScreen
-        circleName={state.circleName}
-        invite={state.invite}
-        onContinue={async () => {
-          if (inviteMode && typeof window !== "undefined") {
-            window.location.href = "/?tab=keluarga";
-            return;
-          }
-          await loadFullCircleState();
-          setState({ view: "S-07" });
-        }}
-      />
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+        <CircleInviteScreen
+          circleName={state.circleName}
+          invite={state.invite}
+          onContinue={async () => {
+            if (inviteMode && typeof window !== "undefined") {
+              window.location.href = "/?tab=keluarga";
+              return;
+            }
+            await loadFullCircleState();
+            setState({ view: "S-07" });
+          }}
+        />
+      </div>
     );
   }
 
   if (state.view === "S-04") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleJoinScreen
           initialCode={state.initialCode}
           onBack={inviteMode ? undefined : () => setState({ view: "S-01" })}
@@ -474,7 +677,7 @@ export function CircleTabApp({
 
   if (state.view === "S-05") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleWaitingScreen
           request={state.request}
           status={state.status}
@@ -488,7 +691,7 @@ export function CircleTabApp({
 
   if (state.view === "S-06") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleLocationIntroScreen
           onDone={async (granted) => {
             setLocationDenied(!granted);
@@ -513,7 +716,7 @@ export function CircleTabApp({
 
   if (state.view === "S-17") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+      <div className="h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
         <CircleRecommendationScreen
           volcanoName={state.volcanoName}
           recommendation={state.recommendation}
@@ -540,7 +743,7 @@ export function CircleTabApp({
       null;
 
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleEmergencyReportScreen
           state={circleState}
           onSubmitted={async (notice) => {
@@ -579,9 +782,10 @@ export function CircleTabApp({
       : null;
     const returnView = state.returnTo ?? "S-12";
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+      <div className="h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
         <CircleFixedPinFormScreen
           pin={editingPin}
+          contextVolcanoCode={relatedVolcanoCode}
           onBack={() =>
             setState(
               returnView === "S-09" ? { view: "S-09" } : { view: "S-12" },
@@ -606,7 +810,7 @@ export function CircleTabApp({
 
   if (state.view === "S-15" && circleState) {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
+      <div className="h-full w-full overflow-y-auto bg-primary px-4 pb-28 pt-5 text-primary-foreground">
         <div className="space-y-3">
           {state.notice && (
             <div
@@ -643,6 +847,7 @@ export function CircleTabApp({
   if (state.view === "S-19") {
     return (
       <CirclePointSimScreen
+        contextVolcanoCode={relatedVolcanoCode}
         onBack={() =>
           setState(
             state.returnTo === "S-07" ? { view: "S-07" } : { view: "S-01" },
@@ -654,7 +859,7 @@ export function CircleTabApp({
 
   if (state.view === "S-20") {
     return (
-      <div className="min-h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
+      <div className="h-full w-full overflow-y-auto bg-background px-4 pb-28 pt-5">
         <CircleRevokedScreen
           message={state.message}
           onRejoin={() => setState({ view: "S-04", initialCode: "" })}

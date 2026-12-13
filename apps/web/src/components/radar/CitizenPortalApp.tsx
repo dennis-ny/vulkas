@@ -451,7 +451,7 @@ export function CitizenPortalApp({
   }) {
     const saved = payload.result.emergency_state;
     setActiveEmergency((prev) =>
-      prev
+      prev?.incident_ref === saved.incident_ref
         ? {
             ...prev,
             my_state: {
@@ -611,6 +611,7 @@ export function CitizenPortalApp({
         locationNotice={locationNotice}
         onOpenProfile={() => setProfileSheetOpen(true)}
         onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
+        onOpenFamilyTab={() => handleTabChange("keluarga")}
         onLocationUpdated={handleLocationUpdated}
         onLocationErrorNotice={setLocationNotice}
       />
@@ -636,7 +637,7 @@ export function CitizenPortalApp({
         drillVolcanoName={drillVolcanoName}
         panels={{
           risiko: risikoPanel,
-          keluarga: <CircleTabApp />,
+          keluarga: <CircleTabApp radarEmergency={activeEmergency} />,
           "peta-3d": (
             <iframe
               src={`/3d?embed=1&code=${encodeURIComponent(peta3dVolcanoCode)}`}

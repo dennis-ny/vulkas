@@ -34,8 +34,10 @@ import {
   buildCircleBanners,
   type CircleMemberStateDto,
   type CircleStateResponse,
+  formatDateId,
   formatMemberAgeId,
   formatSafetyStatusLine,
+  formatWibClock,
 } from "@/lib/circle-api";
 import {
   fetchVolcanoMapDetail,
@@ -177,7 +179,7 @@ export function CircleMainMapScreen({
   sheetContentOverride = null,
   forcedSnap = null,
 }: CircleMainMapScreenProps) {
-  const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
+  const [loadedVolcano, setLoadedVolcano] = useState<VolcanoMapDetail | null>(
     null,
   );
   const [snap, setSnap] = useState<CircleSheetSnap>("low");
@@ -213,27 +215,24 @@ export function CircleMainMapScreen({
     }
   }, [forcedSnap]);
 
-  // Cari gunung utama dari mode darurat atau anggota pertama yang punya profil risiko
-  const primaryVolcanoFromMember =
-    state.members.find((m) => m.risk_profile?.volcano)?.risk_profile?.volcano ??
-    state.fixed_pins.find((p) => p.risk_profile?.volcano)?.risk_profile
-      ?.volcano ??
-    null;
-
-  const primaryRecommendation =
-    state.members.find((m) => m.risk_profile?.recommendation)?.risk_profile
-      ?.recommendation ??
-    state.fixed_pins.find((p) => p.risk_profile?.recommendation)?.risk_profile
-      ?.recommendation ??
-    null;
-
+  const profiles = [
+    state.members.find((member) => member.is_me)?.risk_profile,
+    ...state.members.map((member) => member.risk_profile),
+    ...state.fixed_pins.map((pin) => pin.risk_profile),
+  ];
   const targetVolcanoCode =
-    state.emergency.volcano_code ?? primaryVolcanoFromMember?.code ?? "SMR";
+    state.emergency.volcano_code ?? profiles.find((profile) => profile?.volcano)?.volcano?.code;
+  const volcanoDetail = loadedVolcano?.code === targetVolcanoCode ? loadedVolcano : null;
+  const relatedProfile = profiles.find((profile) => profile?.volcano?.code === targetVolcanoCode)?.volcano;
+  const primaryRecommendation = profiles.find(
+    (profile) => profile?.volcano?.code === targetVolcanoCode && profile?.recommendation,
+  )?.recommendation;
 
   useEffect(() => {
+    if (!targetVolcanoCode) return;
     let active = true;
     fetchVolcanoMapDetail(targetVolcanoCode).then((detail) => {
-      if (active && detail) setVolcanoDetail(detail);
+      if (active) setLoadedVolcano(detail);
     });
     return () => {
       active = false;
@@ -304,12 +303,12 @@ export function CircleMainMapScreen({
   }
 
   const activeVolcanoName =
-    primaryVolcanoFromMember?.name ?? volcanoDetail?.name ?? "Semeru";
+    relatedProfile?.name ?? volcanoDetail?.name ?? state.emergency.volcano_name;
   const activeVolcanoLevel = clampVolcanoLevel(
-    primaryVolcanoFromMember?.status_level ?? volcanoDetail?.status_level,
+    relatedProfile?.status_level ?? volcanoDetail?.status_level,
   );
   const activeVolcanoSince =
-    primaryVolcanoFromMember?.status_since ?? volcanoDetail?.since_date ?? null;
+    relatedProfile?.status_since ?? volcanoDetail?.since_date ?? null;
 
   const isAdmin = state.me.role === "admin";
   const pendingRequestCount = state.pending_requests?.length ?? 0;
@@ -353,7 +352,11 @@ export function CircleMainMapScreen({
           overlayBottomStyle={`calc(${CIRCLE_SHEET_HEIGHT_DVH[snap]}dvh + 10px)`}
           onRefresh={onRefresh}
           refreshing={refreshing}
-          magmaUpdatedLabel={lastSavedTimeStr}
+          magmaUpdatedLabel={
+            state.sources.updated_at
+              ? formatWibClock(state.sources.updated_at)
+              : lastSavedTimeStr
+          }
         />
       </div>
 
@@ -549,9 +552,9 @@ export function CircleMainMapScreen({
         {sheetContentOverride ? (
           sheetContentOverride
         ) : (
-          <div className="space-y-4">
-            {/* 4.1 Hero Card — Midnight Navy (selalu terlihat sejak Rendah 34%) */}
-            <Card variant="navy" className="p-4">
+          <div className="space-y-3">
+            {/* 4.1 Hero Card — Midnight Navy (selalu terlihat sejak Rendah) */}
+            <Card variant="navy" className="p-3.5">
               {/* Baris 1: Nama lingkar · jumlah anggota + Badge MODE DARURAT */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <div className="min-w-0">
@@ -578,18 +581,28 @@ export function CircleMainMapScreen({
               </div>
 
               {/* Baris 2: Gunung terkait & level resmi (ketuk -> scroll ke Gunung Terkait 4.4) */}
-              <button
-                type="button"
-                onClick={handleScrollToVolcano}
-                className="mt-2 flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl bg-white/10 px-3 py-2 text-left text-[13px] font-semibold text-white/95 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <span className="truncate">
-                  G. {activeVolcanoName} ·{" "}
-                  {VOLCANO_LEVEL_NAMES[activeVolcanoLevel]}
-                  {activeVolcanoSince ? ` sejak ${activeVolcanoSince}` : ""}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
-              </button>
+              {activeVolcanoName && (relatedProfile || volcanoDetail) ? (
+                <button
+                  type="button"
+                  onClick={handleScrollToVolcano}
+                  className="mt-2 flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl bg-white/10 px-3 py-2 text-left text-[13px] font-semibold text-white/95 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <span className="truncate">
+                    G. {activeVolcanoName} ·{" "}
+                    {VOLCANO_LEVEL_NAMES[activeVolcanoLevel]}
+                    {activeVolcanoSince
+                      ? ` sejak ${formatDateId(activeVolcanoSince)}`
+                      : ""}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
+                </button>
+              ) : (
+                <p className="mt-2 text-[13px] font-semibold text-white/95">
+                  {targetVolcanoCode
+                    ? "Informasi gunung terkait belum tersedia"
+                    : "Lokasi belum dibagikan — bagikan lokasi atau tambah tempat untuk melihat gunung terdekat"}
+                </p>
+              )}
             </Card>
 
             {/* 4.2 Dua Tombol Aksi Utama (pill >= 56px, posisi & warna tetap saat Darurat — AC-L-09) */}
@@ -805,7 +818,7 @@ export function CircleMainMapScreen({
             </section>
 
             {/* 4.4 Gunung Terkait */}
-            {(primaryVolcanoFromMember || volcanoDetail) && (
+            {activeVolcanoName && (relatedProfile || volcanoDetail) && (
               <div ref={volcanoSectionRef}>
                 <Card variant="default">
                   <CardHeader className="pb-3">
@@ -813,7 +826,7 @@ export function CircleMainMapScreen({
                       <VolcanoLevelBadge level={activeVolcanoLevel} />
                       {activeVolcanoSince && (
                         <span className="text-[13px] font-medium text-muted-foreground">
-                          sejak {activeVolcanoSince}
+                          sejak {formatDateId(activeVolcanoSince)}
                         </span>
                       )}
                     </div>
@@ -830,7 +843,7 @@ export function CircleMainMapScreen({
                     {primaryRecommendation?.published_at && (
                       <p className="text-[13px] text-muted-foreground">
                         Sumber: MAGMA Indonesia, PVMBG · Rekomendasi{" "}
-                        {primaryRecommendation.published_at.slice(0, 10)}
+                        {formatDateId(primaryRecommendation.published_at)}
                       </p>
                     )}
                     {primaryRecommendation && (
@@ -950,7 +963,12 @@ export function CircleMainMapScreen({
             {/* Footer Atribusi Lengkap di akhir sheet */}
             <AttributionFooter
               compact
-              dataMode={offline ? "snapshot" : "live"}
+              updatedAt={state.sources.updated_at}
+              dataMode={
+                offline || state.sources.mode !== "LIVE API"
+                  ? "snapshot"
+                  : "live"
+              }
               className="rounded-[24px] border-transparent bg-card"
             />
           </div>

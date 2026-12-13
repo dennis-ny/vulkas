@@ -10,6 +10,7 @@ import {
   extractInviteCodeFromUrl,
   FIXED_PIN_LABEL_PRESETS,
   formatClockHHmm,
+  formatDateId,
   formatMemberAgeId,
   formatSafetyStatusLine,
   GEOHAZARD_GLOSSARY,
@@ -249,6 +250,12 @@ describe("CIRCLE-04: Helper alur masuk Lingkar Keluarga & audit bebas istilah ak
     expect(composeFixedPinLabel("Lainnya", "  Posko Desa  ")).toBe(
       "Posko Desa",
     );
+    expect(
+      composeFixedPinLabel("Sekolah", "SD Negeri 01 Pronojiwo Lumajang")!
+        .length,
+    ).toBeLessThanOrEqual(30);
+    expect(formatDateId("2026-07-15")).toContain("15");
+    expect(formatDateId("2026-07-15")).toContain("2026");
 
     const webRoot = resolve(import.meta.dir, "..");
     const fixedPinsSrc = readFileSync(

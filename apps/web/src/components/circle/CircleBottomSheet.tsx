@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 export type CircleSheetSnap = "low" | "mid" | "high";
 
 export const CIRCLE_SHEET_HEIGHT_DVH: Record<CircleSheetSnap, number> = {
-  low: 34,
-  mid: 56,
+  low: 43,
+  mid: 58,
   high: 84,
 };
 
@@ -249,7 +249,7 @@ export function CircleBottomSheet({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="flex min-h-11 w-full shrink-0 touch-none cursor-grab flex-col items-center justify-center pb-2 pt-3 active:cursor-grabbing md:hidden"
+        className="flex min-h-9 w-full shrink-0 touch-none cursor-grab flex-col items-center justify-center pb-1.5 pt-2 active:cursor-grabbing md:hidden"
       >
         <span
           aria-hidden="true"

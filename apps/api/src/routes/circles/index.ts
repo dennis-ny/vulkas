@@ -1,9 +1,20 @@
 export {
+  attachCircleEmergencyListener,
+  createGeohazardPurgeScheduler,
   createHistoryPurgeScheduler,
+  createInactiveMemberPurgeScheduler,
   createJoinRequestCleanupScheduler,
+  GEOHAZARD_PURGE_INTERVAL_MS,
   HISTORY_PURGE_INTERVAL_MS,
+  INACTIVE_MEMBER_DAYS,
+  INACTIVE_MEMBER_PURGE_INTERVAL_MS,
+  INACTIVE_MEMBER_RETENTION_MS,
   JOIN_REQUEST_CLEANUP_INTERVAL_MS,
+  type AttachCircleEmergencyListenerOptions,
+  type GeohazardPurgeScheduler,
   type HistoryPurgeScheduler,
+  type InactiveMemberPurgeResult,
+  type InactiveMemberPurgeScheduler,
   type JoinRequestCleanupScheduler,
 } from "./cleanup";
 export {
@@ -44,6 +55,10 @@ export {
   CREATE_RATE_LIMIT,
   createCircleRoutes,
   JOIN_RATE_LIMIT,
+  ME_RATE_LIMIT,
+  MEMBER_ACTION_RATE_LIMIT,
+  SLIDING_COOKIE_THRESHOLD_MS,
+  STATE_RATE_LIMIT,
   type CircleRoutesOptions,
 } from "./routes";
 export {

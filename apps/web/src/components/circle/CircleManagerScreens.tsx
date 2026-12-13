@@ -436,7 +436,7 @@ export function CircleSettingsScreen({
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive"
+          className="rounded-2xl border border-destructive/30 bg-card px-4 py-3 text-sm font-semibold text-destructive shadow-sm"
         >
           {errorMsg}
         </div>
@@ -445,7 +445,7 @@ export function CircleSettingsScreen({
       {leaveBlockedMsg && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/40 bg-warning/15 px-4 py-3 text-xs font-bold text-foreground"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/50 bg-card px-4 py-3 text-xs font-bold text-foreground shadow-sm"
         >
           <span>{leaveBlockedMsg}</span>
           {nonAdminMembers.length > 0 && (
