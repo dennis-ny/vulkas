@@ -45,6 +45,12 @@ export interface MagmaClientOptions {
   allowInsecureBaseUrl?: boolean;
   /** Opsional: URL HTTP proxy khusus panggilan ke MAGMA (mis. `http://vpn:8888`). */
   proxyUrl?: string;
+  /**
+   * Guardrail produksi: izinkan instance ini memanggil `/api/login/stakeholder`
+   * dan menulis ke tabel `magma_auth`. Default mengikuti `MAGMA_ALLOW_LOGIN === "true"`.
+   * Bila `false`, instance tetap bisa membaca token valid dari DB secara read-only.
+   */
+  allowLogin?: boolean;
 }
 
 export interface MagmaTokenStatus {
@@ -207,6 +213,8 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
   const rawLogger = options.logger ?? defaultLogger;
   const budgetPerMinute = options.budgetPerMinute ?? BUDGET_PER_MINUTE;
   const budgetPerDay = options.budgetPerDay ?? BUDGET_PER_DAY;
+  const allowLogin =
+    options.allowLogin ?? process.env.MAGMA_ALLOW_LOGIN === "true";
 
   let cachedRecord: MagmaAuthRecord | null = null;
   let storeHydrated = false;
@@ -313,6 +321,14 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
   }
 
   async function performLogin(current: MagmaAuthRecord | null): Promise<string> {
+    if (!allowLogin) {
+      throw new MagmaError(
+        "LOGIN_DISABLED",
+        "Login MAGMA dinonaktifkan pada instance ini (MAGMA_ALLOW_LOGIN!=true); hanya membaca token/cache DB",
+        503,
+      );
+    }
+
     const nowMs = now();
     const nextAllowed = computeNextLoginAllowedAtMs(current);
     if (nowMs < nextAllowed) {
@@ -478,7 +494,13 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
     }
 
     tokenInFlight = (async () => {
-      const current = await ensureHydrated();
+      // Pada mode read-only (MAGMA_ALLOW_LOGIN=false), baca ulang magma_auth dari DB
+      // agar bisa memakai token baru yang disimpan server produksi tanpa pernah memicu login.
+      const current = allowLogin ? await ensureHydrated() : await store.read();
+      if (!allowLogin) {
+        cachedRecord = current;
+        storeHydrated = true;
+      }
       if (isRecordTokenValid(current, now())) {
         return current.token;
       }
@@ -491,6 +513,12 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
   }
 
   async function invalidateToken(): Promise<void> {
+    if (!allowLogin) {
+      // Mode read-only tidak boleh mengosongkan token produksi di DB
+      cachedRecord = null;
+      storeHydrated = false;
+      return;
+    }
     const current = await ensureHydrated();
     await persistRecord({
       token: null,
