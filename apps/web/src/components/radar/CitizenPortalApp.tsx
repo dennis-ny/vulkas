@@ -575,20 +575,6 @@ export function CitizenPortalApp({
     );
   }
 
-  if (showOnboarding) {
-    return (
-      <>
-        <Toaster />
-        <CitizenOnboardingScreen
-          initialVulnerability={vulnerability}
-          updatedAt={updatedAt}
-          dataMode={dataMode}
-          onComplete={handleOnboardingComplete}
-        />
-      </>
-    );
-  }
-
   const risikoPanel = (
     <div className="space-y-4">
       <PwaInstallBanner
@@ -648,6 +634,15 @@ export function CitizenPortalApp({
           ),
         }}
       />
+
+      {showOnboarding && (
+        <CitizenOnboardingScreen
+          initialVulnerability={vulnerability}
+          updatedAt={updatedAt}
+          dataMode={dataMode}
+          onComplete={handleOnboardingComplete}
+        />
+      )}
 
       <CitizenProfileSheet
         open={profileSheetOpen}
