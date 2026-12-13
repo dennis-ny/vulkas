@@ -90,7 +90,7 @@ flowchart TB
 
 ## 4. Kepatuhan Mutlak Peraturan MAGMA API Hackathon 2026
 
-Seluruh modul wajib mematuhi aturan di [Peraturan_MAGMA_API_Hack_2026.pdf](file:///home/dns/Projects/magma/docs/Peraturan_MAGMA_API_Hack_2026.pdf):
+Seluruh modul wajib mematuhi aturan Peraturan MAGMA API Hackathon 2026:
 
 | Kode | Aturan Kompetisi | Standar Implementasi Ekosistem `VULKAS` |
 | :--- | :--- | :--- |
