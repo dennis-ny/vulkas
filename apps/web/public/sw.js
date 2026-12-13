@@ -3,10 +3,9 @@
  * Snapshot offline dikelola oleh IndexedDB di sisi aplikasi.
  */
 
-const CACHE_VERSION = "vulkas-shell-v3";
+const CACHE_VERSION = "vulkas-shell-v4";
 const PRECACHE_URLS = [
   "/",
-  "/manifest.webmanifest",
   "/icons/vulkas-192.png",
   "/icons/vulkas-badge-96.png",
 ];
@@ -40,7 +39,6 @@ function isStaticAsset(pathname) {
   return (
     pathname.startsWith("/_astro/") ||
     pathname.startsWith("/icons/") ||
-    pathname === "/manifest.webmanifest" ||
     /\.(?:js|css|woff2?|ttf|svg|png|webp|ico)$/i.test(pathname)
   );
 }
