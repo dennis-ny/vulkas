@@ -431,7 +431,7 @@ export const Volcano3dTimeline = memo(function Volcano3dTimeline({
                   "inline-flex size-7 cursor-pointer items-center justify-center rounded-full font-bold disabled:cursor-not-allowed disabled:opacity-40",
                   playing
                     ? "bg-accent text-ink"
-                    : "bg-primary text-white",
+                    : "border border-white/20 bg-ink text-white",
                 )}
               >
                 {playing ? (

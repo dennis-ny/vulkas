@@ -7,7 +7,6 @@ import {
   sanitizeNextPath,
 } from "@/lib/operator-radar";
 import { cn } from "@/lib/utils";
-import { OFFICIAL_ATTRIBUTION } from "@vulkas/shared";
 import {
   ArrowRight,
   Eye,
@@ -355,24 +354,6 @@ export function OperatorLoginScreen({
             </form>
           </div>
         </main>
-
-        {/* Footer: garis pemisah tipis + pt-6 (24px), bebas logo instansi pemerintah (patuh aturan Hackathon) */}
-        <footer className="border-t border-border pt-6">
-          <div className="flex flex-col items-center gap-2 text-center md:items-start md:text-left">
-            {/* Logo VULKAS di footer tanpa kotak background (bebas logo instansi pemerintah) */}
-            <img
-              src="/Vulkas-logo.png"
-              alt="VULKAS"
-              draggable={false}
-              className="h-9 w-auto shrink-0 select-none object-contain"
-            />
-
-            {/* Atribusi ringkas sumber data pada footer halaman autentikasi */}
-            <p className="text-xs font-semibold text-muted-foreground">
-              Sumber: {OFFICIAL_ATTRIBUTION.provider}
-            </p>
-          </div>
-        </footer>
       </div>
 
       {/* Panel Kanan (Desktop >= lg / 1024px): Slideshow Foto dengan padding 12px & radius 32px */}
