@@ -491,6 +491,18 @@ export function createMap3dEngine(
   });
 
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
+  if (typeof window !== "undefined" && window.innerWidth < 768) {
+    const collapseMobileAttrib = () => {
+      const attrib = container.querySelector(".maplibregl-ctrl-attrib");
+      if (attrib) {
+        attrib.removeAttribute("open");
+        attrib.classList.remove("maplibregl-compact-show");
+      }
+    };
+    collapseMobileAttrib();
+    map.once("load", collapseMobileAttrib);
+    map.once("styledata", collapseMobileAttrib);
+  }
   map.addControl(
     new maplibregl.NavigationControl({ visualizePitch: true }),
     "top-right",

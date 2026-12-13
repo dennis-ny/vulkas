@@ -629,8 +629,8 @@ export function Volcano3dPage() {
       {/* Header Mengambang di atas Peta 3D (tanpa background header) */}
       <header className="topbar pointer-events-none absolute inset-x-0 top-3 z-30 px-3 sm:px-4">
         <div className="relative mx-auto flex items-start justify-between gap-2">
-          {/* Brand VULKAS putih transparan dengan kapsul biru tua (Midnight Navy) */}
-          <div className="brand pointer-events-none absolute left-1/2 inline-flex h-9 -translate-x-1/2 select-none items-center justify-center rounded-full border border-white/15 bg-ink px-3.5 shadow-floating md:pointer-events-auto md:static md:h-10 md:translate-x-0 md:px-4">
+          {/* Brand VULKAS di kiri atas (mobile & desktop) */}
+          <div className="brand pointer-events-auto inline-flex h-10 shrink-0 select-none items-center justify-center rounded-full border border-white/15 bg-ink px-3.5 shadow-floating md:px-4">
             {embed ? (
               <img
                 src="/Logo_Vulkas_putih_transparan.png"
@@ -654,9 +654,9 @@ export function Volcano3dPage() {
             )}
           </div>
 
-          {/* Pemilih 69 Gunung menggunakan Modal Picker stabil (anti-blink saat keyboard mobile muncul) */}
-          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 sm:max-w-md">
-            <div className="min-w-0 flex-1">
+          {/* Kanan atas: Baris 1 = Select Gunung mepet tombol Info/Detail; Baris 2 = Badge Level Resmi di bawahnya */}
+          <div className="pointer-events-auto flex min-w-0 flex-1 flex-col items-end gap-1.5">
+            <div className="flex w-full items-center justify-end gap-1.5 md:justify-between">
               <button
                 id="volcano-select"
                 type="button"
@@ -664,7 +664,7 @@ export function Volcano3dPage() {
                 aria-expanded={volcanoPickerOpen}
                 aria-label="Pilih gunung api"
                 onClick={() => setVolcanoPickerOpen(true)}
-                className="flex h-9 w-full max-w-[115px] cursor-pointer items-center justify-between gap-2 rounded-full border border-accent bg-accent px-3 text-left text-[11px] font-bold text-ink shadow-floating transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none"
+                className="flex h-10 min-w-0 max-w-[150px] cursor-pointer items-center justify-between gap-1.5 rounded-full border border-accent bg-accent px-3 text-left text-xs font-bold text-ink shadow-floating transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:max-w-[240px] sm:px-3.5 md:w-full md:max-w-md"
               >
                 <span className="truncate">
                   {selectedVolcano ? (
@@ -688,57 +688,54 @@ export function Volcano3dPage() {
                   aria-hidden="true"
                 />
               </button>
-            </div>
-          </div>
 
-          {/* Kanan atas: Tombol Detail (ikon saja di mobile) + Level Resmi di bawahnya */}
-          <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-1.5">
-            <div className="flex items-center gap-1.5">
-              {isBusy && (
-                <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink/90 shadow-floating">
-                  <Loader2
-                    className="size-4 animate-spin text-white"
-                    aria-label="Memuat data"
-                  />
-                </span>
-              )}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {isBusy && (
+                  <span className="inline-flex size-9 items-center justify-center rounded-full bg-ink/90 shadow-floating">
+                    <Loader2
+                      className="size-4 animate-spin text-white"
+                      aria-label="Memuat data"
+                    />
+                  </span>
+                )}
 
-              <button
-                id="panel-toggle"
-                type="button"
-                aria-controls="side-panel"
-                aria-expanded={panelOpen}
-                aria-label="Detail gunung api"
-                title="Detail gunung api"
-                onClick={() =>
-                  setPanelOpen((prev) => {
-                    const next = !prev;
-                    if (
-                      next &&
-                      typeof window !== "undefined" &&
-                      window.innerWidth < 1024
-                    ) {
-                      setTimelineOpen(false);
-                      setSettingsOpen(false);
-                      clearInspection();
-                    }
-                    return next;
-                  })
-                }
-                className={cn(
-                  "inline-flex size-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-bold shadow-floating transition-colors sm:h-10 sm:w-auto sm:px-3.5",
-                  panelOpen
-                    ? "border-accent bg-accent text-ink"
-                    : "border-white/20 bg-ink text-accent hover:bg-card",
-                )}
-              >
-                {panelOpen ? (
-                  <X className="size-4" aria-hidden="true" />
-                ) : (
-                  <Info className="size-4" aria-hidden="true" />
-                )}
-                <span className="sr-only sm:not-sr-only">Detail</span>
-              </button>
+                <button
+                  id="panel-toggle"
+                  type="button"
+                  aria-controls="side-panel"
+                  aria-expanded={panelOpen}
+                  aria-label="Detail gunung api"
+                  title="Detail gunung api"
+                  onClick={() =>
+                    setPanelOpen((prev) => {
+                      const next = !prev;
+                      if (
+                        next &&
+                        typeof window !== "undefined" &&
+                        window.innerWidth < 1024
+                      ) {
+                        setTimelineOpen(false);
+                        setSettingsOpen(false);
+                        clearInspection();
+                      }
+                      return next;
+                    })
+                  }
+                  className={cn(
+                    "inline-flex size-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border text-xs font-bold shadow-floating transition-colors sm:w-auto sm:px-3.5",
+                    panelOpen
+                      ? "border-accent bg-accent text-ink"
+                      : "border-white/20 bg-ink text-accent hover:bg-card",
+                  )}
+                >
+                  {panelOpen ? (
+                    <X className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Info className="size-4" aria-hidden="true" />
+                  )}
+                  <span className="sr-only sm:not-sr-only">Detail</span>
+                </button>
+              </div>
             </div>
 
             {selectedVolcano && (

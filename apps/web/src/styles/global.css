@@ -97,9 +97,28 @@
 
 .theme-3d-navy .maplibregl-ctrl-top-right {
   top: auto;
-  bottom: 12px;
+  bottom: 14px;
   right: 12px;
+  z-index: 21;
   max-width: calc(100% - 24px);
+}
+
+@media (max-width: 767px) {
+  .theme-3d-navy .maplibregl-ctrl-attrib {
+    background-color: rgba(15, 11, 44, 0.92);
+    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 9999px;
+    font-size: 10px;
+  }
+
+  .theme-3d-navy .maplibregl-ctrl-attrib a {
+    color: #fed41e;
+  }
+
+  .theme-3d-navy .maplibregl-ctrl-attrib.maplibregl-compact:not([open]):not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner {
+    display: none !important;
+  }
 }
 
 @media (min-width: 768px) {
