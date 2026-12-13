@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 const DISMISS_DISTANCE_PX = 88;
@@ -220,6 +220,261 @@ export function Volcano3dMobileSheet({
       {...sharedProps}
     >
       {content}
+    </section>
+  );
+}
+
+export type InspectorSheetSnap = "peek" | "full";
+
+export interface Volcano3dInspectorSheetProps {
+  snap: InspectorSheetSnap;
+  onSnapChange: (snap: InspectorSheetSnap) => void;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+const INSPECTOR_FULL_VH = 68;
+const INSPECTOR_PEEK_VH = 25;
+const INSPECTOR_PEEK_OFFSET_VH = INSPECTOR_FULL_VH - INSPECTOR_PEEK_VH;
+
+/**
+ * Sheet 3-tahap (Bukaan Kecil / Bukaan Besar / Tutup) khusus Inspektor Titik `/3d` di mobile:
+ * - `peek` (~25dvh): menampilkan header + jarak/arah, peta 3D di atasnya tetap bebas digeser/putar.
+ * - `full` (~68dvh): menampilkan seluruh profil Geohazard (scroll aktif).
+ * - Swipe turun dari `full` -> `peek` (pin tetap ada); swipe turun dari `peek` -> `onClose` (hapus pin).
+ */
+export function Volcano3dInspectorSheet({
+  snap,
+  onSnapChange,
+  onClose,
+  children,
+}: Volcano3dInspectorSheetProps) {
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    startY: number;
+    startOffsetPx: number;
+    currentOffsetPx: number;
+    lastY: number;
+    lastTime: number;
+    velocityY: number;
+    moved: boolean;
+    fromHandle: boolean;
+    engaged: boolean;
+    scrollTopAtStart: number;
+  } | null>(null);
+
+  const getVh = () =>
+    typeof window !== "undefined" && window.innerHeight > 0
+      ? window.innerHeight
+      : 740;
+
+  const snapOffsetPx = useCallback(
+    (target: InspectorSheetSnap) =>
+      target === "full" ? 0 : (INSPECTOR_PEEK_OFFSET_VH / 100) * getVh(),
+    [],
+  );
+
+  const applyTransformPx = useCallback((offsetPx: number, animate: boolean) => {
+    const el = sheetRef.current;
+    if (!el) return;
+    el.style.transition = animate
+      ? "transform 280ms cubic-bezier(0.32, 0.72, 0, 1)"
+      : "none";
+    el.style.transform = `translate3d(0, ${offsetPx}px, 0)`;
+  }, []);
+
+  useEffect(() => {
+    applyTransformPx(snapOffsetPx(snap), true);
+  }, [snap, snapOffsetPx, applyTransformPx]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => {
+      if (dragRef.current) return;
+      applyTransformPx(snapOffsetPx(snap), false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [snap, snapOffsetPx, applyTransformPx]);
+
+  const beginDrag = useCallback(
+    (clientY: number, fromHandle: boolean) => {
+      const startOffsetPx = snapOffsetPx(snap);
+      dragRef.current = {
+        startY: clientY,
+        startOffsetPx,
+        currentOffsetPx: startOffsetPx,
+        lastY: clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+        moved: false,
+        fromHandle,
+        engaged: fromHandle,
+        scrollTopAtStart: scrollRef.current?.scrollTop ?? 0,
+      };
+    },
+    [snap, snapOffsetPx],
+  );
+
+  const updateDrag = useCallback(
+    (clientY: number) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const now = performance.now();
+      const dt = Math.max(1, now - d.lastTime);
+      d.velocityY = (clientY - d.lastY) / dt;
+      d.lastY = clientY;
+      d.lastTime = now;
+
+      const rawDy = clientY - d.startY;
+      if (!d.engaged) {
+        const scrollTop = scrollRef.current?.scrollTop ?? 0;
+        const shouldEngagePeek = snap === "peek" && Math.abs(rawDy) > 6;
+        const shouldEngageFull =
+          snap === "full" &&
+          d.scrollTopAtStart <= 0 &&
+          scrollTop <= 0 &&
+          rawDy > 8;
+        if (shouldEngagePeek || shouldEngageFull) {
+          d.engaged = true;
+          d.startY = clientY;
+        } else {
+          return;
+        }
+      }
+
+      const activeDy = clientY - d.startY;
+      if (Math.abs(activeDy) > 4) d.moved = true;
+
+      const rawOffset = d.startOffsetPx + activeDy;
+      const clamped = rawOffset < 0 ? rawOffset * 0.25 : rawOffset;
+      d.currentOffsetPx = clamped;
+      applyTransformPx(clamped, false);
+    },
+    [snap, applyTransformPx],
+  );
+
+  const finishDrag = useCallback(
+    (allowTapToggle: boolean) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d || !d.engaged) return;
+
+      if (!d.moved) {
+        if (allowTapToggle) {
+          onSnapChange(snap === "full" ? "peek" : "full");
+        }
+        return;
+      }
+
+      const vh = getVh();
+      const peekPx = snapOffsetPx("peek");
+      const deltaY = d.currentOffsetPx - d.startOffsetPx;
+
+      if (snap === "peek") {
+        // Swipe naik -> buka penuh; swipe turun -> tutup & hapus pin
+        if (d.velocityY < -0.35 || deltaY < -36) {
+          applyTransformPx(0, true);
+          onSnapChange("full");
+          return;
+        }
+        if (d.velocityY > 0.42 || deltaY > 68) {
+          applyTransformPx((INSPECTOR_FULL_VH / 100) * vh + 40, true);
+          window.setTimeout(() => onClose(), 170);
+          return;
+        }
+        applyTransformPx(peekPx, true);
+        return;
+      }
+
+      // Dari posisi `full`: swipe turun -> kembali ke `peek` (pin tetap ada di peta)
+      if (d.velocityY > 0.35 || deltaY > 56) {
+        applyTransformPx(peekPx, true);
+        onSnapChange("peek");
+        return;
+      }
+      applyTransformPx(0, true);
+    },
+    [snap, snapOffsetPx, applyTransformPx, onSnapChange, onClose],
+  );
+
+  return (
+    <section
+      ref={sheetRef}
+      aria-label="Inspektor Titik Peta 3D"
+      data-inspector-snap={snap}
+      style={{
+        height: `${INSPECTOR_FULL_VH}dvh`,
+        transform: `translate3d(0, ${snap === "full" ? 0 : INSPECTOR_PEEK_OFFSET_VH}dvh, 0)`,
+      }}
+      className="absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-floating will-change-transform md:hidden"
+    >
+      {/* Handle Pill: tarik naik/turun atau ketuk untuk beralih bukaan kecil <-> besar */}
+      <button
+        type="button"
+        aria-label={
+          snap === "full"
+            ? "Tarik turun atau ketuk untuk mengecilkan inspektor titik"
+            : "Tarik naik atau ketuk untuk melihat detail kebencanaan lengkap"
+        }
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          beginDrag(e.clientY, true);
+        }}
+        onPointerMove={(e) => {
+          if (!dragRef.current?.fromHandle) return;
+          updateDrag(e.clientY);
+        }}
+        onPointerUp={(e) => {
+          if (!dragRef.current?.fromHandle) return;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          finishDrag(true);
+        }}
+        onPointerCancel={(e) => {
+          if (!dragRef.current?.fromHandle) return;
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          finishDrag(true);
+        }}
+        className="flex min-h-9 w-full shrink-0 cursor-grab touch-none flex-col items-center justify-center gap-1 pt-2 pb-1 active:cursor-grabbing"
+      >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-11 rounded-full bg-white/45"
+        />
+        {snap === "peek" && (
+          <span className="text-[10px] font-bold tracking-wide text-white/80">
+            Geser naik untuk detail kebencanaan
+          </span>
+        )}
+      </button>
+
+      {/* Isi Inspektor: scroll aktif saat `full`, terkunci saat `peek` agar swipe naik/turun mulus */}
+      <div
+        ref={scrollRef}
+        onTouchStart={(e) => {
+          const y = e.touches[0]?.clientY;
+          if (y !== undefined) beginDrag(y, false);
+        }}
+        onTouchMove={(e) => {
+          const y = e.touches[0]?.clientY;
+          if (y !== undefined) updateDrag(y);
+        }}
+        onTouchEnd={() => finishDrag(false)}
+        onTouchCancel={() => finishDrag(false)}
+        className={cn(
+          "min-h-0 flex-1 px-4 pb-6 pt-1",
+          snap === "full"
+            ? "overflow-y-auto overscroll-contain"
+            : "overflow-hidden touch-none",
+        )}
+      >
+        {children}
+      </div>
     </section>
   );
 }

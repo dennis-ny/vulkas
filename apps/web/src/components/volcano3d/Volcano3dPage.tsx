@@ -48,7 +48,11 @@ import {
   Volcano3dInspector,
   type InspectedPointState,
 } from "./Volcano3dInspector";
-import { Volcano3dMobileSheet } from "./Volcano3dMobileSheet";
+import {
+  Volcano3dInspectorSheet,
+  Volcano3dMobileSheet,
+  type InspectorSheetSnap,
+} from "./Volcano3dMobileSheet";
 import { Volcano3dObservatoryTabs } from "./Volcano3dObservatoryTabs";
 import {
   Volcano3dTimeline,
@@ -177,6 +181,7 @@ export function Volcano3dPage() {
   const [panelOpen, setPanelOpen] = useState(!embed);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [inspectorSnap, setInspectorSnap] = useState<InspectorSheetSnap>("peek");
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [engineKey, setEngineKey] = useState(0);
@@ -286,6 +291,7 @@ export function Volcano3dPage() {
     inspectAbortRef.current?.abort();
     lastInspectRef.current = null;
     setInspectedPoint(null);
+    setInspectorSnap("peek");
     engineRef.current?.clearInspect();
   }, []);
 
@@ -994,10 +1000,10 @@ export function Volcano3dPage() {
         </section>
         )}
 
-        {/* Mobile Scrim Penangkap Tap: menutup sheet saat user tap area peta di atasnya (mencegah salah pencet inspeksi titik) */}
+        {/* Mobile Scrim Penangkap Tap: menutup sheet saat user tap area peta di atasnya (untuk Inspektor, hanya aktif saat bukaan penuh & menurunkan ke bukaan kecil tanpa menghapus pin) */}
         {(settingsOpen ||
           timelineOpen ||
-          Boolean(inspectedPoint) ||
+          (Boolean(inspectedPoint) && inspectorSnap === "full") ||
           (panelOpen && !webglUnsupported)) && (
           <div
             role="presentation"
@@ -1006,7 +1012,9 @@ export function Volcano3dPage() {
               setSettingsOpen(false);
               setTimelineOpen(false);
               setPanelOpen(false);
-              clearInspection();
+              if (inspectedPoint && inspectorSnap === "full") {
+                setInspectorSnap("peek");
+              }
             }}
             className={cn(
               "absolute inset-0 z-25 bg-black/30",
@@ -1227,13 +1235,12 @@ export function Volcano3dPage() {
           </Volcano3dMobileSheet>
         )}
 
-        {/* Mobile: Sheet Bawah Inspektor Titik (swipe-down untuk tutup) */}
+        {/* Mobile: Sheet 3-tahap Inspektor Titik (Bukaan Kecil bebas geser peta -> Bukaan Besar detail -> Tutup) */}
         {selectedVolcano && inspectedPoint && (
-          <Volcano3dMobileSheet
-            desktopBreakpoint="md"
-            ariaLabel="Inspektor Titik Peta 3D"
+          <Volcano3dInspectorSheet
+            snap={inspectorSnap}
+            onSnapChange={setInspectorSnap}
             onClose={clearInspection}
-            className="absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:hidden"
           >
             <Volcano3dInspector
               volcano={selectedVolcano}
@@ -1241,7 +1248,7 @@ export function Volcano3dPage() {
               point={inspectedPoint}
               onClose={clearInspection}
             />
-          </Volcano3dMobileSheet>
+          </Volcano3dInspectorSheet>
         )}
 
         {/* Panel Samping Informasi Gunung (swipe-down + tombol X di mobile, sidebar kanan di desktop) */}
