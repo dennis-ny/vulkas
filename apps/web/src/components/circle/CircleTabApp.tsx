@@ -388,12 +388,27 @@ export function CircleTabApp({
         <div className="absolute inset-0 z-0">
           <CircleMapCanvas fullBleed />
         </div>
-        <div className="pointer-events-none fixed inset-x-0 top-3 z-30 flex justify-end px-3">
+        <div className="pointer-events-none fixed inset-x-0 top-3 z-30 flex items-center justify-between px-3">
+          <span className="pointer-events-none absolute left-1/2 inline-flex h-11 -translate-x-1/2 select-none items-center justify-center md:static md:translate-x-0 md:px-1">
+            <img
+              src="/Vulkas-Teks.png"
+              alt="VULKAS"
+              draggable={false}
+              className="block h-5 w-auto select-none object-contain md:hidden"
+            />
+            <img
+              src="/Vulkas-logo.png"
+              alt="VULKAS"
+              draggable={false}
+              className="hidden h-6 w-auto select-none object-contain md:block"
+            />
+          </span>
+          <span className="hidden md:block" aria-hidden="true" />
           <a
             href="/operator"
             aria-label="Buka Dashboard Operator Pusdalops"
             title="Dashboard Operator Pusdalops"
-            className="pointer-events-auto inline-flex size-11 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="pointer-events-auto ml-auto inline-flex size-11 items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-0"
           >
             <User className="size-5" aria-hidden="true" />
           </a>
