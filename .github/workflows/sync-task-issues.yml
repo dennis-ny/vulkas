@@ -2,10 +2,6 @@ name: Sync TASK.md with GitHub Issues
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - dev
-      - main
 
 permissions:
   contents: write

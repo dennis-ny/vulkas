@@ -500,7 +500,7 @@ export function CitizenMyRiskMap({
         </a>
       </div>
 
-      {/* Kontrol GPS + Legenda ringkas + Atribusi OpenStreetMap dalam satu kolom agar tidak saling menimpa */}
+      {/* Kontrol GPS + Legenda ringkas + Atribusi OpenStreetMap */}
       <div
         style={
           fullScreen
@@ -511,33 +511,20 @@ export function CitizenMyRiskMap({
         }
         className={
           fullScreen
-            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-legend-bottom)] z-15 flex flex-col gap-2 md:bottom-24 md:left-[424px] md:right-4${
+            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-legend-bottom)] z-15 flex items-end justify-between gap-2 md:bottom-24 md:left-[424px] md:right-4 md:flex-col md:items-end${
                 disableBottomTransition
                   ? ""
-                  : " transition-[bottom] duration-200 ease-out"
+                  : " transition-[bottom,opacity] duration-200 ease-out"
+              }${
+                bottomOffsetPct >= 72
+                  ? " opacity-0 md:opacity-100"
+                  : " opacity-100"
               }`
-            : "pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-col gap-2"
+            : "pointer-events-none absolute inset-x-3 bottom-2 z-10 flex items-end justify-between gap-2 md:flex-col md:items-end"
         }
       >
-        {/* Tombol segarkan / pusatkan GPS */}
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={onRefreshGps}
-            disabled={refreshingGps}
-            aria-label="Perbarui posisi GPS sekarang"
-            className="pointer-events-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-          >
-            {refreshingGps ? (
-              <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
-            ) : (
-              <LocateFixed className="size-5 text-primary" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        {/* Legenda ringkas + Atribusi wajib OpenStreetMap */}
-        <div className="flex flex-wrap items-center justify-between gap-2 md:flex-col-reverse md:items-end">
+        {/* Legenda ringkas + Atribusi wajib OpenStreetMap (kiri di mobile sejajar tombol GPS; bawah di desktop) */}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 md:order-2 md:flex-col-reverse md:items-end md:gap-2">
           <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">
             <span className="inline-flex items-center gap-1">
               <span className="size-2 rounded-full bg-[#F65A4B]" aria-hidden="true" />
@@ -553,10 +540,36 @@ export function CitizenMyRiskMap({
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="pointer-events-auto rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-sm hover:text-foreground"
+            className={`rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-sm hover:text-foreground ${
+              fullScreen && bottomOffsetPct >= 72
+                ? "pointer-events-none md:pointer-events-auto"
+                : "pointer-events-auto"
+            }`}
           >
-            © OpenStreetMap contributors
+            © OpenStreetMap
+            <span className="hidden sm:inline"> contributors</span>
           </a>
+        </div>
+
+        {/* Tombol segarkan / pusatkan GPS (sejajar kanan di mobile, di atas legenda di desktop) */}
+        <div className="shrink-0 md:order-1">
+          <button
+            type="button"
+            onClick={onRefreshGps}
+            disabled={refreshingGps}
+            aria-label="Perbarui posisi GPS sekarang"
+            className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:size-11 ${
+              fullScreen && bottomOffsetPct >= 72
+                ? "pointer-events-none md:pointer-events-auto"
+                : "pointer-events-auto"
+            }`}
+          >
+            {refreshingGps ? (
+              <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <LocateFixed className="size-5 text-primary" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
     </div>
