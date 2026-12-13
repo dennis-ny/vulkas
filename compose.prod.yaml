@@ -35,6 +35,9 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       MAGMA_HTTP_PROXY: ${MAGMA_HTTP_PROXY:-}
+      DEM_CACHE_DIR: /app/apps/api/cache/dem
+    volumes:
+      - vulkas_dem_cache:/app/apps/api/cache/dem
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -62,3 +65,6 @@ services:
       timeout: 5s
       start_period: 5s
       retries: 5
+
+volumes:
+  vulkas_dem_cache:

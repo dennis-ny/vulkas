@@ -19,3 +19,6 @@ npm-debug.log*
 # OS & Editor
 .DS_Store
 Thumbs.db
+
+# Runtime DEM terrain cache
+/apps/api/cache/dem/

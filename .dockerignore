@@ -17,3 +17,6 @@ coverage
 *.tsbuildinfo
 *.log
 data
+
+# Runtime DEM terrain cache
+apps/api/cache/dem/

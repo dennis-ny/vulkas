@@ -31,11 +31,10 @@ import {
 import { cn } from "@/lib/utils";
 import {
   BASEMAPS,
-  createMap3dEngine,
   type BasemapId,
   type InspectPinKind,
-  type Map3dEngine,
-} from "./map3d-engine";
+} from "./map3d-config";
+import type { Map3dEngine } from "./map3d-engine";
 import {
   Volcano3dInspector,
   type InspectedPointState,
@@ -63,6 +62,41 @@ function isInIndonesia(lat: number, lng: number): boolean {
     lng >= INDONESIA_BOUNDS.minLng &&
     lng <= INDONESIA_BOUNDS.maxLng
   );
+}
+
+const LOW_GPU_STORAGE_KEY = "vulkas:3d:lowGpu";
+
+function supportsWebGL2(): boolean {
+  if (typeof document === "undefined") return true;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl;
+  } catch {
+    return false;
+  }
+}
+
+function readInitialLowGpuState(): { enabled: boolean; autoDetected: boolean } {
+  if (typeof window === "undefined") {
+    return { enabled: false, autoDetected: false };
+  }
+  try {
+    const saved = window.localStorage.getItem(LOW_GPU_STORAGE_KEY);
+    if (saved === "true" || saved === "false") {
+      return { enabled: saved === "true", autoDetected: false };
+    }
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const lowMem = typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
+  const lowCpu =
+    typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency <= 4;
+  if (lowMem || lowCpu) {
+    return { enabled: true, autoDetected: true };
+  }
+  return { enabled: false, autoDetected: false };
 }
 
 function readQueryParams(): {
@@ -121,11 +155,18 @@ export function Volcano3dPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const initialLowGpu = useMemo(readInitialLowGpuState, []);
   const [basemap, setBasemap] = useState<BasemapId>("osm");
   const [exaggeration, setExaggeration] = useState<number>(1.5);
-  const [lowGpuMode, setLowGpuMode] = useState(false);
+  const [lowGpuMode, setLowGpuMode] = useState(initialLowGpu.enabled);
+  const [lowGpuAutoNotice, setLowGpuAutoNotice] = useState(
+    initialLowGpu.autoDetected,
+  );
   const [spinning, setSpinning] = useState(false);
   const [panelOpen, setPanelOpen] = useState(!embed);
+  const [webglUnsupported, setWebglUnsupported] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
+  const [engineKey, setEngineKey] = useState(0);
 
   const [wmsEnabled, setWmsEnabled] = useState(false);
   const [wmsLayerInput, setWmsLayerInput] = useState(
@@ -138,6 +179,23 @@ export function Volcano3dPage() {
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [detailReloadKey, setDetailReloadKey] = useState(0);
+  const [engineReady, setEngineReady] = useState(false);
+  const [terrainLoading, setTerrainLoading] = useState(true);
+  const [basemapError, setBasemapError] = useState(false);
+  const [basemapLoading, setBasemapLoading] = useState(false);
+
+  const basemapRef = useRef<BasemapId>(basemap);
+  basemapRef.current = basemap;
+  const exaggerationRef = useRef<number>(exaggeration);
+  exaggerationRef.current = exaggeration;
+  const lowGpuModeRef = useRef<boolean>(lowGpuMode);
+  lowGpuModeRef.current = lowGpuMode;
+  const wmsEnabledRef = useRef<boolean>(wmsEnabled);
+  wmsEnabledRef.current = wmsEnabled;
+  const wmsLayerInputRef = useRef<string>(wmsLayerInput);
+  wmsLayerInputRef.current = wmsLayerInput;
+  const lastAshRef = useRef<AshPlumeData | null>(null);
+  const lastInspectRef = useRef<{ lngLat: [number, number]; kind: InspectPinKind } | null>(null);
 
   const inspectPoint = useCallback(
     (lngLat: [number, number], kind: InspectPinKind) => {
@@ -150,6 +208,7 @@ export function Volcano3dPage() {
       }
       setGpsError(null);
       setPanelOpen(true);
+      lastInspectRef.current = { lngLat: [lng, lat], kind };
 
       const engine = engineRef.current;
       if (engine) {
@@ -208,6 +267,7 @@ export function Volcano3dPage() {
 
   const clearInspection = useCallback(() => {
     inspectAbortRef.current?.abort();
+    lastInspectRef.current = null;
     setInspectedPoint(null);
     engineRef.current?.clearInspect();
   }, []);
@@ -236,23 +296,71 @@ export function Volcano3dPage() {
     );
   };
 
-  // Inisialisasi MapLibre 3D Engine sekali
+  // Inisialisasi MapLibre 3D Engine secara dinamis (memisahkan chunk maplibre-gl dari render awal)
   useEffect(() => {
+    if (!supportsWebGL2()) {
+      setWebglUnsupported(true);
+      setTerrainLoading(false);
+      return;
+    }
+
     const container = mapContainerRef.current;
     if (!container) return;
+    let engine: Map3dEngine | null = null;
+    let cancelled = false;
+    setContextLost(false);
 
-    const engine = createMap3dEngine(container, {
-      onPick: (lngLat) => onPickRef.current(lngLat),
-      onSpinChange: (active) => setSpinning(active),
-    });
-    engineRef.current = engine;
+    void import("./map3d-engine")
+      .then(({ createMap3dEngine }) => {
+        if (cancelled) return;
+        engine = createMap3dEngine(container, {
+          onPick: (lngLat) => onPickRef.current(lngLat),
+          onSpinChange: (active) => setSpinning(active),
+          onLoadingChange: (loading) => setTerrainLoading(loading),
+          onBasemapLoading: setBasemapLoading,
+          onBasemapError: (previous) => {
+            setBasemap(previous);
+            setBasemapError(true);
+          },
+          onContextLost: () => {
+            setContextLost(true);
+            setTerrainLoading(false);
+          },
+        });
+        engineRef.current = engine;
+        setEngineReady(true);
+
+        void engine.ready.then(() => {
+          if (cancelled || !engine) return;
+          if (basemapRef.current !== "osm") engine.setBasemap(basemapRef.current);
+          if (exaggerationRef.current !== 1.5) engine.setExaggeration(exaggerationRef.current);
+          if (lowGpuModeRef.current) engine.setLowGpuMode(true);
+          if (wmsEnabledRef.current) {
+            engine.setWms(wmsLayerInputRef.current, () => {
+              setWmsErrorCount((c) => c + 1);
+            });
+          }
+          if (lastAshRef.current) engine.setAsh(lastAshRef.current);
+          if (lastInspectRef.current) {
+            engine.setInspect(lastInspectRef.current.lngLat, lastInspectRef.current.kind);
+          }
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWebglUnsupported(true);
+          setTerrainLoading(false);
+        }
+      });
 
     return () => {
+      cancelled = true;
       inspectAbortRef.current?.abort();
-      engine.destroy();
+      engine?.destroy();
       engineRef.current = null;
+      setEngineReady(false);
     };
-  }, []);
+  }, [engineKey]);
 
   // Muat daftar 69 gunung api aktif
   useEffect(() => {
@@ -379,7 +487,7 @@ export function Volcano3dPage() {
       });
 
     return () => ac.abort();
-  }, [selectedVolcano, detailReloadKey]);
+  }, [selectedVolcano, detailReloadKey, engineReady]);
 
   // Resize peta setelah panel samping dibuka/ditutup
   useEffect(() => {
@@ -387,7 +495,7 @@ export function Volcano3dPage() {
       engineRef.current?.resize();
     }, 60);
     return () => window.clearTimeout(id);
-  }, [panelOpen]);
+  }, [panelOpen, engineReady]);
 
   const filteredVolcanoes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -409,6 +517,7 @@ export function Volcano3dPage() {
   }, [filteredVolcanoes]);
 
   const handleBasemapChange = (id: BasemapId) => {
+    setBasemapError(false);
     setBasemap(id);
     engineRef.current?.setBasemap(id);
   };
@@ -420,6 +529,12 @@ export function Volcano3dPage() {
 
   const handleLowGpuToggle = (checked: boolean) => {
     setLowGpuMode(checked);
+    setLowGpuAutoNotice(false);
+    try {
+      window.localStorage.setItem(LOW_GPU_STORAGE_KEY, String(checked));
+    } catch {
+      // Abaikan jika localStorage diblokir
+    }
     engineRef.current?.setLowGpuMode(checked);
   };
 
@@ -463,6 +578,7 @@ export function Volcano3dPage() {
   const handleAshChange = useMemo(
     () => (ash: AshPlumeData | null, chip: AshChipInfo | null) => {
       setAshChip(chip);
+      lastAshRef.current = ash;
       const engine = engineRef.current;
       if (!engine) return;
       void engine.ready.then(() => {
@@ -608,12 +724,13 @@ export function Volcano3dPage() {
       <main
         className={cn(
           "relative grid min-h-0 flex-1 overflow-hidden",
-          panelOpen
+          !webglUnsupported && panelOpen
             ? "grid-cols-1 lg:grid-cols-[1fr_380px]"
             : "grid-cols-1",
         )}
       >
-        {/* Area Kanvas Peta 3D */}
+        {/* Area Kanvas Peta 3D (disembunyikan jika WebGL2 tidak didukung) */}
+        {!webglUnsupported && (
         <section
           aria-label="Peta Topografi 3D"
           className="relative h-full min-h-[55dvh] w-full overflow-hidden bg-[#0f0b2c] lg:min-h-0"
@@ -623,6 +740,41 @@ export function Volcano3dPage() {
             id="map"
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
           />
+
+          {(!engineReady || terrainLoading || basemapLoading) && !contextLost && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-3"
+            >
+              <div className="rounded-full border border-[#2a2456] bg-[#0f0b2c]/95 px-4 py-1.5 text-xs font-bold text-[#fed41e] shadow-[0_8px_24px_rgba(15,11,44,0.45)]">
+                {basemapLoading ? "Memuat peta dasar…" : "Memuat medan 3D…"}
+              </div>
+            </div>
+          )}
+
+          {contextLost && (
+            <div
+              role="alert"
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#0f0b2c]/95 p-4 text-center"
+            >
+              <p className="max-w-sm text-xs font-semibold text-white">
+                Konteks WebGL 3D terputus karena keterbatasan memori GPU perangkat.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="accent"
+                onClick={() => {
+                  setContextLost(false);
+                  setTerrainLoading(true);
+                  setEngineKey((k) => k + 1);
+                }}
+              >
+                Muat ulang peta 3D
+              </Button>
+            </div>
+          )}
 
           {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
           <div
@@ -650,6 +802,11 @@ export function Volcano3dPage() {
                   </option>
                 ))}
               </select>
+              {basemapError && (
+                <span role="status" className="text-xs text-[#fed41e]">
+                  Peta gagal dimuat. Peta sebelumnya ditampilkan kembali.
+                </span>
+              )}
             </label>
 
             {/* Slider Skala Tinggi 3D (1.0x–2.5x) */}
@@ -707,17 +864,24 @@ export function Volcano3dPage() {
               </Button>
             </div>
 
-            {/* Mode Hemat GPU (1x pixel ratio) */}
-            <label className="inline-flex cursor-pointer items-center justify-between gap-2 border-t border-[#2a2456] pt-2 text-[11px] font-semibold text-[#e7ecf2]">
-              <span>Mode Hemat GPU (1x)</span>
-              <input
-                id="low-gpu-toggle"
-                type="checkbox"
-                checked={lowGpuMode}
-                onChange={(e) => handleLowGpuToggle(e.target.checked)}
-                className="size-3.5 cursor-pointer accent-[#fed41e]"
-              />
-            </label>
+            {/* Mode Hemat GPU (1x pixel ratio & profil ringan) */}
+            <div className="flex flex-col gap-1 border-t border-[#2a2456] pt-2">
+              <label className="inline-flex cursor-pointer items-center justify-between gap-2 text-[11px] font-semibold text-[#e7ecf2]">
+                <span>Mode Hemat GPU (1x)</span>
+                <input
+                  id="low-gpu-toggle"
+                  type="checkbox"
+                  checked={lowGpuMode}
+                  onChange={(e) => handleLowGpuToggle(e.target.checked)}
+                  className="size-3.5 cursor-pointer accent-[#fed41e]"
+                />
+              </label>
+              {lowGpuAutoNotice && (
+                <p className="text-[10px] font-medium text-[#fed41e]">
+                  Mode Hemat aktif untuk perangkat ini
+                </p>
+              )}
+            </div>
 
             <p className="border-t border-[#2a2456] pt-2 text-[11px] leading-relaxed text-[#b6b3cc]">
               <span className="whitespace-nowrap">Seret: putar &amp; miringkan</span>
@@ -860,14 +1024,23 @@ export function Volcano3dPage() {
             onAshChange={handleAshChange}
           />
         </section>
+        )}
 
-        {/* Panel Samping Informasi Gunung (bisa dilipat) */}
-        {panelOpen && (
+        {/* Panel Samping Informasi Gunung (bisa dilipat; selebar layar jika WebGL2 tidak didukung) */}
+        {(panelOpen || webglUnsupported) && (
           <aside
             id="side-panel"
             tabIndex={-1}
             className="flex min-h-0 flex-col gap-3 overflow-y-auto border-t border-[#2a2456] bg-[#18133d] p-4 lg:border-l lg:border-t-0"
           >
+            {webglUnsupported && (
+              <div
+                role="status"
+                className="rounded-2xl border border-[#fed41e]/40 bg-[#0f0b2c] px-3.5 py-2.5 text-xs font-semibold text-[#fed41e]"
+              >
+                Perangkat atau browser ini belum mendukung tampilan 3D. Informasi gunung tetap tersedia di bawah.
+              </div>
+            )}
             {errorMsg && (
               <div
                 role="alert"

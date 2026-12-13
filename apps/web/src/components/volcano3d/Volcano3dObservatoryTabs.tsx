@@ -689,6 +689,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                           src={cam.image}
                           alt={`Kamera ${cam.station}`}
                           loading="lazy"
+                          decoding="async"
                           className="h-40 w-full object-cover transition-transform group-hover:scale-[1.02]"
                         />
                         <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#0f0b2c]/90 px-2 py-0.5 text-[10px] font-bold text-white">
@@ -794,6 +795,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                       src={cacheBust3m(st.image)}
                       alt={`Helicorder ${st.scnl}`}
                       loading="lazy"
+                      decoding="async"
                       className="max-h-44 w-full bg-white object-contain"
                     />
                   )}
@@ -991,6 +993,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
               <img
                 src={modalImage.url}
                 alt={modalImage.title}
+                decoding="async"
                 className="max-h-[70dvh] w-full rounded-2xl object-contain"
               />
             </div>
