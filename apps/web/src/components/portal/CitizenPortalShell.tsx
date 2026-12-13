@@ -170,7 +170,7 @@ export function CitizenPortalShell({
   updatedAt,
   drillActive = false,
   drillVolcanoName,
-  fullBleedTabs = ["keluarga", "peta-3d"],
+  fullBleedTabs = ["risiko", "keluarga", "peta-3d"],
 }: CitizenPortalShellProps) {
   const [internalTab, setInternalTab] = useState<CitizenTabId>(initialTab);
   const currentTab = activeTab ?? internalTab;

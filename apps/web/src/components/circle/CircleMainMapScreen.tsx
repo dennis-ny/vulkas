@@ -360,9 +360,25 @@ export function CircleMainMapScreen({
       {/* Lapisan 1 & 2: Top Bar Mengambang + Maksimal 1 Banner Prioritas */}
       <div className="pointer-events-none fixed inset-x-0 top-3 z-30 px-3">
         <div className="mx-auto flex max-w-full flex-col gap-2">
-          {/* Top bar mengambang (3.3): Chip nama lingkar + Badge lokasi + Tombol User */}
-          <div className="flex items-center justify-between gap-2">
+          {/* Top bar mengambang: Brand VULKAS (tengah di mobile, kiri di desktop) + Settings + Lokasi + User */}
+          <div className="relative flex items-center justify-between gap-2">
             <div className="pointer-events-auto flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              {/* Brand VULKAS: tengah atas di mobile (Vulkas-Teks.png), kiri di desktop (Vulkas-logo.png), tanpa bg, tidak bisa diselect */}
+              <span className="pointer-events-none absolute left-1/2 inline-flex h-11 -translate-x-1/2 select-none items-center justify-center md:pointer-events-auto md:static md:translate-x-0 md:px-1">
+                <img
+                  src="/Vulkas-Teks.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="block h-5 w-auto select-none object-contain md:hidden"
+                />
+                <img
+                  src="/Vulkas-logo.png"
+                  alt="VULKAS"
+                  draggable={false}
+                  className="hidden h-6 w-auto select-none object-contain md:block"
+                />
+              </span>
+
               <button
                 type="button"
                 onClick={onOpenSettings}

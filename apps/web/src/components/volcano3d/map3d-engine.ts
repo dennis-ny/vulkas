@@ -107,9 +107,25 @@ const GLIDE_MAX_DEG = 90;
 const GLIDE_MAX_PX = 600;
 const BUTTON_MASK = [1, 4, 2] as const;
 
+// Parameter tampilan asap (silakan disesuaikan sambil melihat hasilnya)
+const ASH_LEVELS = 26; // jumlah irisan tinggi
+const ASH_PUFFS = 50; // jumlah gumpalan per irisan
+const ASH_ANIM_INTERVAL_MS = 120; // ~8 fps
+const ASH_ANIM_STEP = 0.12;
+
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
+
+/** PRNG deterministik agar bentuk gumpalan stabil antar frame. */
+function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function boundsAround(
   center: [number, number],
@@ -327,8 +343,20 @@ export function createMap3dEngine(
   let destroyed = false;
   let exagRafId: number | null = null;
 
+  // State animasi asap
+  let ashPhase = 0;
+  let ashTimer: number | null = null;
+  let lowGpu = false;
+
   const initialStyle: StyleSpecification = {
     version: 8,
+    // Pencahayaan lembut & seragam agar permukaan atas asap tidak belang
+    light: {
+      anchor: "viewport",
+      color: "#ffffff",
+      intensity: 0.15,
+      position: [1.15, 210, 60],
+    },
     sources: {
       "crop-mask": { type: "geojson", data: EMPTY_FC },
       zones: { type: "geojson", data: EMPTY_FC },
@@ -395,12 +423,6 @@ export function createMap3dEngine(
         },
       },
       {
-        id: "ash-corridor-fill",
-        type: "fill",
-        source: "ash-corridor",
-        paint: { "fill-color": "#5b5049", "fill-opacity": 0.38 },
-      },
-      {
         id: "ash-corridor-line",
         type: "line",
         source: "ash-corridor",
@@ -429,8 +451,8 @@ export function createMap3dEngine(
           "fill-extrusion-color": ["get", "color"],
           "fill-extrusion-base": ["get", "base"],
           "fill-extrusion-height": ["get", "top"],
-          "fill-extrusion-opacity": 0.85,
-          "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": 1,
+          "fill-extrusion-vertical-gradient": false,
         },
       },
       {
@@ -953,6 +975,9 @@ export function createMap3dEngine(
   }
 
   function setLowGpuMode(enabled: boolean) {
+    lowGpu = enabled;
+    if (enabled) stopAshAnim();
+    else if (ashState) startAshAnim();
     map.setPixelRatio(enabled ? 1 : defaultPixelRatio);
   }
 
@@ -965,6 +990,45 @@ export function createMap3dEngine(
     } catch {
       return null;
     }
+  }
+
+  /** Cincin tak beraturan (gumpalan) dengan tepi yang bergoyang pelan mengikuti ashPhase. */
+  function blobRing(
+    c: [number, number],
+    radiusKm: number,
+    seed: number,
+    pts = 28,
+  ): number[][] {
+    const rnd = mulberry32(seed);
+    const a1 = rnd() * Math.PI * 2;
+    const a2 = rnd() * Math.PI * 2;
+    const a3 = rnd() * Math.PI * 2;
+    const ring: number[][] = [];
+    for (let k = 0; k <= pts; k++) {
+      const theta = ((k % pts) / pts) * Math.PI * 2;
+      const w =
+        1 +
+        0.14 * Math.sin(3 * theta + a1 + ashPhase * 0.9) +
+        0.09 * Math.sin(5 * theta + a2 - ashPhase * 1.3) +
+        0.05 * Math.sin(9 * theta + a3 + ashPhase * 0.6);
+      const [lng, lat] = destination(c, radiusKm * w, (theta * 180) / Math.PI);
+      ring.push([lng, lat]);
+    }
+    return ring;
+  }
+
+  function startAshAnim() {
+    if (ashTimer !== null || lowGpu || destroyed) return;
+    ashTimer = window.setInterval(() => {
+      ashPhase += ASH_ANIM_STEP;
+      refreshAsh();
+    }, ASH_ANIM_INTERVAL_MS);
+  }
+
+  function stopAshAnim() {
+    if (ashTimer === null) return;
+    window.clearInterval(ashTimer);
+    ashTimer = null;
   }
 
   function refreshAsh() {
@@ -981,7 +1045,6 @@ export function createMap3dEngine(
     const center: [number, number] = [currentVolcano.lng, currentVolcano.lat];
     const h = ashState.above_summit_m;
     const wind = meanBearing(ashState.bearings);
-    const segments = 7;
     const maxDriftM = wind
       ? Math.min(5000, Math.max(400, h * 2.2)) * Math.max(0.35, wind.strength)
       : 0;
@@ -989,16 +1052,18 @@ export function createMap3dEngine(
     const rTop = Math.min(1600, Math.max(260, h * 0.45));
     const craterElev = elevationAt(center);
 
-    const colFeatures: Array<{
+    type AshFeature = {
       type: "Feature";
       geometry: { type: "Polygon"; coordinates: number[][][] };
       properties: { base: number; top: number; color: string };
-    }> = [];
+    };
+    const core: AshFeature[] = [];
 
-    for (let i = 0; i < segments; i++) {
-      const f0 = i / segments;
-      const f1 = (i + 1) / segments;
+    for (let i = 0; i < ASH_LEVELS; i++) {
+      const f0 = i / ASH_LEVELS;
+      const f1 = (i + 1) / ASH_LEVELS;
       const fm = (f0 + f1) / 2;
+
       const c: [number, number] = wind
         ? [
             ...destination(
@@ -1011,21 +1076,38 @@ export function createMap3dEngine(
       const cElev = elevationAt(c);
       const lift =
         craterElev !== null && cElev !== null ? craterElev - cElev : 0;
-      const shade = Math.round(70 + 120 * fm);
       const base = Math.max(0, h * f0 * currentExaggeration + lift);
       const top = Math.max(1, h * f1 * currentExaggeration + lift);
-      const radiusKm = (rBase + (rTop - rBase) * fm) / 1000;
-      const ring = circleRing(c, radiusKm, 24).map(([lng, lat]) => [lng, lat]);
 
-      colFeatures.push({
-        type: "Feature",
-        geometry: { type: "Polygon", coordinates: [ring] },
-        properties: {
-          base,
-          top,
-          color: `rgb(${shade}, ${shade - 6}, ${shade - 12})`,
-        },
-      });
+      // Profil: batang sempit di bawah, melebar bergelombang, tudung di puncak
+      const billow = 1 + 0.22 * fm * Math.sin(fm * 11 + ashPhase * 0.5);
+      const cap = fm > 0.85 ? 1 + (fm - 0.85) * 2.2 : 1;
+      const radiusKm =
+        ((rBase + (rTop - rBase) * fm ** 0.75) * billow * cap) / 1000;
+
+      // Warna: coklat-abu gelap di bawah, abu kebiruan terang di atas
+      const g = Math.round(18 + 26 * fm);
+      const coreColor = `rgb(${g + Math.round(8 * (1 - fm))}, ${g}, ${g + Math.round(4 * fm)})`;
+
+      for (let p = 0; p < ASH_PUFFS; p++) {
+        const rnd = mulberry32(i * 31 + p * 7 + 1);
+        // Sebar gumpalan di sekeliling inti agar siluet tetap penuh.
+        const ang = ((p - 1 + rnd() * 0.5) * 360) / (ASH_PUFFS - 1);
+        const off = p === 0 ? 0 : radiusKm * (0.45 + 0.35 * rnd());
+        const pc: [number, number] =
+          p === 0 ? c : [...destination(c, off, ang)];
+        const pr = radiusKm * (p === 0 ? 1 : 0.6 + 0.25 * rnd());
+        const topP = top + p * 0.4; // hindari z-fighting antar gumpalan
+
+        core.push({
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [blobRing(pc, pr, i * 97 + p)],
+          },
+          properties: { base, top: topP, color: coreColor },
+        });
+      }
     }
 
     const corridorKm = Math.min(16, Math.max(3, (h / 1000) * 6));
@@ -1040,7 +1122,7 @@ export function createMap3dEngine(
       };
     });
 
-    colSrc.setData({ type: "FeatureCollection", features: colFeatures });
+    colSrc.setData({ type: "FeatureCollection", features: core });
     corSrc.setData({ type: "FeatureCollection", features: corFeatures });
   }
 
@@ -1048,7 +1130,10 @@ export function createMap3dEngine(
     ashState = ash && ash.above_summit_m > 0 ? ash : null;
     refreshAsh();
     if (ashState) {
+      startAshAnim();
       map.once("idle", refreshAsh);
+    } else {
+      stopAshAnim();
     }
   }
 
@@ -1227,6 +1312,7 @@ export function createMap3dEngine(
       window.cancelAnimationFrame(exagRafId);
       exagRafId = null;
     }
+    stopAshAnim();
     stopSpin();
     endDrag();
     canvasContainer.removeEventListener("mousemove", onContainerMouseMove, true);
