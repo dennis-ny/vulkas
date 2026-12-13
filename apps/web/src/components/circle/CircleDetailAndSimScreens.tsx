@@ -479,6 +479,7 @@ export function CirclePointSimScreen({
       {/* Peta Layar Penuh */}
       <div className="absolute inset-0 z-0">
         <CirclePointPickerMap
+          showAllSummits
           contextVolcanoCode={contextVolcanoCode}
           pointVolcanoCode={result?.risk_profile.volcano?.code}
           pickedPoint={picked}
@@ -511,7 +512,7 @@ export function CirclePointSimScreen({
                 Mode Cek Titik — tidak disimpan
               </p>
               <p className="truncate text-[11px] font-medium text-white/80">
-                {contextVolcanoCode ? "Ketuk lokasi mana pun di peta" : "Perbesar area, lalu ketuk lokasi di peta"}
+                Ketuk lokasi mana pun di peta
               </p>
             </div>
           </div>

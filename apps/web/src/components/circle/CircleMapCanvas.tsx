@@ -23,6 +23,12 @@ import {
 
 export interface CircleMapCanvasProps {
   volcano?: VolcanoMapDetail | null;
+  catalogSummits?: readonly {
+    code: string;
+    name: string;
+    lat: number;
+    lng: number;
+  }[];
   members?: readonly CircleMemberStateDto[];
   fixedPins?: readonly CirclePinStateDto[];
   pickedPoint?: { lat: number; lng: number } | null;
@@ -48,6 +54,7 @@ export interface CircleMapCanvasProps {
   magmaUpdatedLabel?: string | null;
 }
 
+const CATALOG_PADDING = { top: 84, bottom: 132, left: 24, right: 24 };
 const DEFAULT_CENTER: [number, number] = [118, -2.5];
 const EMPTY_MEMBERS: readonly CircleMemberStateDto[] = [];
 const EMPTY_PINS: readonly CirclePinStateDto[] = [];
@@ -73,6 +80,31 @@ function createOsmStyle(): maplibregl.StyleSpecification {
       },
     ],
   };
+}
+
+function createSummitIcon() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 48;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+
+  context.beginPath();
+  context.arc(24, 24, 22, 0, 2 * Math.PI);
+  context.fillStyle = "#0F0B2C";
+  context.fill();
+  context.lineWidth = 4;
+  context.strokeStyle = "#FFFFFF";
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(24, 15);
+  context.lineTo(33, 31);
+  context.lineTo(15, 31);
+  context.closePath();
+  context.fillStyle = "#FED41E";
+  context.fill();
+  return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 function makeSummitEl(name: string, statusLabel: string): HTMLElement {
@@ -163,6 +195,7 @@ function makePickedEl(): HTMLElement {
  */
 export function CircleMapCanvas({
   volcano = null,
+  catalogSummits,
   members = EMPTY_MEMBERS,
   fixedPins = EMPTY_PINS,
   pickedPoint = null,
@@ -215,6 +248,11 @@ export function CircleMapCanvas({
     if (!map) return;
     const ml = await import("maplibre-gl");
     const bounds = new ml.LngLatBounds();
+    if (catalogSummits?.length) {
+      for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
+      map.fitBounds(bounds, { padding: CATALOG_PADDING, maxZoom: 8, duration: 450 });
+      return;
+    }
     let count = 0;
 
     if (volcano) {
@@ -250,7 +288,7 @@ export function CircleMapCanvas({
         duration: 400,
       });
     }
-  }, [volcano, fixedPins, members, getCameraPadding]);
+  }, [volcano, catalogSummits, fixedPins, members, getCameraPadding]);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,8 +305,8 @@ export function CircleMapCanvas({
           style: createOsmStyle(),
           center: pickedPoint
             ? [pickedPoint.lng, pickedPoint.lat]
-            : volcano ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
-          zoom: pickedPoint || volcano ? 11 : 4,
+            : volcano && !catalogSummits ? [volcano.lng, volcano.lat] : DEFAULT_CENTER,
+          zoom: pickedPoint || (volcano && !catalogSummits) ? 11 : 4,
           attributionControl: false,
         });
 
@@ -313,6 +351,34 @@ export function CircleMapCanvas({
             source: "circle-radius",
             paint: { "line-color": "#F65A4B", "line-width": 2.5 },
           });
+          if (catalogSummits) {
+            map.addSource("circle-summits", {
+              type: "geojson",
+              data: { type: "FeatureCollection", features: [] },
+            });
+            const icon = createSummitIcon();
+            if (!icon) return;
+            map.addImage("circle-summit-icon", icon, { pixelRatio: 2 });
+            map.addLayer({
+              id: "circle-summits",
+              type: "symbol",
+              source: "circle-summits",
+              layout: {
+                "icon-image": "circle-summit-icon",
+                "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 10, 1],
+                "icon-allow-overlap": true,
+              },
+            });
+
+            const label = new ml.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
+            map.on("mousemove", "circle-summits", (event) => {
+              const summit = event.features?.[0];
+              if (summit?.geometry.type !== "Point") return;
+              const [lng, lat] = summit.geometry.coordinates;
+              label.setLngLat([lng!, lat!]).setText(`G. ${summit.properties.name}`).addTo(map);
+            });
+            map.on("mouseleave", "circle-summits", () => label.remove());
+          }
         });
 
         if (interactivePick) {
@@ -353,6 +419,29 @@ export function CircleMapCanvas({
 
       const apply = () => {
         if (cancelled || !mapRef.current) return;
+
+        const summitSource = map.getSource<maplibregl.GeoJSONSource>("circle-summits");
+        if (summitSource && catalogSummits?.length) {
+          summitSource.setData({
+            type: "FeatureCollection",
+            features: catalogSummits.map(({ code, name, lng, lat }) => ({
+              type: "Feature",
+              properties: { code, name },
+              geometry: { type: "Point", coordinates: [lng, lat] },
+            })),
+          });
+          map.setFilter("circle-summits", ["!=", ["get", "code"], volcano?.code ?? ""]);
+          if (!initialFitDoneRef.current && !pickedPoint) {
+            initialFitDoneRef.current = true;
+            const bounds = new ml.LngLatBounds();
+            for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
+            map.fitBounds(bounds, {
+              padding: CATALOG_PADDING,
+              maxZoom: 8,
+              duration: 0,
+            });
+          }
+        }
 
         for (const m of markersRef.current) m.remove();
         markersRef.current = [];
@@ -471,7 +560,7 @@ export function CircleMapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [volcano, members, fixedPins, pickedPoint, fitOnLoad, interactivePick, getCameraPadding]);
+  }, [volcano, catalogSummits, members, fixedPins, pickedPoint, fitOnLoad, interactivePick, getCameraPadding]);
 
   // Efek kamera terpisah khusus ketika anggota difokuskan (mis. saat S-08 dibuka)
   useEffect(() => {
@@ -563,8 +652,8 @@ export function CircleMapCanvas({
             <button
               type="button"
               onClick={() => void handleFitAll()}
-              aria-label="Tampilkan semua keluarga"
-              title="Tampilkan semua keluarga"
+              aria-label={catalogSummits ? "Tampilkan semua gunung" : "Tampilkan semua keluarga"}
+              title={catalogSummits ? "Tampilkan semua gunung" : "Tampilkan semua keluarga"}
               className="pointer-events-auto inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-card/95 text-foreground shadow-floating transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Crosshair className="size-5" aria-hidden="true" />
@@ -582,20 +671,31 @@ export function CircleMapCanvas({
               />
               Radius larangan
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="size-2 rounded-full bg-primary"
-                aria-hidden="true"
-              />
-              Anggota
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="size-2 rotate-45 bg-accent ring-1 ring-ink"
-                aria-hidden="true"
-              />
-              Titik tetap
-            </span>
+            {catalogSummits ? (
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-ink text-[8px] leading-none text-accent" aria-hidden="true">
+                  ▲
+                </span>
+                Puncak gunung
+              </span>
+            ) : !interactivePick && (
+              <>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="size-2 rounded-full bg-primary"
+                    aria-hidden="true"
+                  />
+                  Anggota
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className="size-2 rotate-45 bg-accent ring-1 ring-ink"
+                    aria-hidden="true"
+                  />
+                  Titik tetap
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
