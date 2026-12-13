@@ -183,7 +183,7 @@ export function OperatorDrillModal({
                       : "text-muted-foreground",
                   )}
                 >
-                  HP nyata dalam radius 40 km dari gunung terpilih.
+                  HP nyata yang masuk radius larangan atau sektor bahaya (lava/awan panas) gunung terpilih.
                 </span>
               </button>
 
@@ -239,7 +239,7 @@ export function OperatorDrillModal({
                       : "text-muted-foreground",
                   )}
                 >
-                  Semua HP nyata terdaftar tanpa pilih gunung (khusus demo/juri).
+                  Semua HP nyata terdaftar tanpa filter zona (khusus demo/juri).
                 </span>
               </button>
             </div>
@@ -378,8 +378,8 @@ export function OperatorDrillModal({
                   <>
                     Mengirim alarm layar penuh &amp; sirene berlabel{" "}
                     <strong className="text-foreground">SIMULASI LATIHAN</strong>{" "}
-                    ke perangkat warga dalam radius 40 km dari G.{" "}
-                    {targetVolcano?.name ?? selectedCode}.
+                    ke perangkat warga yang masuk radius larangan atau sektor
+                    bahaya dari G. {targetVolcano?.name ?? selectedCode}.
                   </>
                 )}
               </li>

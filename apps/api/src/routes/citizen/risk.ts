@@ -7,6 +7,7 @@ import {
   type BearingArc,
   type CompassDirection,
 } from "@vulkas/shared";
+import { finalizeZones, parseHeuristic } from "../../llm/rekomendasi";
 import type { VolcanoCacheRecord } from "./store";
 
 export const NEAREST_VOLCANO_RADIUS_KM = 40;
@@ -45,11 +46,14 @@ export interface CitizenRiskProfile {
 interface ExtractedZoneLike {
   type?: string;
   radius_km?: number;
+  reference?: string;
   directions?: string[];
   sectors?: string[] | null;
   arcs?: BearingArc[];
   along?: string | null;
 }
+
+const PRIMARY_REFERENCES = new Set(["puncak", "kawah", "pusat_erupsi"]);
 
 function asRecord(v: unknown): Record<string, unknown> | null {
   return typeof v === "object" && v !== null && !Array.isArray(v)
@@ -61,12 +65,40 @@ function formatKmId(km: number): string {
   return `${km.toFixed(1).replace(".", ",")} km`;
 }
 
-function evaluateZones(
+export function evaluateZonesFromRecommendation(
   distanceKm: number,
   bearing: number,
   sectorName: CompassDirection,
-  extracted: Record<string, unknown> | null,
+  recommendation: {
+    recommendation?: string | null;
+    extracted?: Record<string, unknown> | null;
+    extractionStatus?: string | null;
+  } | null,
 ): CitizenRiskProfile["exclusion"] {
+  if (!recommendation || recommendation.extractionStatus === "failed") {
+    return {
+      primary_radius_km: null,
+      inside_primary_zone: false,
+      in_sector_warning: false,
+      sector_warnings: [],
+      unreadable: true,
+    };
+  }
+
+  let extracted: Record<string, unknown> | null = recommendation.extracted ?? null;
+  if (
+    !extracted &&
+    typeof recommendation.recommendation === "string" &&
+    recommendation.recommendation.trim().length > 0
+  ) {
+    const fallbackZones = finalizeZones(
+      parseHeuristic(recommendation.recommendation),
+    );
+    if (fallbackZones.length > 0) {
+      extracted = { zones: fallbackZones };
+    }
+  }
+
   if (!extracted) {
     return {
       primary_radius_km: null,
@@ -83,13 +115,16 @@ function evaluateZones(
 
   let primaryRadiusKm: number | null =
     typeof extracted.main_radius_km === "number" &&
-    Number.isFinite(extracted.main_radius_km)
+    Number.isFinite(extracted.main_radius_km) &&
+    extracted.main_radius_km > 0
       ? extracted.main_radius_km
       : null;
 
   const sectorWarnings: string[] = [];
 
   for (const zone of rawZones) {
+    if (zone.reference === "lainnya") continue;
+
     const r = zone.radius_km;
     if (typeof r !== "number" || !Number.isFinite(r) || r <= 0) continue;
 
@@ -99,10 +134,14 @@ function evaluateZones(
         ? zone.sectors
         : [];
     const arcs = Array.isArray(zone.arcs) ? zone.arcs : [];
+    const hasAlong =
+      typeof zone.along === "string" && zone.along.trim().length > 0;
 
+    const isPrimaryRef =
+      zone.reference === undefined || PRIMARY_REFERENCES.has(zone.reference);
     const isCircle =
       zone.type === "circle" ||
-      (zone.type === undefined && dirs.length === 0 && !zone.along);
+      (zone.type === undefined && isPrimaryRef && dirs.length === 0 && !hasAlong);
 
     if (isCircle) {
       if (primaryRadiusKm === null || r > primaryRadiusKm) {
@@ -114,10 +153,12 @@ function evaluateZones(
     const matchesSector =
       arcs.length > 0
         ? arcs.some((a) => inArc(bearing, a))
-        : dirs.includes(sectorName);
+        : dirs.some(
+            (s) => s.toLowerCase().trim() === sectorName.toLowerCase(),
+          );
 
     if (matchesSector && distanceKm <= r) {
-      const alongNote = zone.along ? ` (${zone.along})` : "";
+      const alongNote = hasAlong ? ` (${zone.along!.trim()})` : "";
       sectorWarnings.push(
         `Berada di arah ${sectorName} ≤ ${r} km dari puncak — periksa rekomendasi resmi${alongNote}.`,
       );
@@ -173,11 +214,11 @@ export function buildCitizenRiskProfile(input: {
   );
 
   const exclusion = nearest
-    ? evaluateZones(
+    ? evaluateZonesFromRecommendation(
         nearest.distanceKm,
         nearest.bearing,
         nearest.sector,
-        nearest.volcano.latestRecommendation?.extracted ?? null,
+        nearest.volcano.latestRecommendation ?? null,
       )
     : {
         primary_radius_km: null,

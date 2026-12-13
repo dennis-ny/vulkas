@@ -247,4 +247,88 @@ describe("RADAR-01: /api/citizen/* (profile, me, location, rate-limit, delete)",
       ((await afterDelMe.json()) as { registered: boolean }).registered,
     ).toBe(false);
   });
+
+  it("hanya mengembalikan active_emergency untuk warga di dalam radius atau sektor bahaya (bukan yang di luar zona walau < 40 km)", async () => {
+    const currentTime = Date.UTC(2026, 11, 13, 10, 0, 0);
+    const store = createMemoryCitizenStore({
+      volcanoes: [createSemeruFixture()],
+      drills: [
+        {
+          id: "drill-zone-test",
+          volcanoCode: "SMR",
+          startedAt: new Date(currentTime - 60_000),
+          expiresAt: new Date(currentTime + 9 * 60_000),
+          stoppedAt: null,
+        },
+      ],
+    });
+
+    const app = new Hono();
+    app.use("*", securityHeaders());
+    app.use("/api/*", csrfOriginGuard({ appOrigin: TEST_ORIGIN }));
+    app.route(
+      "/api/citizen",
+      createCitizenRoutes({
+        store,
+        isProd: false,
+        now: () => currentTime,
+      }),
+    );
+
+    // 1) Warga di 13.4 km Barat Semeru (< 40 km, DI LUAR radius 5 km & sektor tenggara 13 km)
+    const pOut = await app.request("/api/citizen/profile", {
+      method: "POST",
+      headers: { Origin: TEST_ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true, vulnerability: "general" }),
+    });
+    const cookieOut = extractCookiePair(pOut, "dev_citizen");
+    const locOut = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookieOut,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: -8.10, lng: 112.80, accuracy_m: 15 }),
+    });
+    expect(locOut.status).toBe(200);
+    const jsonOut = (await locOut.json()) as {
+      risk_profile: { within_volcano_area: boolean; exclusion: { inside_primary_zone: boolean; in_sector_warning: boolean } };
+      active_emergency: unknown;
+    };
+    expect(jsonOut.risk_profile.within_volcano_area).toBe(true);
+    expect(jsonOut.risk_profile.exclusion.inside_primary_zone).toBe(false);
+    expect(jsonOut.risk_profile.exclusion.in_sector_warning).toBe(false);
+    expect(jsonOut.active_emergency).toBeNull();
+
+    const meOut = await app.request("/api/citizen/me", {
+      headers: { Cookie: cookieOut },
+    });
+    expect(((await meOut.json()) as { active_emergency: unknown }).active_emergency).toBeNull();
+
+    // 2) Warga di ~7.8 km Tenggara Semeru (di luar radius 5 km, tapi MASUK sektor tenggara 13 km)
+    const pSector = await app.request("/api/citizen/profile", {
+      method: "POST",
+      headers: { Origin: TEST_ORIGIN, "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true, vulnerability: "elderly" }),
+    });
+    const cookieSector = extractCookiePair(pSector, "dev_citizen");
+    const locSector = await app.request("/api/citizen/location", {
+      method: "POST",
+      headers: {
+        Origin: TEST_ORIGIN,
+        Cookie: cookieSector,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ lat: -8.16, lng: 112.97, accuracy_m: 12 }),
+    });
+    expect(locSector.status).toBe(200);
+    const jsonSector = (await locSector.json()) as {
+      risk_profile: { exclusion: { inside_primary_zone: boolean; in_sector_warning: boolean } };
+      active_emergency: { incident_ref: string } | null;
+    };
+    expect(jsonSector.risk_profile.exclusion.inside_primary_zone).toBe(false);
+    expect(jsonSector.risk_profile.exclusion.in_sector_warning).toBe(true);
+    expect(jsonSector.active_emergency?.incident_ref).toBe("DRILL-drill-zone-test");
+  });
 });
