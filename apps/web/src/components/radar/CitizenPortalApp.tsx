@@ -611,6 +611,7 @@ export function CitizenPortalApp({
         locationNotice={locationNotice}
         onOpenProfile={() => setProfileSheetOpen(true)}
         onOpenAlarmOverlay={() => setManualAlarmOpen(true)}
+        onOpenFamilyTab={() => handleTabChange("keluarga")}
         onLocationUpdated={handleLocationUpdated}
         onLocationErrorNotice={setLocationNotice}
       />

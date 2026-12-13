@@ -177,11 +177,30 @@ export function CircleMapCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapLoadedRef = useRef(false);
+  const initialFitDoneRef = useRef(false);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
+  const onSelectMemberRef = useRef(onSelectMember);
+  onSelectMemberRef.current = onSelectMember;
+  const bottomPaddingRef = useRef(bottomPaddingPx);
+  bottomPaddingRef.current = bottomPaddingPx;
 
   const [mapError, setMapError] = useState(false);
+
+  const getCameraPadding = useCallback(() => {
+    const isDesktop =
+      typeof window !== "undefined" && window.innerWidth >= 768;
+    if (fullBleed && isDesktop) {
+      return { top: 88, bottom: 80, left: 424, right: 40 };
+    }
+    return {
+      top: fullBleed ? 96 : 60,
+      bottom: Math.max(50, bottomPaddingRef.current),
+      left: 40,
+      right: 40,
+    };
+  }, [fullBleed]);
 
   const handleFitAll = useCallback(async () => {
     const map = mapRef.current;
@@ -208,14 +227,10 @@ export function CircleMapCanvas({
       }
     }
 
+    const padding = getCameraPadding();
     if (count >= 2) {
       map.fitBounds(bounds, {
-        padding: {
-          top: 96,
-          bottom: Math.max(50, bottomPaddingPx),
-          left: 40,
-          right: 40,
-        },
+        padding,
         maxZoom: 13,
         duration: 450,
       });
@@ -223,16 +238,11 @@ export function CircleMapCanvas({
       map.flyTo({
         center: [volcano.lng, volcano.lat],
         zoom: 11,
-        padding: {
-          top: 80,
-          bottom: Math.max(50, bottomPaddingPx),
-          left: 24,
-          right: 24,
-        },
+        padding,
         duration: 400,
       });
     }
-  }, [volcano, fixedPins, members, bottomPaddingPx]);
+  }, [volcano, fixedPins, members, getCameraPadding]);
 
   useEffect(() => {
     let cancelled = false;
@@ -315,6 +325,7 @@ export function CircleMapCanvas({
       mapRef.current?.remove();
       mapRef.current = null;
       mapLoadedRef.current = false;
+      initialFitDoneRef.current = false;
     };
   }, [interactivePick]);
 
@@ -389,9 +400,8 @@ export function CircleMapCanvas({
           const lng = member.location?.lng;
           if (typeof lat !== "number" || typeof lng !== "number") continue;
           const mk = new ml.Marker({
-            element: makeMemberEl(
-              member,
-              onSelectMember ? () => onSelectMember(member) : undefined,
+            element: makeMemberEl(member, () =>
+              onSelectMemberRef.current?.(member),
             ),
             anchor: "bottom",
           })
@@ -414,48 +424,26 @@ export function CircleMapCanvas({
           pointsCount += 1;
         }
 
-        const focused = focusMemberId
-          ? members.find((m) => m.id === focusMemberId)
-          : null;
-        if (
-          focused &&
-          typeof focused.location?.lat === "number" &&
-          typeof focused.location?.lng === "number"
-        ) {
-          map.flyTo({
-            center: [focused.location.lng, focused.location.lat],
-            zoom: 13.5,
-            padding: {
-              top: 84,
-              bottom: Math.max(50, bottomPaddingPx),
-              left: 32,
-              right: 32,
-            },
-            duration: 450,
-          });
-        } else if (!interactivePick && pointsCount >= 2) {
-          map.fitBounds(bounds, {
-            padding: {
-              top: fullBleed ? 96 : 60,
-              bottom: Math.max(50, bottomPaddingPx),
-              left: 40,
-              right: 40,
-            },
-            maxZoom: 13,
-            duration: 400,
-          });
-        } else if (!interactivePick && pointsCount === 1 && volcano) {
-          map.flyTo({
-            center: [volcano.lng, volcano.lat],
-            zoom: 11,
-            padding: {
-              top: fullBleed ? 84 : 40,
-              bottom: Math.max(50, bottomPaddingPx),
-              left: 24,
-              right: 24,
-            },
-            duration: 300,
-          });
+        // Jalankan fitBounds otomatis hanya sekali saat inisialisasi awal
+        // agar polling 30 detik & geseran bottom sheet tidak menyentak viewport pengguna.
+        if (!interactivePick && !initialFitDoneRef.current && pointsCount > 0) {
+          const padding = getCameraPadding();
+          if (pointsCount >= 2) {
+            map.fitBounds(bounds, {
+              padding,
+              maxZoom: 13,
+              duration: 400,
+            });
+            initialFitDoneRef.current = true;
+          } else if (pointsCount === 1 && volcano) {
+            map.flyTo({
+              center: [volcano.lng, volcano.lat],
+              zoom: 11,
+              padding,
+              duration: 300,
+            });
+            initialFitDoneRef.current = true;
+          }
         }
       };
 
@@ -470,17 +458,37 @@ export function CircleMapCanvas({
     return () => {
       cancelled = true;
     };
-  }, [
-    volcano,
-    members,
-    fixedPins,
-    pickedPoint,
-    interactivePick,
-    onSelectMember,
-    focusMemberId,
-    bottomPaddingPx,
-    fullBleed,
-  ]);
+  }, [volcano, members, fixedPins, pickedPoint, interactivePick, getCameraPadding]);
+
+  // Efek kamera terpisah khusus ketika anggota difokuskan (mis. saat S-08 dibuka)
+  useEffect(() => {
+    if (!focusMemberId) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const focused = members.find((m) => m.id === focusMemberId);
+    if (
+      !focused ||
+      typeof focused.location?.lat !== "number" ||
+      typeof focused.location?.lng !== "number"
+    ) {
+      return;
+    }
+
+    const fly = () => {
+      map.flyTo({
+        center: [focused.location!.lng!, focused.location!.lat!],
+        zoom: 13.5,
+        padding: getCameraPadding(),
+        duration: 450,
+      });
+    };
+
+    if (mapLoadedRef.current) {
+      fly();
+    } else {
+      map.once("load", fly);
+    }
+  }, [focusMemberId, getCameraPadding]);
 
   return (
     <div

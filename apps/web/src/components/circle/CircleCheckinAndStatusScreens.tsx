@@ -11,6 +11,8 @@ import {
   type CircleMemberStateDto,
   type CircleStateResponse,
   formatClockHHmm,
+  formatDateId,
+  formatWibClock,
   sendCircleLocation,
   submitCircleCheckin,
   submitCircleSafetyStatus,
@@ -27,6 +29,7 @@ import {
   MapPin,
   MapPinOff,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -208,7 +211,7 @@ export function CircleCheckinScreen({
 
   return (
     <div data-screen="S-09" className="mx-auto w-full max-w-xl space-y-3.5">
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
             Check-in Lokasi
@@ -218,6 +221,16 @@ export function CircleCheckinScreen({
             terbaru.
           </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Tutup panel Check-in"
+          onClick={onBack}
+          className="size-10 shrink-0 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </Button>
       </div>
 
       {errorMsg && (
@@ -416,8 +429,8 @@ export function CircleSafetyStatusScreen({
 
   return (
     <div data-screen="S-10" className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0 flex-1">
           <h2 className="text-xl font-extrabold tracking-tight text-white">
             Lapor Kondisi Keselamatan
           </h2>
@@ -426,6 +439,16 @@ export function CircleSafetyStatusScreen({
             keluarga tanpa perlu mengetik.
           </p>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Tutup panel Lapor Kondisi"
+          onClick={onBack}
+          className="size-10 shrink-0 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white"
+        >
+          <X className="size-5" aria-hidden="true" />
+        </Button>
       </div>
 
       {errorMsg && (
@@ -653,8 +676,11 @@ export function CircleEmergencyReportScreen({
           </div>
 
           <p className="pt-1 text-[11px] text-muted-foreground">
-            Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
-            {OFFICIAL_ATTRIBUTION.disclaimer}
+            Sumber: {OFFICIAL_ATTRIBUTION.provider}
+            {state.sources.updated_at
+              ? ` · Diperbarui ${formatDateId(state.sources.updated_at)}, ${formatWibClock(state.sources.updated_at)} WIB`
+              : ""}{" "}
+            · {OFFICIAL_ATTRIBUTION.disclaimer}
           </p>
         </CardContent>
       </Card>

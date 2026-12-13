@@ -25,6 +25,7 @@ import {
   type CircleMemberStateDto,
   type CircleRiskProfileDto,
   fetchPublicRisk,
+  formatDateId,
   formatMemberAgeId,
   formatSafetyStatusLine,
   GEOHAZARD_GLOSSARY,
@@ -67,7 +68,7 @@ function RiskDetailBlock({
             <VolcanoLevelBadge level={risk.volcano.status_level} />
             {risk.volcano.status_since && (
               <span className="text-xs font-medium text-muted-foreground">
-                sejak {risk.volcano.status_since}
+                sejak {formatDateId(risk.volcano.status_since)}
               </span>
             )}
           </div>
@@ -389,7 +390,7 @@ export function CircleRecommendationScreen({
           </h2>
           <p className="text-xs text-white/85">
             {recommendation.source} · Ref {recommendation.source_ref} · Terbit{" "}
-            {recommendation.published_at.slice(0, 10)}
+            {formatDateId(recommendation.published_at)}
           </p>
         </div>
       </div>
@@ -417,7 +418,8 @@ export function CircleRecommendationScreen({
           </Button>
 
           <p className="text-[11px] text-muted-foreground">
-            Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
+            Sumber: {OFFICIAL_ATTRIBUTION.provider} · Diperbarui{" "}
+            {formatDateId(recommendation.published_at)} ·{" "}
             {OFFICIAL_ATTRIBUTION.disclaimer}
           </p>
         </CardContent>

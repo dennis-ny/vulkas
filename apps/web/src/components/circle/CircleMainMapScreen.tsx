@@ -34,8 +34,10 @@ import {
   buildCircleBanners,
   type CircleMemberStateDto,
   type CircleStateResponse,
+  formatDateId,
   formatMemberAgeId,
   formatSafetyStatusLine,
+  formatWibClock,
 } from "@/lib/circle-api";
 import {
   fetchVolcanoMapDetail,
@@ -353,7 +355,11 @@ export function CircleMainMapScreen({
           overlayBottomStyle={`calc(${CIRCLE_SHEET_HEIGHT_DVH[snap]}dvh + 10px)`}
           onRefresh={onRefresh}
           refreshing={refreshing}
-          magmaUpdatedLabel={lastSavedTimeStr}
+          magmaUpdatedLabel={
+            state.sources.updated_at
+              ? formatWibClock(state.sources.updated_at)
+              : lastSavedTimeStr
+          }
         />
       </div>
 
@@ -586,7 +592,9 @@ export function CircleMainMapScreen({
                 <span className="truncate">
                   G. {activeVolcanoName} ·{" "}
                   {VOLCANO_LEVEL_NAMES[activeVolcanoLevel]}
-                  {activeVolcanoSince ? ` sejak ${activeVolcanoSince}` : ""}
+                  {activeVolcanoSince
+                    ? ` sejak ${formatDateId(activeVolcanoSince)}`
+                    : ""}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-accent" aria-hidden="true" />
               </button>
@@ -813,7 +821,7 @@ export function CircleMainMapScreen({
                       <VolcanoLevelBadge level={activeVolcanoLevel} />
                       {activeVolcanoSince && (
                         <span className="text-[13px] font-medium text-muted-foreground">
-                          sejak {activeVolcanoSince}
+                          sejak {formatDateId(activeVolcanoSince)}
                         </span>
                       )}
                     </div>
@@ -830,7 +838,7 @@ export function CircleMainMapScreen({
                     {primaryRecommendation?.published_at && (
                       <p className="text-[13px] text-muted-foreground">
                         Sumber: MAGMA Indonesia, PVMBG · Rekomendasi{" "}
-                        {primaryRecommendation.published_at.slice(0, 10)}
+                        {formatDateId(primaryRecommendation.published_at)}
                       </p>
                     )}
                     {primaryRecommendation && (
@@ -950,7 +958,12 @@ export function CircleMainMapScreen({
             {/* Footer Atribusi Lengkap di akhir sheet */}
             <AttributionFooter
               compact
-              dataMode={offline ? "snapshot" : "live"}
+              updatedAt={state.sources.updated_at}
+              dataMode={
+                offline || state.sources.mode !== "LIVE API"
+                  ? "snapshot"
+                  : "live"
+              }
               className="rounded-[24px] border-transparent bg-card"
             />
           </div>

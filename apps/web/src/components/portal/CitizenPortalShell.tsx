@@ -163,6 +163,18 @@ export function CitizenPortalShell({
   const [internalTab, setInternalTab] = useState<CitizenTabId>(initialTab);
   const currentTab = activeTab ?? internalTab;
   const isFullBleed = fullBleedTabs.includes(currentTab);
+  const [visitedTabs, setVisitedTabs] = useState<CitizenTabId[]>([currentTab]);
+
+  useEffect(() => {
+    setVisitedTabs((prev) =>
+      prev.includes(currentTab) ? prev : [...prev, currentTab],
+    );
+    if (typeof window !== "undefined") {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+    }
+  }, [currentTab]);
 
   useEffect(() => {
     if (activeTab !== undefined) return;
@@ -222,7 +234,7 @@ export function CitizenPortalShell({
         </header>
       )}
 
-      {/* Konten utama tab aktif */}
+      {/* Konten utama tab aktif — tab risiko & keluarga dipertahankan agar state tidak hilang saat pindah tab */}
       <main
         className={cn(
           isFullBleed
@@ -230,7 +242,21 @@ export function CitizenPortalShell({
             : "mx-auto w-full max-w-5xl flex-1 px-4 py-6",
         )}
       >
-        {panels?.[currentTab] ?? <DefaultTabPanel tab={currentTab} />}
+        {(["risiko", "keluarga"] as const).map((tabId) => {
+          if (!visitedTabs.includes(tabId) && currentTab !== tabId) return null;
+          const active = currentTab === tabId;
+          return (
+            <div
+              key={tabId}
+              className={active ? "h-full w-full" : "hidden"}
+              aria-hidden={!active}
+            >
+              {panels?.[tabId] ?? <DefaultTabPanel tab={tabId} />}
+            </div>
+          );
+        })}
+        {currentTab === "peta-3d" &&
+          (panels?.["peta-3d"] ?? <DefaultTabPanel tab="peta-3d" />)}
       </main>
 
       {/* Footer atribusi resmi — diberi padding bawah ekstra agar tidak tertutup Floating Pill Nav */}
