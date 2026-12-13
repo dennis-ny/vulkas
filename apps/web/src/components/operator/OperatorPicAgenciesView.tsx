@@ -87,6 +87,7 @@ export function OperatorPicAgenciesView({
     null,
   );
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PicAgencyItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadAgencies = useCallback(
@@ -268,10 +269,6 @@ export function OperatorPicAgenciesView({
   };
 
   const handleDeleteAgency = async (agency: PicAgencyItem) => {
-    const confirmed = window.confirm(
-      `Hapus instansi "${agency.name}"? Jika sudah pernah dipakai pada penugasan, instansi akan dinonaktifkan.`,
-    );
-    if (!confirmed) return;
     setDeletingId(agency.id);
     try {
       const res = await deleteOperatorAgency(agency.id);
@@ -288,6 +285,7 @@ export function OperatorPicAgenciesView({
           ? `Instansi "${agency.name}" berhasil dihapus.`
           : `Instansi "${agency.name}" dinonaktifkan karena sudah dipakai di penugasan.`,
       );
+      setDeleteTarget(null);
       await loadAgencies(true);
     } finally {
       setDeletingId(null);
@@ -477,11 +475,9 @@ export function OperatorPicAgenciesView({
                       variant="destructive"
                       size="sm"
                       disabled={deletingId === agency.id}
-                      onClick={() => void handleDeleteAgency(agency)}
+                      onClick={() => setDeleteTarget(agency)}
                     >
-                      <span>
-                        {deletingId === agency.id ? "Menghapus..." : "Hapus"}
-                      </span>
+                      <span>Hapus</span>
                     </Button>
                   </div>
                 )}
@@ -764,6 +760,54 @@ export function OperatorPicAgenciesView({
                   />
                 )}
                 <span>Ya, Nonaktifkan</span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Dialog konfirmasi hapus instansi */}
+      {isAdmin && (
+        <Dialog
+          open={Boolean(deleteTarget)}
+          onOpenChange={(open) => {
+            if (!open && !deletingId) setDeleteTarget(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Hapus Instansi?</DialogTitle>
+              <DialogDescription>
+                Instansi{" "}
+                <strong className="text-foreground">
+                  {deleteTarget?.name}
+                </strong>{" "}
+                akan dihapus permanen jika belum pernah dipakai pada penugasan,
+                atau dinonaktifkan jika sudah memiliki riwayat penugasan.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+                disabled={Boolean(deletingId)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => deleteTarget && void handleDeleteAgency(deleteTarget)}
+                disabled={Boolean(deletingId)}
+              >
+                {deletingId && (
+                  <Loader2
+                    className="size-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Ya, Hapus</span>
               </Button>
             </DialogFooter>
           </DialogContent>
