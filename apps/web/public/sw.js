@@ -3,7 +3,7 @@
  * Snapshot offline dikelola oleh IndexedDB di sisi aplikasi.
  */
 
-const CACHE_VERSION = "vulkas-shell-v1";
+const CACHE_VERSION = "vulkas-shell-v2";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
@@ -146,18 +146,34 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/icons/vulkas-192.png",
-      badge: "/icons/vulkas-192.png",
-      tag: payload.tag || "vulkas-emergency",
-      requireInteraction: payload.requireInteraction !== false,
-      renotify: payload.renotify !== false,
-      vibrate: Array.isArray(payload.vibrate)
-        ? payload.vibrate
-        : [400, 150, 400],
-      data: payload.data,
-    }),
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: "/icons/vulkas-192.png",
+        badge: "/icons/vulkas-192.png",
+        tag: payload.tag || "vulkas-emergency",
+        requireInteraction: payload.requireInteraction !== false,
+        renotify: payload.renotify !== false,
+        vibrate: Array.isArray(payload.vibrate)
+          ? payload.vibrate
+          : [400, 150, 400],
+        data: payload.data,
+      }),
+      // Jika tab VULKAS sedang terbuka, langsung kabari halaman agar layar penuh merah + sirene otomatis muncul
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            if (client.url.startsWith(self.location.origin)) {
+              client.postMessage({
+                type: "VULKAS_PUSH_RECEIVED",
+                data: payload.data,
+              });
+            }
+          }
+        })
+        .catch(() => undefined),
+    ]),
   );
 });
 

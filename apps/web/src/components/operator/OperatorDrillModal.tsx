@@ -1,4 +1,12 @@
-import { AlertTriangle, Loader2, Sparkles, Square } from "lucide-react";
+import {
+  AlertTriangle,
+  Loader2,
+  Radio,
+  Smartphone,
+  Sparkles,
+  Square,
+  Users,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -17,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui";
 import {
+  type DrillParticipantMode,
   startOperatorDrill,
   stopOperatorDrill,
   type VolcanoSelectorOption,
@@ -31,6 +40,8 @@ export interface OperatorDrillModalProps {
   onDrillStarted: (volcanoCode: string) => void;
   onDrillStopped: (volcanoCode: string) => void;
 }
+
+type DrillModalMode = DrillParticipantMode | "all_devices";
 
 const DURATION_OPTIONS: readonly (5 | 10 | 15)[] = [5, 10, 15];
 
@@ -48,6 +59,7 @@ export function OperatorDrillModal({
 }: OperatorDrillModalProps) {
   const [selectedCode, setSelectedCode] = useState(defaultVolcanoCode);
   const [durationMinutes, setDurationMinutes] = useState<5 | 10 | 15>(10);
+  const [drillMode, setDrillMode] = useState<DrillModalMode>("real");
   const [consentChecked, setConsentChecked] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -79,6 +91,9 @@ export function OperatorDrillModal({
       const res = await startOperatorDrill({
         volcano_code: targetVolcano.code,
         duration_minutes: durationMinutes,
+        mode: drillMode === "simulated" ? "simulated" : "real",
+        ...(drillMode === "simulated" ? { simulated_count: 16 } : {}),
+        broadcast_all: drillMode === "all_devices",
       });
       if (!res.ok) {
         setErrorMessage(res.message);
@@ -110,7 +125,10 @@ export function OperatorDrillModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-screen="R-03" className="max-w-[490px]">
+      <DialogContent
+        data-screen="R-03"
+        className="max-h-[90dvh] max-w-[520px] overflow-y-auto"
+      >
         <DialogHeader>
           <div>
             <Badge variant="accent">Khusus Admin Pusdalops</Badge>
@@ -120,33 +138,130 @@ export function OperatorDrillModal({
           </DialogTitle>
           <DialogDescription>
             Uji coba alarm darurat secara real-time ke perangkat warga di
-            kawasan gunung terpilih (maks. 30 km).
+            kawasan gunung terpilih (maks. 40 km).
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* 1. Pilih Gunung Api Sasaran Latihan */}
+        <div className="space-y-3">
+          {/* 1. Mode Peserta Latihan (3 opsi) */}
           <div className="space-y-1.5">
-            <label
-              htmlFor="drill-volcano-select"
-              className="text-xs font-bold text-foreground"
-            >
-              Gunung Api Sasaran Latihan
-            </label>
-            <Select value={selectedCode} onValueChange={setSelectedCode}>
-              <SelectTrigger id="drill-volcano-select">
-                <SelectValue placeholder="Pilih gunung api" />
-              </SelectTrigger>
-              <SelectContent>
-                {volcanoes.map((v) => (
-                  <SelectItem key={v.code} value={v.code}>
-                    {v.active_drill ? "[DRILL] " : ""}
-                    G. {v.name} ({v.code}) — {v.total_devices_24h} perangkat
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <span className="block text-xs font-bold text-foreground">
+              Mode Peserta Latihan
+            </span>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setDrillMode("real")}
+                className={cn(
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  drillMode === "real"
+                    ? "border-ink bg-ink text-white"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                  <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
+                  Perangkat Sekitar
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] leading-snug",
+                    drillMode === "real"
+                      ? "text-white/75"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  HP nyata dalam radius 40 km dari gunung terpilih.
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setDrillMode("simulated")}
+                className={cn(
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  drillMode === "simulated"
+                    ? "border-primary bg-primary text-white"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                  <Users className="size-3.5 shrink-0" aria-hidden="true" />
+                  Simulasi Acak
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] leading-snug",
+                    drillMode === "simulated"
+                      ? "text-white/80"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  Tebar 16 titik acak (SIM-01..16) di sekitar gunung; hapus otomatis saat stop.
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setDrillMode("all_devices")}
+                className={cn(
+                  "flex cursor-pointer flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  drillMode === "all_devices"
+                    ? "border-[#FED41E] bg-[#0F0B2C] text-white"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold">
+                  <Radio
+                    className={cn(
+                      "size-3.5 shrink-0",
+                      drillMode === "all_devices" && "text-[#FED41E]",
+                    )}
+                    aria-hidden="true"
+                  />
+                  Semua Perangkat
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] leading-snug",
+                    drillMode === "all_devices"
+                      ? "text-white/80"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  Semua HP nyata terdaftar tanpa pilih gunung (khusus demo/juri).
+                </span>
+              </button>
+            </div>
           </div>
+
+          {/* 1b. Pilih Gunung Api Sasaran Latihan (hanya tampil jika bukan mode Semua Perangkat) */}
+          {drillMode !== "all_devices" && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="drill-volcano-select"
+                className="text-xs font-bold text-foreground"
+              >
+                Gunung Api Sasaran Latihan
+              </label>
+              <Select value={selectedCode} onValueChange={setSelectedCode}>
+                <SelectTrigger id="drill-volcano-select">
+                  <SelectValue placeholder="Pilih gunung api" />
+                </SelectTrigger>
+                <SelectContent>
+                  {volcanoes.map((v) => (
+                    <SelectItem key={v.code} value={v.code}>
+                      {v.active_drill ? "[DRILL] " : ""}
+                      G. {v.name} ({v.code}) — {v.total_devices_24h} perangkat
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* 2. Durasi Simulasi Otomatis */}
           <div className="space-y-1.5">
@@ -187,10 +302,21 @@ export function OperatorDrillModal({
             </p>
             <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
               <li>
-                Mengirim alarm layar penuh &amp; sirene berlabel{" "}
-                <strong className="text-foreground">SIMULASI LATIHAN</strong> ke
-                perangkat warga dalam radius 30 km dari G.{" "}
-                {targetVolcano?.name ?? selectedCode}.
+                {drillMode === "all_devices" ? (
+                  <>
+                    Mengirim alarm layar penuh &amp; sirene berlabel{" "}
+                    <strong className="text-foreground">SIMULASI LATIHAN</strong>{" "}
+                    ke <strong className="text-foreground">seluruh perangkat nyata terdaftar</strong>{" "}
+                    di mana pun lokasinya (tanpa titik simulasi acak).
+                  </>
+                ) : (
+                  <>
+                    Mengirim alarm layar penuh &amp; sirene berlabel{" "}
+                    <strong className="text-foreground">SIMULASI LATIHAN</strong>{" "}
+                    ke perangkat warga dalam radius 40 km dari G.{" "}
+                    {targetVolcano?.name ?? selectedCode}.
+                  </>
+                )}
               </li>
               <li>
                 Membuka tampilan titik respons warga secara real-time di peta

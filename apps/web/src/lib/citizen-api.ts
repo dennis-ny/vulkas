@@ -72,6 +72,7 @@ export interface CitizenDeviceDto {
   sector_name: string | null;
   inside_primary_zone: boolean;
   in_sector_warning: boolean;
+  push_subscribed?: boolean;
   location_updated_at: string | null;
 }
 
@@ -343,17 +344,26 @@ export async function deleteCitizenData(): Promise<
       credentials: "include",
       headers: { Accept: "application/json" },
     });
-    const body = (await res.json().catch(() => null)) as
-      | (CitizenDeleteResponse & { message?: string })
-      | null;
-    if (!res.ok || !body) {
+    const body =
+      res.status === 204
+        ? null
+        : ((await res.json().catch(() => null)) as
+            | (CitizenDeleteResponse & { message?: string })
+            | null);
+    if (!res.ok) {
       return {
         ok: false,
         message:
           body?.message ?? "Gagal menghapus data perangkat dari server.",
       };
     }
-    return { ok: true, data: body };
+    return {
+      ok: true,
+      data: body ?? {
+        deleted: true,
+        message: "Seluruh data perangkat Anda telah dihapus dari server.",
+      },
+    };
   } catch {
     return {
       ok: false,

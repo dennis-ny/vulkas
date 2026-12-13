@@ -9,6 +9,7 @@ import {
   type CompassDirection,
   type VolcanoLevel,
 } from "@vulkas/shared";
+import { finalizeZones, parseHeuristic } from "../llm/rekomendasi";
 
 export const LOCATION_STALE_LABEL_THRESHOLD_MS = 15 * 60 * 1000; // 15 menit
 
@@ -244,11 +245,7 @@ function evaluateExclusionZones(
   sectorName: CompassDirection,
   recommendation: RiskRecommendationRecord | null,
 ): RiskProfile["exclusion"] {
-  if (
-    !recommendation ||
-    recommendation.extractionStatus === "failed" ||
-    !recommendation.extracted
-  ) {
+  if (!recommendation || recommendation.extractionStatus === "failed") {
     return {
       primary_radius_km: null,
       inside_primary: false,
@@ -259,7 +256,27 @@ function evaluateExclusionZones(
     };
   }
 
-  const extracted = recommendation.extracted;
+  // Jika extracted di DB masih null/pending, jalankan fallback heuristik instan dari teks rekomendasi asli
+  let extracted: Record<string, unknown> | null = recommendation.extracted;
+  if (!extracted && recommendation.recommendation.trim().length > 0) {
+    const fallbackZones = finalizeZones(
+      parseHeuristic(recommendation.recommendation),
+    );
+    if (fallbackZones.length > 0) {
+      extracted = { zones: fallbackZones };
+    }
+  }
+
+  if (!extracted) {
+    return {
+      primary_radius_km: null,
+      inside_primary: false,
+      in_sector_warning: false,
+      sector_warnings: [],
+      not_mappable_notes: [],
+      unreadable: true,
+    };
+  }
   const rawZones = Array.isArray(extracted.zones)
     ? (extracted.zones as ExtractedZoneLike[])
     : [];

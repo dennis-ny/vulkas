@@ -64,4 +64,3 @@ export interface Map3dCallbacks {
   onBasemapError?: (previous: BasemapId) => void;
   onContextLost?: () => void;
 }
-

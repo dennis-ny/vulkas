@@ -2,14 +2,15 @@ import { Check, Copy, Download, FileJson, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
   toast,
 } from "@/components/ui";
+import { useOperatorMobileViewport } from "./useOperatorMobileViewport";
 import {
   buildOperatorExportDownloadUrl,
   type ExportScope,
@@ -46,6 +47,7 @@ export function OperatorPicExportModal({
     useState<OperatorShareTextResponse | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const isMobile = useOperatorMobileViewport();
 
   useEffect(() => {
     if (open) {
@@ -109,15 +111,21 @@ export function OperatorPicExportModal({
   const jsonUrl = buildOperatorExportDownloadUrl("json", exportOptions);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" data-screen="S-09">
-        <DialogHeader>
-          <DialogTitle>Ekspor &amp; Bagikan Koordinasi PIC</DialogTitle>
-          <DialogDescription>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={isMobile ? "bottom" : "right"}
+        className={isMobile ? "max-h-[90dvh]" : "w-full max-w-[480px] overflow-y-auto"}
+        data-screen="S-09"
+      >
+        <SheetHeader>
+          <SheetTitle className="text-xl">
+            Ekspor &amp; Bagikan Koordinasi PIC
+          </SheetTitle>
+          <SheetDescription>
             Pilih cakupan data dan status penugasan untuk disalin ke WhatsApp
             atau diunduh sebagai laporan rapat Pusdalops.
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         <div className="space-y-4 text-xs">
           {/* Pilihan Cakupan & Status */}
@@ -208,10 +216,11 @@ export function OperatorPicExportModal({
           </div>
         </div>
 
-        <DialogFooter className="flex-wrap gap-2">
+        <SheetFooter className="flex-col gap-2 pt-3">
           <Button
             type="button"
             variant="primary"
+            className="min-h-11 w-full"
             disabled={!previewData?.text || loadingPreview}
             onClick={() => void handleCopyWhatsApp()}
           >
@@ -225,21 +234,23 @@ export function OperatorPicExportModal({
             </span>
           </Button>
 
-          <Button asChild type="button" variant="outline">
-            <a href={csvUrl} download>
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>Unduh CSV</span>
-            </a>
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button asChild type="button" variant="outline" className="min-h-11">
+              <a href={csvUrl} download>
+                <Download className="size-3.5" aria-hidden="true" />
+                <span>Unduh CSV</span>
+              </a>
+            </Button>
 
-          <Button asChild type="button" variant="outline">
-            <a href={jsonUrl} download>
-              <FileJson className="size-3.5" aria-hidden="true" />
-              <span>Unduh JSON</span>
-            </a>
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <Button asChild type="button" variant="outline" className="min-h-11">
+              <a href={jsonUrl} download>
+                <FileJson className="size-3.5" aria-hidden="true" />
+                <span>Unduh JSON</span>
+              </a>
+            </Button>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type {
   EmergencyMobilityState,
   EmergencyReportedStatus,
@@ -6,7 +6,79 @@ import type {
   PrismaClient,
   VulnerabilityCategory,
 } from "@prisma/client";
+import {
+  bearingDeg,
+  bearingToSector,
+  destination,
+  gridKey,
+  haversineKm,
+} from "@vulkas/shared";
 import { prisma } from "../../db";
+
+export type DrillParticipantMode = "real" | "simulated";
+
+const broadcastAllDrillIds = new Set<string>();
+
+export function markBroadcastAllDrill(drillId: string): void {
+  broadcastAllDrillIds.add(drillId);
+}
+
+export function unmarkBroadcastAllDrill(drillId: string): void {
+  broadcastAllDrillIds.delete(drillId);
+}
+
+export function isBroadcastAllDrill(drillId: string): boolean {
+  return broadcastAllDrillIds.has(drillId);
+}
+
+/**
+ * Titik daratan/permukiman pesisir untuk gunung api pulau/pesisir
+ * agar simulasi warga acak tidak jatuh di tengah lautan.
+ */
+const ISLAND_LAND_ANCHORS: Readonly<
+  Record<string, readonly { lat: number; lng: number; jitterKm: number }[]>
+> = {
+  // G. Anak Krakatau — P. Rakata, P. Sertung, P. Sebesi, P. Sebuku, pesisir Kalianda & Carita/Anyer
+  KRA: [
+    { lat: -6.144, lng: 105.436, jitterKm: 0.6 },
+    { lat: -6.091, lng: 105.388, jitterKm: 0.5 },
+    { lat: -5.948, lng: 105.495, jitterKm: 1.2 },
+    { lat: -5.888, lng: 105.515, jitterKm: 1.0 },
+    { lat: -5.755, lng: 105.595, jitterKm: 1.5 },
+    { lat: -6.078, lng: 105.885, jitterKm: 1.2 },
+    { lat: -6.288, lng: 105.842, jitterKm: 1.2 },
+  ],
+  // G. Ruang — P. Tagulandang
+  RUA: [
+    { lat: 2.345, lng: 125.415, jitterKm: 1.0 },
+    { lat: 2.362, lng: 125.432, jitterKm: 1.0 },
+    { lat: 2.328, lng: 125.422, jitterKm: 0.8 },
+  ],
+  // G. Karangetang — P. Siau
+  KAR: [
+    { lat: 2.742, lng: 125.415, jitterKm: 1.0 },
+    { lat: 2.715, lng: 125.385, jitterKm: 1.0 },
+    { lat: 2.798, lng: 125.435, jitterKm: 0.8 },
+  ],
+  // G. Gamalama — P. Ternate
+  GAM: [
+    { lat: 0.792, lng: 127.382, jitterKm: 1.0 },
+    { lat: 0.775, lng: 127.362, jitterKm: 1.0 },
+    { lat: 0.835, lng: 127.365, jitterKm: 1.0 },
+  ],
+  // G. Ili Lewotolok — P. Lembata
+  ILI: [
+    { lat: -8.295, lng: 123.485, jitterKm: 1.2 },
+    { lat: -8.325, lng: 123.525, jitterKm: 1.2 },
+    { lat: -8.255, lng: 123.545, jitterKm: 1.0 },
+  ],
+  // G. Lewotobi Laki-laki — Flores Timur (daratan barat-utara-selatan)
+  LWT: [
+    { lat: -8.545, lng: 122.735, jitterKm: 1.5 },
+    { lat: -8.505, lng: 122.755, jitterKm: 1.5 },
+    { lat: -8.585, lng: 122.775, jitterKm: 1.5 },
+  ],
+};
 
 export const RADAR_LOOKBACK_MS = 24 * 60 * 60 * 1000; // 24 jam
 export const DRILL_BANNER_TEXT =
@@ -96,6 +168,7 @@ export interface StartDrillResult {
     statusLabel: string;
   };
   closedDrillIds: string[];
+  simulatedDevicesCreated?: number;
 }
 
 export interface StopDrillResult {
@@ -123,6 +196,9 @@ export interface OperatorRadarStore {
     triggeredBy: string;
     triggeredByName?: string | null;
     durationMinutes: DrillDurationMinutes;
+    mode?: DrillParticipantMode;
+    simulatedCount?: number;
+    broadcastAll?: boolean;
     now: Date;
   }): Promise<StartDrillResult | null>;
   stopDrill(input: {
@@ -478,6 +554,163 @@ export function createPrismaOperatorRadarStore(
           },
         });
 
+        // Bersihkan titik warga simulasi lama pada gunung ini sebelum memulai drill baru
+        await tx.citizenDevice.deleteMany({
+          where: {
+            nearestVolcanoCode: input.volcanoCode,
+            publicTag: { startsWith: "SIM-" },
+          },
+        });
+
+        let simulatedDevicesCreated = 0;
+        if (input.mode === "simulated") {
+          const latestRec = await tx.volcanoRecommendation.findFirst({
+            where: { volcanoCode: input.volcanoCode },
+            orderBy: { publishedAt: "desc" },
+            select: { extracted: true },
+          });
+          const extracted = asJsonRecord(latestRec?.extracted);
+          const rawZones = Array.isArray(extracted?.zones) ? extracted.zones : [];
+          let primaryRadiusKm = 5;
+          for (const z of rawZones) {
+            const zRec = asJsonRecord(z);
+            if (
+              zRec?.type === "circle" &&
+              typeof zRec.radius_km === "number" &&
+              zRec.radius_km > 0
+            ) {
+              primaryRadiusKm = Math.max(primaryRadiusKm, zRec.radius_km);
+            }
+          }
+
+          const count = Math.min(30, Math.max(4, input.simulatedCount ?? 16));
+          const incidentRef = `DRILL-${created.id}`;
+          const archetypes: readonly {
+            vuln: VulnerabilityCategory;
+            status: EmergencyReportedStatus | null;
+            mobility: EmergencyMobilityState;
+            inside: boolean;
+            stale: boolean;
+          }[] = [
+            { vuln: "elderly", status: "need_help", mobility: "stationary", inside: true, stale: false },
+            { vuln: "disability", status: "need_help", mobility: "stationary", inside: true, stale: false },
+            { vuln: "pregnant", status: "need_help", mobility: "stationary", inside: true, stale: false },
+            { vuln: "elderly", status: "need_help", mobility: "stationary", inside: true, stale: true },
+            { vuln: "general", status: "need_help", mobility: "stationary", inside: true, stale: false },
+            { vuln: "disability", status: "need_help", mobility: "stationary", inside: true, stale: true },
+            { vuln: "pregnant", status: "evacuating", mobility: "moving_away", inside: true, stale: false },
+            { vuln: "general", status: "evacuating", mobility: "moving_away", inside: true, stale: false },
+            { vuln: "elderly", status: "evacuating", mobility: "moving_away", inside: false, stale: false },
+            { vuln: "general", status: "evacuating", mobility: "moving_away", inside: false, stale: false },
+            { vuln: "general", status: null, mobility: "stationary", inside: true, stale: false },
+            { vuln: "elderly", status: null, mobility: "stationary", inside: true, stale: true },
+            { vuln: "pregnant", status: null, mobility: "stationary", inside: false, stale: false },
+            { vuln: "general", status: "safe", mobility: "auto_exited_zone", inside: false, stale: false },
+            { vuln: "elderly", status: "safe", mobility: "auto_exited_zone", inside: false, stale: false },
+            { vuln: "general", status: "safe", mobility: "stationary", inside: false, stale: false },
+          ];
+
+          const landAnchors = ISLAND_LAND_ANCHORS[input.volcanoCode] ?? null;
+
+          for (let i = 0; i < count; i++) {
+            const spec = archetypes[i % archetypes.length]!;
+            let lat: number;
+            let lng: number;
+            let distKm: number;
+            let bearing: number;
+            let insidePrimary: boolean;
+
+            if (landAnchors && landAnchors.length > 0) {
+              const anchor = landAnchors[i % landAnchors.length]!;
+              const jitterBearing = Math.random() * 360;
+              const jitterDist = Math.random() * anchor.jitterKm;
+              [lng, lat] = destination(
+                [anchor.lng, anchor.lat],
+                jitterDist,
+                jitterBearing,
+              );
+              distKm =
+                Math.round(
+                  haversineKm([volcano.lng, volcano.lat], [lng, lat]) * 100,
+                ) / 100;
+              bearing =
+                Math.round(
+                  bearingDeg([volcano.lng, volcano.lat], [lng, lat]) * 10,
+                ) / 10;
+              insidePrimary = distKm <= primaryRadiusKm;
+            } else {
+              bearing =
+                Math.round(((i * (360 / count) + Math.random() * 24) % 360) * 10) /
+                10;
+              distKm = spec.inside
+                ? Math.round(
+                    (0.9 + Math.random() * Math.max(0.8, primaryRadiusKm - 1.1)) *
+                      100,
+                  ) / 100
+                : Math.round((primaryRadiusKm + 0.8 + Math.random() * 5.5) * 100) /
+                  100;
+              [lng, lat] = destination([volcano.lng, volcano.lat], distKm, bearing);
+              insidePrimary = spec.inside;
+            }
+
+            const ageMs = spec.stale
+              ? (18 + Math.floor(Math.random() * 14)) * 60_000
+              : Math.floor(Math.random() * 4 * 60_000);
+            const locAt = new Date(input.now.getTime() - ageMs);
+            const tag = `SIM-${String(i + 1).padStart(2, "0")}`;
+
+            const dev = await tx.citizenDevice.create({
+              data: {
+                publicTag: tag,
+                sessionTokenHash: randomBytes(32),
+                vulnerability: spec.vuln,
+                consentGivenAt: locAt,
+                nearestVolcanoCode: input.volcanoCode,
+                lat,
+                lng,
+                accuracyM: 12 + Math.floor(Math.random() * 18),
+                distanceKm: distKm,
+                bearingDeg: bearing,
+                sectorName: bearingToSector(bearing),
+                insidePrimaryZone: insidePrimary,
+                inSectorWarning: false,
+                gridKey: gridKey(lat, lng),
+                locationUpdatedAt: locAt,
+                lastSeenAt: locAt,
+              },
+              select: { id: true },
+            });
+
+            if (spec.status !== null) {
+              const displacementM =
+                spec.mobility === "moving_away"
+                  ? 420 + Math.floor(Math.random() * 750)
+                  : spec.mobility === "auto_exited_zone"
+                    ? 1400 + Math.floor(Math.random() * 1200)
+                    : Math.floor(Math.random() * 45);
+              await tx.citizenEmergencyState.create({
+                data: {
+                  deviceId: dev.id,
+                  volcanoCode: input.volcanoCode,
+                  incidentRef,
+                  reportedStatus: spec.status,
+                  reportedAt: locAt,
+                  anchorLat: lat,
+                  anchorLng: lng,
+                  anchorDistanceKm: distKm,
+                  mobilityState: spec.mobility,
+                  displacementM,
+                },
+              });
+            }
+            simulatedDevicesCreated += 1;
+          }
+        }
+
+        if (input.broadcastAll) {
+          markBroadcastAllDrill(created.id);
+        }
+
         await tx.auditLog.create({
           data: {
             operatorId: input.triggeredBy,
@@ -486,6 +719,9 @@ export function createPrismaOperatorRadarStore(
             detail: {
               volcano_code: input.volcanoCode,
               duration_minutes: input.durationMinutes,
+              mode: input.mode ?? "real",
+              broadcast_all: Boolean(input.broadcastAll),
+              simulated_devices_created: simulatedDevicesCreated,
               expires_at: expiresAt.toISOString(),
               closed_drill_ids: closedDrillIds,
             } as Prisma.InputJsonValue,
@@ -509,6 +745,7 @@ export function createPrismaOperatorRadarStore(
             statusLabel: volcano.statusLabel,
           },
           closedDrillIds,
+          simulatedDevicesCreated,
         };
       });
     },
@@ -533,6 +770,16 @@ export function createPrismaOperatorRadarStore(
             data: { stoppedAt },
           });
         }
+
+        unmarkBroadcastAllDrill(existing.id);
+
+        // Otomatis bersihkan titik warga simulasi (`SIM-*`) saat drill dihentikan
+        await tx.citizenDevice.deleteMany({
+          where: {
+            nearestVolcanoCode: existing.volcanoCode,
+            publicTag: { startsWith: "SIM-" },
+          },
+        });
 
         await tx.auditLog.create({
           data: {

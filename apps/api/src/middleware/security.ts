@@ -34,8 +34,13 @@ export function normalizeOrigin(raw: string): string {
 export function csrfOriginGuard(
   options: CsrfOriginOptions = {},
 ): MiddlewareHandler {
-  const expectedOrigin = normalizeOrigin(
-    options.appOrigin ?? process.env.APP_ORIGIN ?? DEFAULT_APP_ORIGIN,
+  const rawAllowed =
+    options.appOrigin ?? process.env.APP_ORIGIN ?? DEFAULT_APP_ORIGIN;
+  const allowedOrigins = new Set(
+    rawAllowed
+      .split(",")
+      .map((item) => normalizeOrigin(item))
+      .filter(Boolean),
   );
 
   return async (c, next) => {
@@ -47,7 +52,7 @@ export function csrfOriginGuard(
 
     const rawOrigin = c.req.header("origin");
     const origin = rawOrigin ? normalizeOrigin(rawOrigin) : "";
-    if (!origin || origin !== expectedOrigin) {
+    if (!origin || !allowedOrigins.has(origin)) {
       return c.json(
         {
           error: "ORIGIN_FORBIDDEN",

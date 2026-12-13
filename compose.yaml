@@ -4,6 +4,9 @@ services:
       context: .
       dockerfile: apps/api/Containerfile
       target: dev
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     env_file:
       - path: .env
         required: false
@@ -31,6 +34,9 @@ services:
       context: .
       dockerfile: apps/web/Containerfile
       target: dev
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     env_file:
       - path: .env
         required: false

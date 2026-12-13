@@ -42,6 +42,8 @@ export interface MagmaClientOptions {
   budgetPerMinute?: number;
   budgetPerDay?: number;
   allowInsecureBaseUrl?: boolean;
+  /** Opsional: URL HTTP proxy khusus panggilan ke MAGMA (mis. `http://vpn:8888`). */
+  proxyUrl?: string;
 }
 
 export interface MagmaTokenStatus {
@@ -186,7 +188,20 @@ export function createMagmaClient(options: MagmaClientOptions = {}): MagmaClient
   );
 
   const store = options.store ?? createPrismaMagmaAuthStore();
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const rawFetch = options.fetchImpl ?? globalThis.fetch;
+  const proxyUrl = (
+    options.proxyUrl ??
+    process.env.MAGMA_HTTP_PROXY ??
+    ""
+  ).trim();
+  const fetchImpl: MagmaFetch = proxyUrl
+    ? (input, init) =>
+        rawFetch(input, {
+          ...init,
+          // Bun native fetch mendukung properti `proxy` untuk meneruskan trafik khusus ke MAGMA
+          proxy: proxyUrl,
+        } as RequestInit)
+    : rawFetch;
   const now = options.now ?? (() => Date.now());
   const rawLogger = options.logger ?? defaultLogger;
   const budgetPerMinute = options.budgetPerMinute ?? BUDGET_PER_MINUTE;

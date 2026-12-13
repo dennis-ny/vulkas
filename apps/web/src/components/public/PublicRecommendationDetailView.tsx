@@ -234,7 +234,15 @@ export function PublicRecommendationDetailView({
                       <span>{PUBLIC_UNDER_REVIEW_TEXT}</span>
                     </div>
                   )}
-
+                   {!item.assignment.verified && (
+                    <div className="flex items-start gap-2 rounded-[16px] border border-warning/60 bg-warning-soft px-3.5 py-2.5 text-xs font-semibold text-foreground">
+                      <Info
+                        className="mt-0.5 size-4 shrink-0 text-ink"
+                        aria-hidden="true"
+                      />
+                      <span>Usulan otomatis, belum diverifikasi operator</span>
+                    </div>
+                  )}
                   <div className="rounded-[20px] border border-border bg-muted/40 p-4">
                     <p className="text-xs font-semibold text-muted-foreground">
                       Penanggung jawab utama

@@ -218,13 +218,17 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
       });
     }
 
-    const activeEmergency = device.nearestVolcanoCode
-      ? await store.getActiveEmergencyForVolcano(
-          device.nearestVolcanoCode,
-          device.id,
-          new Date(now()),
-        )
-      : null;
+    const nowDate = new Date(now());
+    const activeEmergency =
+      (device.nearestVolcanoCode
+        ? await store.getActiveEmergencyForVolcano(
+            device.nearestVolcanoCode,
+            device.id,
+            nowDate,
+          )
+        : null) ??
+      (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
+      null;
 
     return c.json({
       registered: true,
@@ -385,13 +389,16 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         lastSeenAt: nowDate,
       });
 
-      let activeEmergency = nearestCode
-        ? await store.getActiveEmergencyForVolcano(
-            nearestCode,
-            device.id,
-            nowDate,
-          )
-        : null;
+      let activeEmergency =
+        (nearestCode
+          ? await store.getActiveEmergencyForVolcano(
+              nearestCode,
+              device.id,
+              nowDate,
+            )
+          : null) ??
+        (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
+        null;
 
       // Evaluasi anti-status-basi (evaluateEmergencyMobility) jika ada emergency state aktif
       if (activeEmergency) {

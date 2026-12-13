@@ -84,11 +84,15 @@ app.route(
   "/api/operator/drills",
   createOperatorDrillsRoutes({
     onEmergencyAlert: (ev) => {
-      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+      if (ev.broadcast_all) {
+        sseHub.broadcastToAllCitizens("emergency_alert", ev);
+      } else {
+        sseHub.broadcastToVolcano(ev.volcano_code, "emergency_alert", ev);
+      }
       return drillPushHandler(ev);
     },
     onEmergencyCleared: (ev) => {
-      sseHub.broadcastToVolcano(ev.volcano_code, "emergency_cleared", ev);
+      sseHub.broadcastToAllCitizens("emergency_cleared", ev);
     },
     onDrillChanged: (ev) => {
       sseHub.broadcastToOperators("drill_changed", ev);

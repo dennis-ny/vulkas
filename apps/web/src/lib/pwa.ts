@@ -199,6 +199,52 @@ export async function subscribeCitizenWebPush(): Promise<WebPushSubscribeResult>
   }
 }
 
+export async function syncExistingBrowserPushSubscription(): Promise<boolean> {
+  if (!isWebPushSupported() || Notification.permission !== "granted") {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return false;
+    const json = sub.toJSON();
+    const endpoint = json.endpoint;
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!endpoint || !p256dh || !auth) return false;
+    const res = await fetch("/api/citizen/push-subscribe", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint,
+        keys: { p256dh, auth },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearEmergencyNotifications(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    if (!reg || typeof reg.getNotifications !== "function") return;
+    const notifications = await reg.getNotifications();
+    for (const notif of notifications) {
+      if (!notif.tag || notif.tag.startsWith("vulkas-emergency")) {
+        notif.close();
+      }
+    }
+  } catch {
+    // Abaikan jika browser tidak mendukung getNotifications
+  }
+}
+
 export async function unsubscribeCitizenWebPush(): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   try {

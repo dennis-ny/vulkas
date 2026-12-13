@@ -233,6 +233,7 @@ export function CircleFixedPinsScreen({
             type="button"
             variant="ghost"
             size="icon"
+            className="text-white hover:bg-white/15 hover:text-white"
             aria-label="Kembali ke peta lingkar"
             onClick={onBack}
           >
@@ -240,14 +241,14 @@ export function CircleFixedPinsScreen({
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+              <h2 className="text-xl font-extrabold tracking-tight text-white">
                 Tempat Penting Keluarga
               </h2>
-              <Badge variant="secondary">
+              <Badge variant="accent">
                 {fixedPins.length}/{MAX_CIRCLE_FIXED_PINS}
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-white/85">
               Tandai Rumah, Ladang, Sekolah, atau Kebun agar mudah dipantau dan
               dipakai untuk check-in satu ketukan.
             </p>
@@ -256,6 +257,7 @@ export function CircleFixedPinsScreen({
 
         <Button
           type="button"
+          variant="accent"
           size="sm"
           disabled={limitReached}
           onClick={onAddPin}
@@ -268,7 +270,7 @@ export function CircleFixedPinsScreen({
       {limitReached && (
         <div
           role="status"
-          className="rounded-2xl border border-warning/40 bg-warning/15 px-4 py-3 text-xs font-bold text-foreground"
+          className="rounded-2xl bg-accent px-4 py-3 text-xs font-bold text-accent-foreground"
         >
           Batas maksimal {MAX_CIRCLE_FIXED_PINS} tempat penting per lingkar
           sudah tercapai. Ubah atau hapus tempat yang ada untuk menambah titik
@@ -479,16 +481,17 @@ export function CircleFixedPinFormScreen({
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Kembali ke daftar tempat"
           onClick={onBack}
         >
           <ArrowLeft className="size-5" />
         </Button>
         <div>
-          <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+          <h2 className="text-xl font-extrabold tracking-tight text-white">
             {isEdit ? `Ubah Tempat: ${pin?.label}` : "Tambah Tempat Penting"}
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-white/85">
             Pilih label, ketuk lokasi di peta (atau pakai GPS), lalu lihat
             pratinjau profil risikonya sebelum menyimpan.
           </p>
@@ -726,16 +729,17 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
             type="button"
             variant="ghost"
             size="icon"
+            className="text-white hover:bg-white/15 hover:text-white"
             aria-label="Kembali ke peta lingkar"
             onClick={onBack}
           >
             <ArrowLeft className="size-5" />
           </Button>
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-foreground">
+            <h2 className="text-xl font-extrabold tracking-tight text-white">
               Bagikan Ringkasan Keluarga
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-white/85">
               Ringkasan kondisi keluarga siap kirim ke grup WhatsApp atau posko,
               tanpa menyertakan koordinat GPS mentah.
             </p>
@@ -746,6 +750,7 @@ export function CircleShareSummaryScreen({ onBack }: { onBack: () => void }) {
           type="button"
           variant="ghost"
           size="icon"
+          className="text-white hover:bg-white/15 hover:text-white"
           aria-label="Muat ulang ringkasan"
           disabled={loading}
           onClick={() => void loadShareText()}

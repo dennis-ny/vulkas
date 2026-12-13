@@ -473,6 +473,27 @@ export function createOperatorAgenciesRoutes(
     },
   );
 
+  router.delete("/:id", requireAdmin(), adminRateLimiter, async (c) => {
+    const id = c.req.param("id");
+    if (!AGENCY_ID_RE.test(id)) {
+      return c.json(
+        {
+          error: "VALIDATION_ERROR",
+          message: "Format ID instansi tidak valid.",
+        },
+        400,
+      );
+    }
+
+    const actor = c.get("operator")!;
+    const res = await store.deleteAgency(id, actor.id, new Date(now()));
+    if (!res.ok) {
+      return c.json({ error: res.error, message: res.message }, res.status);
+    }
+
+    return c.json({ deleted: res.deleted, agency: res.agency });
+  });
+
   return router;
 }
 

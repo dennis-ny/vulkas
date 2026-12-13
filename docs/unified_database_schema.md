@@ -145,7 +145,7 @@ model CitizenDevice {
   pushEndpoint       String?               @map("push_endpoint") @db.Text
   pushP256dh         String?               @map("push_p256dh")
   pushAuth           String?               @map("push_auth")
-  nearestVolcanoCode String?               @map("nearest_volcano_code") // Diisi bila jarak <= 30 km
+  nearestVolcanoCode String?               @map("nearest_volcano_code") // Diisi bila jarak <= 40 km
   lat                Float?
   lng                Float?
   accuracyM          Float?                @map("accuracy_m")

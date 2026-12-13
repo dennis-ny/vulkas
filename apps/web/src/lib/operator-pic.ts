@@ -1276,6 +1276,18 @@ export function updateOperatorAgency(
   );
 }
 
+export function deleteOperatorAgency(
+  agencyId: string,
+): Promise<PicApiResult<{ deleted: boolean; agency: PicAgencyItem }>> {
+  return requestPicJson<{ deleted: boolean; agency: PicAgencyItem }>(
+    `/api/operator/agencies/${encodeURIComponent(agencyId)}`,
+    {
+      method: "DELETE",
+    },
+    "Gagal menghapus instansi PIC.",
+  );
+}
+
 export function fetchOperatorUsers(): Promise<
   PicApiResult<{ users: OperatorAccountItem[] }>
 > {

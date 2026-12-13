@@ -352,12 +352,14 @@ describe("PIC-03: Workload, Agencies, System Status, CSV/WA Export, & Public Fee
     });
     expect(foreignOriginRes.status).toBe(403);
 
-    // Tidak ada route DELETE /api/operator/agencies/:id
+    // Route DELETE /api/operator/agencies/:id (khusus admin)
     const delRes = await app.request("/api/operator/agencies/pic-polri", {
       method: "DELETE",
       headers: { Origin: TEST_ORIGIN, Cookie: adminCookie },
     });
-    expect(delRes.status).toBe(404);
+    expect(delRes.status).toBe(200);
+    const delBody = (await delRes.json()) as { deleted: boolean };
+    expect(typeof delBody.deleted).toBe("boolean");
   });
 
   it("GET /api/operator/workload menghitung active_count, critical_or_high_count, dan over_capacity hanya untuk is_current=1", async () => {

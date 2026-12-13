@@ -35,7 +35,6 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
     "@types/react": "^19.1.2",
-    "@types/react-dom": "^19.1.2",
-    "@vite-pwa/astro": "^1.0.0"
+    "@types/react-dom": "^19.1.2"
   }
 }

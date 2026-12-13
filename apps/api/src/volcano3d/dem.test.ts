@@ -23,4 +23,3 @@ describe("DEM proxy validation & Indonesia bbox", () => {
     expect(() => validateDemParams("10", "511", "340.png")).toThrow();
   });
 });
-

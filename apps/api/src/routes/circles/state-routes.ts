@@ -58,13 +58,6 @@ const checkinBodySchema = z.discriminatedUnion("type", [
       pin_id: idParamSchema,
     })
     .strict(),
-  z
-    .object({
-      type: z.literal("with_member"),
-      member_id: idParamSchema,
-      with_member_id: idParamSchema,
-    })
-    .strict(),
 ]);
 
 const safetyStatusBodySchema = z
@@ -485,7 +478,7 @@ export function registerCircleStateRoutes(
     },
   );
 
-  // ── POST /api/circles/checkin (gps | pin | with_member) ──────────────
+  // ── POST /api/circles/checkin (gps | pin) ────────────────────────────
   router.post(
     "/checkin",
     zValidator("json", checkinBodySchema, validationError),
@@ -535,78 +528,31 @@ export function registerCircleStateRoutes(
         return c.body(null, 204);
       }
 
-      if (body.type === "pin") {
-        const pin = await stateStore.getFixedPin(
-          auth.member.circleId,
-          body.pin_id,
-        );
-        if (!pin) {
-          return c.json(
-            { error: "NOT_FOUND", message: "Titik tetap tidak ditemukan." },
-            404,
-          );
-        }
-
-        await stateStore.upsertMemberLocation({
-          circleId: auth.member.circleId,
-          memberId: auth.member.id,
-          source: "pin",
-          lat: pin.lat,
-          lng: pin.lng,
-          accuracyM: null,
-          pinId: pin.id,
-          withMemberId: null,
-          reportedBy: auth.member.id,
-          recordedAt: nowDate,
-        });
-        await ensureGeohazardWithTimeout(geohazardCache, pin.lat, pin.lng);
-        return c.body(null, 204);
-      }
-
-      // type === 'with_member'
-      if (body.with_member_id !== auth.member.id) {
-        return c.json(
-          {
-            error: "VALIDATION_ERROR",
-            message:
-              "Nilai with_member_id harus sama dengan anggota pelapor saat ini.",
-          },
-          400,
-        );
-      }
-      if (body.member_id === auth.member.id) {
-        return c.json(
-          {
-            error: "VALIDATION_ERROR",
-            message: "Pilih anggota lain untuk ditandai bersama Anda.",
-          },
-          400,
-        );
-      }
-
-      const exists = await stateStore.memberExistsInCircle(
+      // body.type === "pin"
+      const pin = await stateStore.getFixedPin(
         auth.member.circleId,
-        body.member_id,
+        body.pin_id,
       );
-      if (!exists) {
+      if (!pin) {
         return c.json(
-          { error: "NOT_FOUND", message: "Anggota tidak ditemukan." },
+          { error: "NOT_FOUND", message: "Titik tetap tidak ditemukan." },
           404,
         );
       }
 
       await stateStore.upsertMemberLocation({
         circleId: auth.member.circleId,
-        memberId: body.member_id,
-        source: "with_member",
-        lat: null,
-        lng: null,
+        memberId: auth.member.id,
+        source: "pin",
+        lat: pin.lat,
+        lng: pin.lng,
         accuracyM: null,
-        pinId: null,
-        withMemberId: auth.member.id,
+        pinId: pin.id,
+        withMemberId: null,
         reportedBy: auth.member.id,
         recordedAt: nowDate,
       });
+      await ensureGeohazardWithTimeout(geohazardCache, pin.lat, pin.lng);
       return c.body(null, 204);
     },
   );
