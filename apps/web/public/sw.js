@@ -51,12 +51,13 @@ self.addEventListener("fetch", (event) => {
   // Hanya layani same-origin
   if (url.origin !== self.location.origin) return;
 
-  // ATURAN MUTLAK: Jangan pernah cache `/api/*` atau endpoint dev Vite HMR
+  // ATURAN MUTLAK: Jangan pernah cache `/api/*`, berkas `.apk`, atau endpoint dev Vite HMR
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/@") ||
     url.pathname.startsWith("/node_modules/") ||
-    url.pathname.startsWith("/src/")
+    url.pathname.startsWith("/src/") ||
+    url.pathname.endsWith(".apk")
   ) {
     return;
   }

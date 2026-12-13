@@ -29,3 +29,4 @@ mobile/android/
 *.keystore
 *.jks
 *.apk
+!apps/web/public/vulkas.apk

@@ -1,4 +1,5 @@
 import {
+  ApkDownloadButton,
   AttributionFooter,
   type DataSourceMode,
   DrillWarningRibbon,
@@ -223,13 +224,16 @@ export function CitizenPortalShell({
               </div>
             </a>
 
-            <a
-              href="/operator"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
-            >
-              <Shield className="size-3.5 text-primary" aria-hidden="true" />
-              <span>Dashboard Pusdalops</span>
-            </a>
+            <div className="flex items-center gap-2">
+              <ApkDownloadButton />
+              <a
+                href="/operator"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+              >
+                <Shield className="size-3.5 text-primary" aria-hidden="true" />
+                <span>Dashboard Pusdalops</span>
+              </a>
+            </div>
           </div>
         </header>
       )}

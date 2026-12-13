@@ -1,7 +1,7 @@
 import type { VulnerabilityCategory } from "@vulkas/shared";
 import { Loader2, MapPin, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import type { DataSourceMode } from "@/components/shared";
+import { ApkDownloadButton, type DataSourceMode } from "@/components/shared";
 import {
   Badge,
   Button,
@@ -172,9 +172,12 @@ export function CitizenOnboardingScreen({
                   className="h-7 w-auto object-contain"
                 />
               </span>
-              <Badge variant="accent" className="px-3 py-1 text-xs">
-                Tanpa Daftar Akun
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <ApkDownloadButton />
+                <Badge variant="accent" className="px-3 py-1 text-xs">
+                  Tanpa Daftar Akun
+                </Badge>
+              </div>
             </div>
             <DialogTitle>Deteksi Risiko Gunung Api di Sekitar Anda</DialogTitle>
             <DialogDescription>

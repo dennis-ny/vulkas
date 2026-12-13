@@ -1,3 +1,4 @@
+import { ApkDownloadButton } from "@/components/shared";
 import type { CircleMemberStateDto } from "@/lib/circle-api";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
 import { createOsmStyle } from "@/lib/osm-style";
@@ -581,6 +582,7 @@ export function CitizenMyRiskMap({
               className="hidden h-6 w-auto select-none object-contain md:block"
             />
           </span>
+          <ApkDownloadButton compact />
         </div>
 
         <div className="flex items-center gap-2">
