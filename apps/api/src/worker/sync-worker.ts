@@ -3,6 +3,7 @@ import {
   type DataMode,
   type SourcesMetadata,
 } from "@vulkas/shared";
+import { createLiveSyncDataProvider } from "./live-provider";
 import type { LlmClient } from "../llm";
 import {
   formatStatusSince,
@@ -39,7 +40,7 @@ export const PIC_INTERVALS_MS = {
   purge: 24 * 60 * 60_000, // J8: 24 jam
 } as const;
 
-export const DEFAULT_MIN_CALL_DELAY_MS = 3_500;
+export const DEFAULT_MIN_CALL_DELAY_MS = 5_000;
 export const DEFAULT_STALE_FAIL_THRESHOLD = 2;
 
 export type SyncActivityEvent =
@@ -132,6 +133,7 @@ export interface MagmaSyncWorker {
   seedIfEmpty(): Promise<{ seeded: boolean; results: SyncJobResult[] }>;
   getStaleSources(): Promise<SyncJobName[]>;
   buildSources(modeOverride?: DataMode): Promise<SourcesMetadata>;
+  startSync(): Promise<void>;
   start(): Promise<void>;
   stop(): void;
 }
@@ -199,7 +201,7 @@ export function createMagmaSyncWorker(
   options: SyncWorkerOptions = {},
 ): MagmaSyncWorker {
   const storage = options.storage ?? createPrismaSyncStorage();
-  const provider = options.provider ?? createPostmanSyncDataProvider();
+  const provider = options.provider ?? createLiveSyncDataProvider();
   const extractor = options.extractor;
   const llmClient = options.llmClient;
   const minCallDelayMs = Math.max(
@@ -300,6 +302,10 @@ export function createMagmaSyncWorker(
       }
 
       const { processed, eventsEmitted } = await handler(attemptDate);
+
+      if ((job === "var" || job === "volcano_list") && processed === 0) {
+        throw new Error(`Tidak ada data valid untuk ${job}`);
+      }
 
       const successState: SyncStateRecord = {
         job,
@@ -745,22 +751,28 @@ export function createMagmaSyncWorker(
     };
   }
 
-  async function start(): Promise<void> {
+  async function startSync(): Promise<void> {
     stop();
-    await seedIfEmpty();
-    await processProposals();
 
     const jobs: SyncJobName[] = [
       "volcano_list",
       "var",
       "ven",
-      "vona",
       "ground_movement",
       "earthquake",
+      "vona",
     ];
+    async function sync(job: SyncJobName) {
+      try {
+        await runJob(job);
+      } catch {
+        logger.error(`[worker] status sinkronisasi ${job} gagal disimpan`);
+      }
+    }
     for (const job of jobs) {
+      await sync(job);
       const handle = setInterval(() => {
-        void runJob(job);
+        void sync(job);
       }, SYNC_INTERVALS_MS[job]);
       if (typeof handle.unref === "function") {
         handle.unref();
@@ -768,9 +780,20 @@ export function createMagmaSyncWorker(
       timers.push(handle);
     }
 
+    const refresh = () => refreshCurrentFlags().catch(() => {
+      logger.error("[worker] pembaruan status rekomendasi gagal");
+    });
+    await refresh();
+    const timer = setInterval(refresh, PIC_INTERVALS_MS.refresh_current);
+    timer.unref?.();
+    timers.push(timer);
+  }
+
+  async function start(): Promise<void> {
+    await startSync();
+    await processProposals();
     const maintenanceJobs: Array<[() => Promise<unknown>, number]> = [
       [processProposals, PIC_INTERVALS_MS.process_proposals],
-      [refreshCurrentFlags, PIC_INTERVALS_MS.refresh_current],
       [purgeRetention, PIC_INTERVALS_MS.purge],
     ];
     for (const [fn, intervalMs] of maintenanceJobs) {
@@ -806,6 +829,7 @@ export function createMagmaSyncWorker(
     seedIfEmpty,
     getStaleSources,
     buildSources,
+    startSync,
     start,
     stop,
   };
