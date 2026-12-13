@@ -161,6 +161,11 @@ export interface CitizenRoutesOptions {
   locationRateLimitMs?: number;
   riskBuilder?: typeof buildCitizenRiskProfile;
   vapidConfig?: VapidConfig | null | (() => VapidConfig | null);
+  onLocationChanged?: (event: {
+    deviceId: string;
+    volcanoCode: string | null;
+    inHazardZone: boolean;
+  }) => void | Promise<void>;
   onPinUpdated?: (event: {
     volcanoCode: string;
     deviceId: string;
@@ -239,13 +244,17 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
     }
 
     const nowDate = new Date(now());
+    const rawEmergency = device.nearestVolcanoCode
+      ? await store.getActiveEmergencyForVolcano(
+          device.nearestVolcanoCode,
+          device.id,
+          nowDate,
+        )
+      : null;
+    const inHazardZone = device.insidePrimaryZone || device.inSectorWarning;
     const activeEmergency =
-      (device.nearestVolcanoCode
-        ? await store.getActiveEmergencyForVolcano(
-            device.nearestVolcanoCode,
-            device.id,
-            nowDate,
-          )
+      (rawEmergency && (inHazardZone || rawEmergency.my_state !== null)
+        ? rawEmergency
         : null) ??
       (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
       null;
@@ -394,6 +403,10 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
           ? riskProfile.volcano.code
           : null;
 
+      const inHazardZone =
+        riskProfile.exclusion.inside_primary_zone ||
+        riskProfile.exclusion.in_sector_warning;
+
       await store.updateDeviceLocation(device.id, {
         nearestVolcanoCode: nearestCode,
         lat,
@@ -409,13 +422,24 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         lastSeenAt: nowDate,
       });
 
+      if (options.onLocationChanged) {
+        await options.onLocationChanged({
+          deviceId: device.id,
+          volcanoCode: nearestCode,
+          inHazardZone,
+        });
+      }
+
+      const rawEmergency = nearestCode
+        ? await store.getActiveEmergencyForVolcano(
+            nearestCode,
+            device.id,
+            nowDate,
+          )
+        : null;
       let activeEmergency =
-        (nearestCode
-          ? await store.getActiveEmergencyForVolcano(
-              nearestCode,
-              device.id,
-              nowDate,
-            )
+        (rawEmergency && (inHazardZone || rawEmergency.my_state !== null)
+          ? rawEmergency
           : null) ??
         (await store.getActiveBroadcastDrill?.(device.id, nowDate)) ??
         null;
@@ -544,6 +568,15 @@ export function createCitizenRoutes(options: CitizenRoutesOptions = {}) {
         });
         if (updatedDevice) {
           device = updatedDevice;
+        }
+        if (options.onLocationChanged) {
+          await options.onLocationChanged({
+            deviceId: device.id,
+            volcanoCode: nearestCode,
+            inHazardZone:
+              rp.exclusion.inside_primary_zone ||
+              rp.exclusion.in_sector_warning,
+          });
         }
       }
 

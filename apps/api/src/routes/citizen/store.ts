@@ -145,6 +145,12 @@ export interface CitizenStore {
   deleteDevice(id: string): Promise<void>;
 
   listVolcanoesWithRecommendations(): Promise<VolcanoCacheRecord[]>;
+  getVolcanoSummary?(volcanoCode: string): Promise<{
+    code: string;
+    name: string;
+    statusLevel: number;
+    statusLabel: string;
+  } | null>;
   getGeohazardPayload(gridKey: string): Promise<Record<string, unknown> | null>;
   getActiveEmergencyForVolcano(
     volcanoCode: string,
@@ -256,13 +262,14 @@ export function createPrismaCitizenStore(
     },
 
     async listPushSubscribersByVolcano(volcanoCode) {
+      // Hanya kirim notifikasi ke perangkat yang berada di dalam radius larangan atau sektor bahaya (aliran lava/awan panas)
       const rows = await db.citizenDevice.findMany({
         where: {
           nearestVolcanoCode: volcanoCode,
           pushEndpoint: { not: null },
           pushP256dh: { not: null },
           pushAuth: { not: null },
-          OR: [{ distanceKm: null }, { distanceKm: { lte: 40 } }],
+          OR: [{ insidePrimaryZone: true }, { inSectorWarning: true }],
         },
         select: {
           id: true,
@@ -376,6 +383,19 @@ export function createPrismaCitizenStore(
             : null,
         };
       });
+    },
+
+    async getVolcanoSummary(volcanoCode) {
+      const row = await db.volcano.findUnique({
+        where: { code: volcanoCode },
+        select: {
+          code: true,
+          name: true,
+          statusLevel: true,
+          statusLabel: true,
+        },
+      });
+      return row ?? null;
     },
 
     async getGeohazardPayload(gridKey) {
@@ -668,7 +688,7 @@ export function createMemoryCitizenStore(options?: {
       for (const device of devices.values()) {
         if (
           device.nearestVolcanoCode === volcanoCode &&
-          (device.distanceKm === null || device.distanceKm <= 40) &&
+          (device.insidePrimaryZone || device.inSectorWarning) &&
           device.pushEndpoint &&
           device.pushP256dh &&
           device.pushAuth
@@ -712,6 +732,18 @@ export function createMemoryCitizenStore(options?: {
 
     async listVolcanoesWithRecommendations() {
       return Array.from(volcanoes.values());
+    },
+
+    async getVolcanoSummary(volcanoCode) {
+      const v = volcanoes.get(volcanoCode);
+      return v
+        ? {
+            code: v.code,
+            name: v.name,
+            statusLevel: v.statusLevel,
+            statusLabel: v.statusLabel,
+          }
+        : null;
     },
 
     async getGeohazardPayload(gridKey) {
