@@ -11,7 +11,6 @@ import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui";
 import type { CircleMemberStateDto } from "@/lib/circle-api";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
 import {
@@ -470,40 +469,6 @@ export function CitizenMyRiskMap({
           >
             <Settings className="size-5" aria-hidden="true" />
           </button>
-
-          <button
-            type="button"
-            onClick={onRefreshGps}
-            disabled={refreshingGps}
-            aria-label={
-              hasGps
-                ? `GPS Aktif (${gpsAgeText}) — ketuk untuk memperbarui lokasi`
-                : "Lokasi belum aktif — ketuk untuk mengaktifkan GPS"
-            }
-            title={
-              hasGps
-                ? `GPS Aktif • ${gpsAgeText} (klik untuk perbarui)`
-                : "Lokasi Belum Aktif (klik untuk aktifkan GPS)"
-            }
-            className="pointer-events-auto inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-accent bg-accent px-3 text-xs font-extrabold text-accent-foreground shadow-floating transition-transform hover:brightness-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70 md:h-auto md:px-3 md:py-1.5"
-          >
-            {refreshingGps ? (
-              <>
-                <Loader2 className="size-4 animate-spin md:size-3" aria-hidden="true" />
-                <span className="hidden md:inline">Memperbarui GPS...</span>
-              </>
-            ) : hasGps ? (
-              <>
-                <MapPin className="size-4 md:size-3" aria-hidden="true" />
-                <span className="hidden md:inline">GPS Aktif • {gpsAgeText}</span>
-              </>
-            ) : (
-              <>
-                <MapPinOff className="size-4 md:size-3" aria-hidden="true" />
-                <span className="hidden md:inline">Lokasi Belum Aktif</span>
-              </>
-            )}
-          </button>
         </div>
 
         <a
@@ -567,23 +532,38 @@ export function CitizenMyRiskMap({
           </a>
         </div>
 
-        {/* Tombol segarkan / pusatkan GPS (sejajar kanan di mobile, di atas legenda di desktop) */}
+        {/* Tombol GPS tunggal pintar (kanan bawah): dicoret + kuning saat mati, putih + biru saat aktif */}
         <div className="shrink-0 md:order-1">
           <button
             type="button"
             onClick={onRefreshGps}
             disabled={refreshingGps}
-            aria-label="Perbarui posisi GPS sekarang"
-            className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:size-11 ${
+            aria-label={
+              hasGps
+                ? `GPS Aktif (${gpsAgeText}) — ketuk untuk segarkan posisi`
+                : "GPS belum aktif — ketuk untuk menyalakan lokasi"
+            }
+            title={
+              hasGps
+                ? `GPS Aktif • ${gpsAgeText} (klik untuk segarkan)`
+                : "GPS belum aktif (klik untuk menyalakan)"
+            }
+            className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border shadow-md transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:size-11 ${
+              hasGps
+                ? "border-border bg-card text-primary hover:bg-muted"
+                : "border-accent bg-accent text-accent-foreground hover:brightness-95"
+            } ${
               fullScreen && bottomOffsetPct >= 72
                 ? "pointer-events-none md:pointer-events-auto"
                 : "pointer-events-auto"
             }`}
           >
             {refreshingGps ? (
-              <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+              <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+            ) : hasGps ? (
+              <LocateFixed className="size-5" aria-hidden="true" />
             ) : (
-              <LocateFixed className="size-5 text-primary" aria-hidden="true" />
+              <MapPinOff className="size-5" aria-hidden="true" />
             )}
           </button>
         </div>
