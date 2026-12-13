@@ -864,6 +864,7 @@ export function OperatorRadarView({
                 <AttributionFooter
                   updatedAt={updatedAt}
                   dataMode={dataMode}
+                  showPicDisclaimer={false}
                 />
               </div>
             </div>
@@ -1070,6 +1071,7 @@ export function OperatorRadarView({
             <AttributionFooter
               updatedAt={updatedAt}
               dataMode={dataMode}
+              showPicDisclaimer={false}
             />
           </DialogContent>
         </Dialog>

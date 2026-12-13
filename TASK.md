@@ -557,6 +557,14 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Hapus tab Rekomendasi di Portal Warga serta tab Disposisi PIC di Dashboard Pusdalops, termasuk layar dan klien API khusus kedua tab.
   - Login, administrasi akun operator, Radar Evakuasi, Lingkar Keluarga, Peta 3D, dan kontrak API rekomendasi tetap tersedia.
+- **Koreksi cakupan:** PIC-10 memulihkan Disposisi PIC di Dashboard Pusdalops. Penghapusan antarmuka berlaku untuk tab Rekomendasi Portal Warga.
+
+### - [x] PIC-10: Pulihkan Disposisi Rekomendasi di Dashboard Pusdalops
+- **Epic:** `epic:rekomendasi` | **Branch:** `fix/PIC-10-restore-operator-recommendations` | **Depends on:** `PIC-04, PIC-05, PIC-06, PIC-07, PIC-09`
+- **Referensi Dokumen:** `docs/rekomendasi/pic-dispatch-alur-aplikasi.md` (`S-02`–`S-11`), `docs/unified_api_contract.md`
+- **Kriteria Selesai (Acceptance Criteria):**
+  - Pulihkan tab Disposisi Rekomendasi & PIC dan seluruh alur operator beserta pembatasan sesi dan peran yang sudah ada.
+  - Portal Warga tetap memiliki tab Risiko Saya, Lingkar Keluarga, dan Peta 3D. Tautan Portal Publik dari halaman login menuju beranda.
 
 ---
 

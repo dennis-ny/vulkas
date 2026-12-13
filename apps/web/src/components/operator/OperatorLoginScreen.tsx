@@ -47,9 +47,9 @@ const LOGIN_SLIDES: readonly LoginSlide[] = [
   {
     image: "/login/slide-2.jpeg",
     alt: "Lanskap pegunungan vulkanik dan lembah permukiman Indonesia saat senja",
-    title: "Radar Evakuasi",
+    title: "Radar Evakuasi & Disposisi PIC",
     description:
-      "Pantau radius rekomendasi resmi dan laporan bantuan dari warga, termasuk kelompok rentan.",
+      "Koordinasi cepat radius larangan, prioritas kelompok rentan, dan pembagian tugas lintas instansi.",
   },
   {
     image: "/login/slide-3.jpeg",
