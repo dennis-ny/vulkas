@@ -1,3 +1,4 @@
+import type { SourcesMetadata } from "@vulkas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DataSourceMode } from "@/components/shared";
 import { Toaster, toast } from "@/components/ui";
@@ -339,6 +340,15 @@ export function OperatorPortalApp({
     }
   }
 
+  const handleUnauthorized = useCallback(() => {
+    setOperator(null);
+  }, []);
+
+  const handleSourcesChange = useCallback((sources: SourcesMetadata) => {
+    setUpdatedAt(sources.updated_at);
+    setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
+  }, []);
+
   if (!authChecked) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background px-4 text-sm font-semibold text-muted-foreground">
@@ -395,13 +405,8 @@ export function OperatorPortalApp({
     <OperatorPicView
       isAdmin={isAdmin}
       currentOperatorId={operator.id}
-      onUnauthorized={() => {
-        setOperator(null);
-      }}
-      onSourcesChange={(sources) => {
-        setUpdatedAt(sources.updated_at);
-        setDataMode(sources.mode === "LIVE API" ? "live" : "snapshot");
-      }}
+      onUnauthorized={handleUnauthorized}
+      onSourcesChange={handleSourcesChange}
       onMobileHideBottomNavChange={setMobileHideBottomNav}
       onMobileBadgeCountChange={setDisposisiBadgeCount}
       updatedAt={updatedAt}
@@ -464,9 +469,7 @@ export function OperatorPortalApp({
       <OperatorPicUsersView
         isAdmin={isAdmin}
         currentOperatorId={operator.id}
-        onUnauthorized={() => {
-          setOperator(null);
-        }}
+        onUnauthorized={handleUnauthorized}
       />
     ) : null;
 
