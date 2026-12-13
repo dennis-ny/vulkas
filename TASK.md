@@ -367,6 +367,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 
 ---
 
+- [x] Tindak lanjut RADAR-08 pada `fix/RADAR-08-operator-freshness`. Jaga konsistensi pilihan gunung dan tampilkan kesegaran koneksi/data Radar.
+
 ### - [x] RADAR-09: Sesuaikan header, peringatan peta, dan warna panel operator
 - **Epic:** `epic:radar-evakuasi` | **Branch:** `feat/RADAR-09-operator-dashboard-polish` | **Depends on:** `RADAR-08, PIC-10`
 - **Referensi Dokumen:** `docs/design_system_magma_geohazard_google_stitch.md`, `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`R-01`, `R-03`)

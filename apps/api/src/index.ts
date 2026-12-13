@@ -1,4 +1,5 @@
 import { app } from "./app";
+import { getSseBroadcastHub } from "./events";
 import { createLlmClient } from "./llm";
 import {
   attachCircleEmergencyListener,
@@ -30,6 +31,20 @@ if (enableMagmaSync || enableProposalWorker) {
   });
 
   if (enableMagmaSync) {
+    const hub = getSseBroadcastHub();
+    worker.onEvent((event) => {
+      if (event.type === "new_ven") {
+        hub.broadcastToOperators("volcano_level_changed", {
+          volcano_code: event.volcanoCode,
+          reason: "new_ven",
+        });
+      } else if (event.type === "volcano_status_escalated" || event.type === "volcano_status_lowered") {
+        hub.broadcastToOperators("volcano_level_changed", {
+          volcano_code: event.volcanoCode,
+          reason: "level_changed",
+        });
+      }
+    });
     attachCircleEmergencyListener(worker);
     console.log("[worker] MAGMA sync worker aktif (MAGMA_SYNC_WORKER=true)");
     void worker.start().catch((err) => {

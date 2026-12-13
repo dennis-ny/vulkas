@@ -83,8 +83,11 @@ export function OperatorPortalApp({
   const [selectedVolcanoCode, setSelectedVolcanoCode] = useState<string>(
     DEFAULT_VOLCANO_CODE,
   );
-  const [radarData, setRadarData] =
+  const [loadedRadarData, setRadarData] =
     useState<OperatorVolcanoRadarResponse | null>(null);
+  const radarData = loadedRadarData?.volcano.code === selectedVolcanoCode ? loadedRadarData : null;
+  const [radarReceivedAt, setRadarReceivedAt] = useState<number | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [drillModalOpen, setDrillModalOpen] = useState(false);
@@ -101,7 +104,9 @@ export function OperatorPortalApp({
   const isMobile = useOperatorMobileViewport();
 
   const selectedCodeRef = useRef(selectedVolcanoCode);
-  selectedCodeRef.current = selectedVolcanoCode;
+  const radarRequestRef = useRef(0);
+  const overviewRequestRef = useRef(0);
+  const refreshRadarAfterOverviewRef = useRef(false);
   const hasAutoSelectedRef = useRef(false);
 
   // Periksa sesi operator aktif saat mount
@@ -130,10 +135,12 @@ export function OperatorPortalApp({
   }, [authChecked, operator]);
 
   const loadVolcanoRadar = useCallback(async (code: string) => {
-    if (!code) return;
+    if (!code || code !== selectedCodeRef.current) return;
+    const request = ++radarRequestRef.current;
     setLoading(true);
     try {
       const res = await fetchOperatorRadarVolcano(code);
+      if (request !== radarRequestRef.current || code !== selectedCodeRef.current) return;
       if (!res.ok) {
         if (res.status === 401) {
           setOperator(null);
@@ -144,18 +151,22 @@ export function OperatorPortalApp({
       }
       setErrorMessage(null);
       setRadarData(res.data);
+      setRadarReceivedAt(Date.now());
       setUpdatedAt(res.data.sources.updated_at);
       setDataMode(res.data.sources.mode === "LIVE API" ? "live" : "snapshot");
     } finally {
-      setLoading(false);
+      if (request === radarRequestRef.current) setLoading(false);
     }
   }, []);
 
   const loadOverviewAndSelected = useCallback(
-    async (preferredCode?: string) => {
-      setLoading(true);
+    async (refreshRadar = true) => {
+      const request = ++overviewRequestRef.current;
+      if (refreshRadar) refreshRadarAfterOverviewRef.current = true;
+      setOverviewLoading(true);
       try {
         const res = await fetchAllVolcanoSelectorOptions();
+        if (request !== overviewRequestRef.current) return;
         if (res.unauthorized) {
           setOperator(null);
           return;
@@ -174,22 +185,25 @@ export function OperatorPortalApp({
           );
         }
 
-        let targetCode = preferredCode ?? selectedCodeRef.current;
-        if (!hasAutoSelectedRef.current && !preferredCode) {
+        let targetCode = selectedCodeRef.current;
+        const initialSelection = !hasAutoSelectedRef.current;
+        if (!hasAutoSelectedRef.current) {
           hasAutoSelectedRef.current = true;
           const topCritical =
             res.overview?.critical_volcanoes[0]?.code ??
             res.options[0]?.code ??
             DEFAULT_VOLCANO_CODE;
           targetCode = topCritical;
+          selectedCodeRef.current = targetCode;
           setSelectedVolcanoCode(targetCode);
         }
 
-        if (targetCode) {
+        if (refreshRadarAfterOverviewRef.current || initialSelection) {
+          refreshRadarAfterOverviewRef.current = false;
           await loadVolcanoRadar(targetCode);
         }
       } finally {
-        setLoading(false);
+        if (request === overviewRequestRef.current) setOverviewLoading(false);
       }
     },
     [loadVolcanoRadar],
@@ -204,7 +218,11 @@ export function OperatorPortalApp({
   // Muat ulang detail radar ketika user memilih gunung lain
   const handleSelectVolcano = useCallback(
     (code: string) => {
+      hasAutoSelectedRef.current = true;
+      if (selectedCodeRef.current !== code) setRadarData(null);
+      selectedCodeRef.current = code;
       setSelectedVolcanoCode(code);
+      setErrorMessage(null);
       void loadVolcanoRadar(code);
     },
     [loadVolcanoRadar],
@@ -227,6 +245,7 @@ export function OperatorPortalApp({
 
     const handleOpen = () => {
       setSseConnected(true);
+      void loadOverviewAndSelected();
     };
 
     const handleError = () => {
@@ -239,20 +258,13 @@ export function OperatorPortalApp({
       if (!parsed.volcanoCode || parsed.volcanoCode === selectedCodeRef.current) {
         void loadVolcanoRadar(selectedCodeRef.current);
       }
-      void fetchAllVolcanoSelectorOptions().then((res) => {
-        if (!res.unauthorized && !res.errorMessage) {
-          setOverview(res.overview);
-          setVolcanoOptions(res.options);
-        }
-      });
+      void loadOverviewAndSelected(false);
     };
 
     const handleDrillChanged = (event: MessageEvent<string>) => {
       const parsed = parseOperatorSseEvent("drill_changed", event.data);
       if (!parsed || parsed.kind !== "drill_changed") return;
-      void loadOverviewAndSelected(
-        parsed.volcanoCode ?? selectedCodeRef.current,
-      );
+      void loadOverviewAndSelected();
       toast.info(
         parsed.action === "started"
           ? `Simulasi Drill Level IV dimulai di G. ${parsed.volcanoCode ?? ""}.`
@@ -263,7 +275,7 @@ export function OperatorPortalApp({
     const handleVolcanoChanged = (event: MessageEvent<string>) => {
       const parsed = parseOperatorSseEvent("volcano_level_changed", event.data);
       if (!parsed) return;
-      void loadOverviewAndSelected(selectedCodeRef.current);
+      void loadOverviewAndSelected();
     };
 
     source.addEventListener("open", handleOpen);
@@ -282,6 +294,14 @@ export function OperatorPortalApp({
       source.close();
     };
   }, [operatorId, loadVolcanoRadar, loadOverviewAndSelected]);
+
+  useEffect(() => {
+    if (!operatorId || sseConnected) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void loadOverviewAndSelected();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [operatorId, sseConnected, loadOverviewAndSelected]);
 
   // Hitung-mundur pita simulasi Drill (detik)
   const activeDrill =
@@ -308,7 +328,7 @@ export function OperatorPortalApp({
     if (Number.isFinite(expMs)) {
       const delay = Math.max(500, expMs - Date.now() + 1_000);
       expireRefreshTimer = setTimeout(() => {
-        void loadOverviewAndSelected(selectedCodeRef.current);
+        void loadOverviewAndSelected();
       }, delay);
     }
 
@@ -326,7 +346,7 @@ export function OperatorPortalApp({
       return;
     }
     toast.success("Simulasi latihan evakuasi telah dihentikan.");
-    await loadOverviewAndSelected(selectedVolcanoCode);
+    await loadOverviewAndSelected();
   }
 
   async function handleLogout() {
@@ -385,19 +405,20 @@ export function OperatorPortalApp({
       volcanoOptions={volcanoOptions}
       selectedVolcanoCode={selectedVolcanoCode}
       radarData={radarData}
-      loading={loading}
+      loading={loading || overviewLoading}
       errorMessage={errorMessage}
       sseConnected={sseConnected}
+      radarReceivedAt={radarData ? radarReceivedAt : null}
       onSelectVolcano={handleSelectVolcano}
       onOpen3dTab={(code) => {
-        setSelectedVolcanoCode(code);
+        handleSelectVolcano(code);
         handleTabChange("pantauan-3d");
       }}
-      onRefresh={() => void loadOverviewAndSelected(selectedVolcanoCode)}
+      onRefresh={() => void loadOverviewAndSelected()}
       canManageDrill={isAdmin}
       onOpenDrillModal={() => setDrillModalOpen(true)}
-      updatedAt={updatedAt}
-      dataMode={dataMode}
+      updatedAt={radarData?.sources.updated_at ?? null}
+      dataMode={radarData?.sources.mode === "LIVE API" ? "live" : "snapshot"}
     />
   );
 
@@ -526,15 +547,15 @@ export function OperatorPortalApp({
           volcanoes={volcanoOptions}
           defaultVolcanoCode={selectedVolcanoCode}
           onDrillStarted={(code) => {
-            setSelectedVolcanoCode(code);
+            handleSelectVolcano(code);
             toast.success(
               `Simulasi Drill Level IV aktif untuk gunung ${code}.`,
             );
-            void loadOverviewAndSelected(code);
+            void loadOverviewAndSelected();
           }}
           onDrillStopped={(code) => {
             toast.success(`Simulasi Drill untuk gunung ${code} dihentikan.`);
-            void loadOverviewAndSelected(code);
+            void loadOverviewAndSelected();
           }}
         />
       )}

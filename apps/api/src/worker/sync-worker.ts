@@ -53,6 +53,7 @@ export type SyncActivityEvent =
       isLevelIV: boolean;
       detectedAt: Date;
     }
+  | { type: "volcano_status_lowered"; volcanoCode: string; detectedAt: Date }
   | {
       type: "new_ven";
       venId: string;
@@ -469,8 +470,17 @@ export function createMagmaSyncWorker(
         if (
           hadExistingData &&
           prevLevel !== undefined &&
-          mapped.statusLevel > prevLevel
+          mapped.statusLevel !== prevLevel
         ) {
+          if (mapped.statusLevel < prevLevel) {
+            await emitEvent({
+              type: "volcano_status_lowered",
+              volcanoCode: mapped.code,
+              detectedAt: new Date(now()),
+            });
+            eventsEmitted += 1;
+            continue;
+          }
           await emitEvent({
             type: "volcano_status_escalated",
             volcanoCode: mapped.code,
