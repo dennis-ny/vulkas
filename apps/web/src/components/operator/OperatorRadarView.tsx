@@ -419,6 +419,8 @@ radarData?.summary.vulnerable_count_24h ?? "—";
           {radarData && (
             <OperatorRadarMap
               radarData={radarData}
+              volcanoOptions={volcanoOptions}
+              onSelectVolcano={onSelectVolcano}
               pins={filteredPins}
               selectedPinTag={selectedPinTag}
               onSelectPin={(tag) => {
@@ -1551,6 +1553,8 @@ radarData?.summary.vulnerable_count_24h ?? "—";
           {radarData && (
             <OperatorRadarMap
               radarData={radarData}
+              volcanoOptions={volcanoOptions}
+              onSelectVolcano={onSelectVolcano}
               pins={filteredPins}
               selectedPinTag={selectedPinTag}
               hoveredPinTag={hoveredPinTag}
