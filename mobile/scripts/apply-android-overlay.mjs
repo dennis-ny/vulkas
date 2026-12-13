@@ -47,6 +47,23 @@ fs.copyFileSync(
   path.join(pkgDir, "VulkasFirebaseMessagingService.kt"),
 );
 
+// 2b. Salin seluruh resource ikon launcher, ikon notifikasi (ic_stat_vulkas), & splash VULKAS
+const overlayResDir = path.join(overlayDir, "res");
+const targetResDir = path.join(appMainDir, "res");
+if (fs.existsSync(overlayResDir)) {
+  // Bersihkan vector drawable bawaan Android Studio agar selalu memakai ikon VULKAS
+  const staleResFiles = [
+    path.join(targetResDir, "drawable-v24", "ic_launcher_foreground.xml"),
+    path.join(targetResDir, "drawable", "ic_launcher_background.xml"),
+  ];
+  for (const staleFile of staleResFiles) {
+    if (fs.existsSync(staleFile)) {
+      fs.unlinkSync(staleFile);
+    }
+  }
+  fs.cpSync(overlayResDir, targetResDir, { recursive: true, force: true });
+}
+
 // 3. Patch mobile/android/build.gradle untuk plugin Kotlin & Google Services
 const rootGradlePath = path.join(androidDir, "build.gradle");
 if (fs.existsSync(rootGradlePath)) {

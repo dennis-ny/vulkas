@@ -4,11 +4,12 @@
   "private": true,
   "description": "VULKAS Android APK wrapper (Capacitor + FCM Full-Screen Intent) — terpisah dari Bun workspace",
   "scripts": {
+    "icons:generate": "node scripts/generate-icons.mjs",
     "cap:add:android": "npx cap add android && node scripts/apply-android-overlay.mjs",
     "cap:overlay": "node scripts/apply-android-overlay.mjs",
     "cap:sync": "npx cap sync android",
-    "build:debug": "npx cap sync android && cd android && ./gradlew assembleDebug",
-    "build:release": "npx cap sync android && cd android && ./gradlew assembleRelease"
+    "build:debug": "node scripts/apply-android-overlay.mjs && npx cap sync android && cd android && ./gradlew assembleDebug",
+    "build:release": "node scripts/apply-android-overlay.mjs && npx cap sync android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^7.2.0",
