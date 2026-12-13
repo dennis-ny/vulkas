@@ -102,4 +102,4 @@ Untuk data kebencanaan, pertahankan atribusi **Sumber: MAGMA Indonesia, PVMBG**,
 
 ## Pemeliharaan panduan
 
-Saat mengubah perilaku, perbarui halaman modul, contoh input dan skenario regresi dalam perubahan yang sama. Cocokkan [kontrak API](../unified_api_contract.md), [skema](../unified_database_schema.md), [desain](../design_system_magma_geohazard_google_stitch.md) serta [daftar pekerjaan](../../TASK.md). Jika ada perbedaan, catat perilaku aktual dan ajukan keputusan desain secara terpisah.
+Saat mengubah perilaku, perbarui halaman modul, contoh input dan skenario regresi dalam perubahan yang sama. Cocokkan [kontrak API](../unified_api_contract.md), [skema](../unified_database_schema.md), dan [desain](../design_system_magma_geohazard_google_stitch.md). Jika ada perbedaan, catat perilaku aktual dan ajukan keputusan desain secara terpisah.

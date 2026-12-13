@@ -143,6 +143,17 @@ Seluruh stack dijalankan di dalam container menggunakan [`compose.yaml`](compose
 
 ---
 
+### Konfigurasi AI & Database (Kemudahan Development & Alternatif Open-Source)
+
+Untuk mempercepat proses pengembangan dan pengujian fitur tanpa mengorbankan portabilitas ke infrastruktur terbuka (*open-source*), stack **VULKAS** dirancang *modular* dengan konfigurasi lingkungan sebagai berikut:
+
+| Komponen | Dipakai Saat Development | Alasan Pemilihan | Alternatif Open-Source (Drop-In via `.env`) |
+| :--- | :--- | :--- | :--- |
+| **Layanan AI / LLM** | **Gemini AI** *(proprietary, endpoint OpenAI-compatible)* | Mempermudah dan mempercepat pengembangan serta uji coba ekstraksi zona spasial rekomendasi & usulan PIC tanpa perlu menyiapkan GPU lokal. | Dapat langsung diganti ke LLM lokal *open-source* seperti **Llama** (mis. `llama3.2` atau `qwen2.5:7b` melalui **Ollama / vLLM**) cukup lewat `LLM_BASE_URL` & `LLM_MODEL`, atau berjalan 100% dengan parser heuristik lokal jika `LLM_BASE_URL` dikosongkan. |
+| **Basis Data** | **Neon Database** *(serverless PostgreSQL)* | Mempermudah kolaborasi pengembangan antar anggota tim dengan database terkelola yang langsung siap pakai. | Dapat langsung dialternatifkan ke **PostgreSQL** *open-source* mandiri (mis. PostgreSQL 16 lokal/container) karena Prisma memakai `provider = "postgresql"` standar — cukup ubah `DATABASE_URL` & `DIRECT_URL` di `.env` tanpa mengubah skema. |
+
+---
+
 ### Indeks Dokumentasi Kode (`docs/dokumentasi-kode`)
 
 Seluruh dokumentasi teknis arsitektur, alur kode, skema basis data, integrasi layanan eksternal, hingga panduan pemeliharaan telah disusun terpusat di direktori **[`docs/dokumentasi-kode/`](docs/dokumentasi-kode/README.md)** yang mencakup **49 topik dalam 10 bagian**.
@@ -166,4 +177,3 @@ Silakan buka **[Indeks Utama Dokumentasi Kode (`docs/dokumentasi-kode/README.md`
 - **Cara Menjalankan Proyek (Podman / Docker):** [`docs/dokumentasi-kode/01-fondasi/instalasi.md`](docs/dokumentasi-kode/01-fondasi/instalasi.md)
 - **Kontrak API Terpadu:** [`docs/unified_api_contract.md`](docs/unified_api_contract.md)
 - **Skema Database Terpadu:** [`docs/unified_database_schema.md`](docs/unified_database_schema.md)
-- **Panduan Kepatuhan & Aturan Agent Proyek:** [`AGENTS.md`](AGENTS.md)
