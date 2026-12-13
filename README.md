@@ -30,13 +30,9 @@
 
 Aplikasi tersedia melalui **Web App** (desktop & mobile) serta **Aplikasi Android (`vulkas.apk`)** yang dapat langsung diunduh dari tombol **Download APK** di bagian atas halaman web untuk memperoleh dukungan notifikasi darurat di perangkat mobile.
 
-> **Slot Media Utama (Demo Keseluruhan Aplikasi)**  
-> _Tambahkan video demo utama (mis. `docs/media/demo-utama-vulkas.mp4` atau tautan video YouTube/GitHub release) pada area ini sebelum pengumpulan._
->
-> ```markdown
-> <!-- Ganti dengan video atau GIF demo keseluruhan saat file media siap -->
-> <!-- https://github.com/user-attachments/assets/<id-video-demo-utama> -->
-> ```
+> **Video Demo Keseluruhan Aplikasi (Mobile & Web)**  
+> Tonton 2 video demonstrasi lengkap penggunaan **VULKAS** pada versi **Mobile (Android APK)** dan **Web (Desktop & Portal Operator)** melalui folder Google Drive publik berikut:  
+> 👉 **[Buka Folder Video Demo VULKAS (Google Drive)](https://drive.google.com/drive/folders/1-UE4nVSxYAyZQdBohgSJqXZ97KxYpuEg?usp=drive_link)** — berisi **2 video demo (`Mobile` & `Web`)**.
 
 ---
 
@@ -51,9 +47,7 @@ Membantu warga mengenali posisi mereka terhadap kawah dan zona rekomendasi resmi
 
 > **Media Fitur · Risiko Saya & Alarm Darurat**
 >
-> | Gambar Tampilan | Video Demo Alur |
-> | :--- | :--- |
-> | _Placeholder gambar peta Risiko Saya & Alarm Level IV (`docs/media/01-risiko-saya.png`)_ | _Placeholder video simulasi alarm warga (`docs/media/01-alarm-evakuasi.mp4`)_ |
+> ![Tampilan Risiko Saya VULKAS](docs/media/01-risiko-saya.jpg)
 
 ---
 
@@ -68,9 +62,7 @@ Memastikan anggota keluarga dapat saling memantau posisi dan keselamatan di seki
 
 > **Media Fitur · Lingkar Aman Keluarga**
 >
-> | Gambar Tampilan | Video Demo Alur |
-> | :--- | :--- |
-> | _Placeholder gambar peta Lingkar Keluarga (`docs/media/02-lingkar-keluarga.png`)_ | _Placeholder video check-in & gabung lingkar (`docs/media/02-lingkar-keluarga.mp4`)_ |
+> ![Tampilan Lingkar Aman Keluarga VULKAS](docs/media/02-lingkar-keluarga.jpg)
 
 ---
 
@@ -84,9 +76,7 @@ Portal kerja khusus petugas Pusdalops / BPBD (`/operator`, wajib login) untuk me
 
 > **Media Fitur · Dashboard Pusdalops (Radar & PIC)**
 >
-> | Gambar Tampilan | Video Demo Alur |
-> | :--- | :--- |
-> | _Placeholder gambar Radar Evakuasi & Antrean PIC (`docs/media/03-dashboard-operator.png`)_ | _Placeholder video operator kelola drill & disposisi PIC (`docs/media/03-dashboard-operator.mp4`)_ |
+> ![Tampilan Dashboard Pusdalops VULKAS](docs/media/03-dashboard-operator.jpg)
 
 ---
 
@@ -101,9 +91,7 @@ Visualisasi topografi lereng nyata gunung api aktif Indonesia dalam format 3D in
 
 > **Media Fitur · Peta & Simulasi Gunung Api 3D**
 >
-> | Gambar Tampilan | Video Demo Alur |
-> | :--- | :--- |
-> | _Placeholder gambar kontur 3D & kolom abu (`docs/media/04-peta-3d.png`)_ | _Placeholder video simulasi edukasi 3D Semeru (`docs/media/04-simulasi-3d.mp4`)_ |
+> ![Tampilan Peta dan Simulasi Gunung Api 3D VULKAS](docs/media/04-peta-3d.jpg)
 
 ---
 
