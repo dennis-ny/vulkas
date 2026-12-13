@@ -655,7 +655,7 @@ export function Volcano3dPage() {
               <Select value={selectedCode} onValueChange={setSelectedCode}>
                 <SelectTrigger
                   id="volcano-select"
-                  className="h-9 w-full max-w-[115px] rounded-full border border-accent bg-accent px-3 text-[11px] font-bold text-ink shadow-floating focus-visible:border-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none"
+                  className="h-9 w-full max-w-[115px] rounded-full border border-accent bg-accent px-3 text-[11px] font-bold text-ink shadow-floating focus-visible:border-primary sm:h-10 sm:max-w-[200px] sm:px-3.5 sm:text-xs md:max-w-none [&_svg]:!text-ink"
                 >
                   {selectedVolcano ? (
                     <span className="truncate">
