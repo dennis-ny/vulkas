@@ -36,6 +36,7 @@ export interface CircleMapCanvasProps {
   fitOnLoad?: boolean;
   onViewportChange?: (lat: number, lng: number, zoom: number) => void;
   onSelectMember?: (member: CircleMemberStateDto) => void;
+  onSelectSummit?: (code: string, name: string, point?: { x: number; y: number }) => void;
   onMapClick?: (lat: number, lng: number) => void;
   heightClass?: string;
   /** Mode peta layar penuh tanpa border/radius kotak. */
@@ -107,17 +108,26 @@ function createSummitIcon() {
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-function makeSummitEl(name: string, statusLabel: string): HTMLElement {
+function makeSummitEl(name: string, statusLabel: string, onSelect?: () => void): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "flex flex-col items-center pointer-events-none select-none";
   const pill = document.createElement("div");
   pill.className =
     "mb-1 whitespace-nowrap rounded-full border border-[#0F0B2C]/15 bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F0B2C] shadow";
   pill.textContent = `G. ${name} • ${statusLabel}`;
-  const tri = document.createElement("div");
+  const tri = document.createElement(onSelect ? "button" : "div");
   tri.className =
     "flex size-6 items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] text-[10px] font-bold text-[#FED41E] shadow-md";
   tri.textContent = "▲";
+  if (tri instanceof HTMLButtonElement && onSelect) {
+    tri.type = "button";
+    tri.classList.add("pointer-events-auto", "cursor-pointer");
+    tri.setAttribute("aria-label", `Lihat informasi G. ${name}`);
+    tri.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onSelect();
+    });
+  }
   wrap.appendChild(pill);
   wrap.appendChild(tri);
   return wrap;
@@ -204,6 +214,7 @@ export function CircleMapCanvas({
   onViewportChange,
   onSelectMember,
   onMapClick,
+  onSelectSummit,
   heightClass = "h-[340px] sm:h-[400px]",
   fullBleed = false,
   focusMemberId = null,
@@ -221,6 +232,8 @@ export function CircleMapCanvas({
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const onViewportChangeRef = useRef(onViewportChange);
   onViewportChangeRef.current = onViewportChange;
+  const onSelectSummitRef = useRef(onSelectSummit);
+  onSelectSummitRef.current = onSelectSummit;
   const onMapClickRef = useRef(onMapClick);
   onMapClickRef.current = onMapClick;
   const onSelectMemberRef = useRef(onSelectMember);
@@ -228,6 +241,7 @@ export function CircleMapCanvas({
   const bottomPaddingRef = useRef(bottomPaddingPx);
   bottomPaddingRef.current = bottomPaddingPx;
 
+  const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
 
   const getCameraPadding = useCallback(() => {
@@ -345,6 +359,20 @@ export function CircleMapCanvas({
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
+          map.addSource("circle-user-to-volcano-line", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "circle-user-to-volcano-line-layer",
+            type: "line",
+            source: "circle-user-to-volcano-line",
+            paint: {
+              "line-color": "#303CEC",
+              "line-width": 2.5,
+              "line-dasharray": [2, 2],
+            },
+          });
           map.addLayer({
             id: "circle-radius-fill",
             type: "fill",
@@ -384,6 +412,24 @@ export function CircleMapCanvas({
               label.setLngLat([lng!, lat!]).setText(`G. ${summit.properties.name}`).addTo(map);
             });
             map.on("mouseleave", "circle-summits", () => label.remove());
+            if (onSelectSummitRef.current) {
+              map.on("mouseenter", "circle-summits", () => {
+                map.getCanvas().style.cursor = "pointer";
+              });
+              map.on("mouseleave", "circle-summits", () => {
+                map.getCanvas().style.cursor = "";
+              });
+              map.on("click", "circle-summits", (event) => {
+                const summit = event.features?.[0]?.properties;
+                if (typeof summit?.code === "string" && typeof summit.name === "string") {
+                  label.remove();
+                  onSelectSummitRef.current?.(summit.code, summit.name, {
+                    x: event.point.x,
+                    y: event.point.y,
+                  });
+                }
+              });
+            }
           }
         });
 
@@ -399,6 +445,7 @@ export function CircleMapCanvas({
         }
 
         mapRef.current = map;
+        setMapReady(true);
       })
       .catch(() => {
         if (!cancelled) setMapError(true);
@@ -473,7 +520,11 @@ export function CircleMapCanvas({
 
         if (volcano) {
           const mk = new ml.Marker({
-            element: makeSummitEl(volcano.name, volcano.status_label),
+            element: makeSummitEl(
+              volcano.name,
+              volcano.status_label,
+              onSelectSummitRef.current ? () => onSelectSummitRef.current?.(volcano.code, volcano.name) : undefined,
+            ),
             anchor: "bottom",
           })
             .setLngLat([volcano.lng, volcano.lat])
@@ -533,11 +584,57 @@ export function CircleMapCanvas({
           }
         }
 
-        // Jalankan fitBounds otomatis hanya sekali saat inisialisasi awal
+        const selfMember =
+          members.find(
+            (m) =>
+              m.is_self &&
+              typeof m.location?.lat === "number" &&
+              typeof m.location?.lng === "number",
+          ) ??
+          members.find(
+            (m) =>
+              typeof m.location?.lat === "number" &&
+              typeof m.location?.lng === "number",
+          );
+
+        const lineSource = map.getSource("circle-user-to-volcano-line") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        if (lineSource) {
+          lineSource.setData(
+            selfMember?.location && volcano
+              ? {
+                  type: "FeatureCollection",
+                  features: [
+                    {
+                      type: "Feature",
+                      properties: {},
+                      geometry: {
+                        type: "LineString",
+                        coordinates: [
+                          [selfMember.location.lng, selfMember.location.lat],
+                          [volcano.lng, volcano.lat],
+                        ],
+                      },
+                    },
+                  ],
+                }
+              : { type: "FeatureCollection", features: [] },
+          );
+        }
+
+        // Jalankan pemusatan otomatis hanya sekali saat inisialisasi awal
         // agar polling 30 detik & geseran bottom sheet tidak menyentak viewport pengguna.
         if (fitOnLoad && !initialFitDoneRef.current && pointsCount > 0) {
           const padding = getCameraPadding();
-          if (pointsCount >= 2) {
+          if (selfMember?.location) {
+            map.flyTo({
+              center: [selfMember.location.lng, selfMember.location.lat],
+              zoom: volcano ? 11 : 12,
+              padding,
+              duration: 400,
+            });
+          } else if (pointsCount >= 2) {
             map.fitBounds(bounds, {
               padding,
               maxZoom: 13,
@@ -563,11 +660,11 @@ export function CircleMapCanvas({
       }
     }
 
-    void sync();
+    if (mapReady) void sync();
     return () => {
       cancelled = true;
     };
-  }, [volcano, catalogSummits, members, fixedPins, pickedPoint, fitOnLoad, interactivePick, getCameraPadding]);
+  }, [mapReady, volcano, catalogSummits, members, fixedPins, pickedPoint, fitOnLoad, interactivePick, getCameraPadding]);
 
   // Efek kamera terpisah khusus ketika anggota difokuskan (mis. saat S-08 dibuka)
   useEffect(() => {

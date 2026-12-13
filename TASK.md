@@ -343,6 +343,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Peta menampilkan atribusi `© OpenStreetMap contributors` & footer atribusi MAGMA, serta seluruh teks risiko menampilkan fakta terukur tanpa vonis *"Zona Aman"*.
 
+- [x] Tindak lanjut RADAR-06 pada `feat/RADAR-06-my-risk-volcano-catalog`. Tampilkan seluruh katalog puncak di peta utama Risiko Saya.
+
 ### - [x] RADAR-07: [Radar-UI Warga] Layar Alarm Darurat Penuh Level IV, Sirene, & Konfirmasi Anti-Basi (`W-03` & `W-04`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #80 | **Branch:** `feat/RADAR-07-citizen-emergency-alarm-ui` | **Depends on:** `RADAR-02, RADAR-06`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-03`, `W-04`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`
@@ -767,3 +769,5 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Izinkan operator memasang/menghapus pin lokasi Posko Pengungsian / Titik Kumpul di luar zona bahaya pada peta Radar Evakuasi dan mengunduh/menyalin daftar koordinat titik warga *Butuh Bantuan* yang sedang disaring.
 - **Kriteria Selesai (Acceptance Criteria):**
   - Operator dapat menambahkan pin posko di peta dan mengekspor daftar koordinat warga prioritas dengan sanitasi CSV yang aman.
+
+- [x] Tindak lanjut RADAR-06/CIRCLE-05 pada `feat/RADAR-06-my-risk-volcano-catalog`. Ketuk puncak untuk melihat informasi gunung, kembali ke gunung terdekat melalui GPS, dan popup informasi yang sama di Lingkar Keluarga.

@@ -2,7 +2,7 @@ import { haversineKm } from "@vulkas/shared";
 import { type ComponentProps, useEffect, useState } from "react";
 import { formatDateId } from "@/lib/circle-api";
 import { fetchVolcanoMapDetail, type VolcanoMapDetail } from "@/lib/radar-map-geo";
-import { useCircleVolcanoCatalog } from "./useCircleVolcanoCatalog";
+import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
 import { CircleMapCanvas } from "./CircleMapCanvas";
 
 type Props = Omit<ComponentProps<typeof CircleMapCanvas>, "volcano"> & {
@@ -18,7 +18,7 @@ export function CirclePointPickerMap({
   ...props
 }: Props) {
   const [initialFocus] = useState(Boolean(contextVolcanoCode || props.pickedPoint));
-  const { summits, catalogUpdatedAt } = useCircleVolcanoCatalog(
+  const { summits, catalogUpdatedAt } = useVolcanoCatalog(
     showAllSummits || !(contextVolcanoCode || pointVolcanoCode),
   );
   const [viewport, setViewport] = useState<{ lat: number; lng: number; zoom: number }>();

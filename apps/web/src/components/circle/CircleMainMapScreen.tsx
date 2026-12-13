@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { VolcanoSummitInfo } from "@/components/shared/VolcanoSummitInfo";
 import { AttributionFooter, VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -29,6 +30,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from "@/components/ui";
 import {
   buildCircleBanners,
@@ -50,7 +56,7 @@ import {
   type CircleSheetSnap,
 } from "./CircleBottomSheet";
 import { CircleMapCanvas } from "./CircleMapCanvas";
-import { useCircleVolcanoCatalog } from "./useCircleVolcanoCatalog";
+import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
 
 export interface CircleMainMapScreenProps {
   state: CircleStateResponse;
@@ -223,7 +229,27 @@ export function CircleMainMapScreen({
   ];
   const targetVolcanoCode =
     state.emergency.volcano_code ?? profiles.find((profile) => profile?.volcano)?.volcano?.code;
-  const { summits } = useCircleVolcanoCatalog();
+  const [selectedSummit, setSelectedSummit] = useState<{
+    code: string;
+    name: string;
+    point?: { x: number; y: number };
+  } | null>(null);
+  const [summitResult, setSummitResult] = useState<{ code: string; detail: VolcanoMapDetail | null } | null>(null);
+  useEffect(() => {
+    if (!selectedSummit) return;
+    let active = true;
+    const { code } = selectedSummit;
+    void fetchVolcanoMapDetail(code).then((detail) => {
+      if (active) setSummitResult({ code, detail });
+    });
+    return () => { active = false; };
+  }, [selectedSummit]);
+
+  const myLocation = state.members.find((member) => member.is_me)?.location;
+  const summitLocation = typeof myLocation?.lat === "number" && typeof myLocation.lng === "number"
+    ? { lat: myLocation.lat, lng: myLocation.lng }
+    : null;
+  const { summits } = useVolcanoCatalog();
   const volcanoDetail = loadedVolcano?.code === targetVolcanoCode ? loadedVolcano : null;
   const relatedProfile = profiles.find((profile) => profile?.volcano?.code === targetVolcanoCode)?.volcano;
   const primaryRecommendation = profiles.find(
@@ -346,6 +372,10 @@ export function CircleMainMapScreen({
         <CircleMapCanvas
           volcano={volcanoDetail}
           catalogSummits={summits}
+          onSelectSummit={(code, name, point) => {
+            setSummitResult(null);
+            setSelectedSummit({ code, name, point });
+          }}
           members={state.members}
           fixedPins={state.fixed_pins}
           onSelectMember={onSelectMember}
@@ -977,6 +1007,50 @@ export function CircleMainMapScreen({
           </div>
         )}
       </CircleBottomSheet>
+      {selectedSummit && (
+        <>
+          <div
+            className="fixed inset-0 z-30"
+            aria-hidden="true"
+            onClick={() => setSelectedSummit(null)}
+          />
+          <div
+            role="dialog"
+            aria-label={`Informasi Gunung ${selectedSummit.name}`}
+            className="fixed z-40 w-[min(320px,calc(100vw-2rem))] shadow-2xl"
+            style={
+              selectedSummit.point
+                ? {
+                    left: `${selectedSummit.point.x}px`,
+                    top: `${selectedSummit.point.y}px`,
+                    transform: "translate(-50%, calc(-100% - 14px))",
+                  }
+                : {
+                    left: "50%",
+                    top: "50%",
+                    transform: "translate(-50%, -50%)",
+                  }
+            }
+          >
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Tutup informasi gunung"
+                onClick={() => setSelectedSummit(null)}
+                className="absolute top-3 right-3 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white transition-colors hover:bg-white/25"
+              >
+                ✕
+              </button>
+              <VolcanoSummitInfo
+                name={selectedSummit.name}
+                detail={summitResult?.code === selectedSummit.code ? summitResult.detail : null}
+                loading={summitResult?.code !== selectedSummit.code}
+                location={summitLocation}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

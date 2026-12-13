@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchVolcano3dList, type Volcano3dItem } from "@/lib/volcano3d-api";
 
-export function useCircleVolcanoCatalog(enabled = true) {
+export function useVolcanoCatalog(enabled = true) {
   const [summits, setSummits] = useState<Volcano3dItem[]>([]);
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<string | null>(null);
 
