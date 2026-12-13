@@ -36,6 +36,13 @@ const {
   <body class={bodyClass}>
     <slot />
     <script is:inline>
+      if (
+        window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === "function" &&
+        window.Capacitor.isNativePlatform()
+      ) {
+        document.documentElement.classList.add("capacitor-native");
+      }
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {

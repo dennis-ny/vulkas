@@ -212,3 +212,22 @@
     letter-spacing: -0.02em;
   }
 }
+
+/* Khusus di dalam Capacitor Android APK: nonaktifkan seleksi teks agar terasa native */
+.capacitor-native,
+.capacitor-native * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.capacitor-native input,
+.capacitor-native textarea,
+.capacitor-native [contenteditable="true"],
+.capacitor-native .select-text,
+.capacitor-native .select-text * {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
