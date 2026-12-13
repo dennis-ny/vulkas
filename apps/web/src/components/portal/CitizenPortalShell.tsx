@@ -170,7 +170,7 @@ export function CitizenPortalShell({
   updatedAt,
   drillActive = false,
   drillVolcanoName,
-  fullBleedTabs = ["keluarga"],
+  fullBleedTabs = ["keluarga", "peta-3d"],
 }: CitizenPortalShellProps) {
   const [internalTab, setInternalTab] = useState<CitizenTabId>(initialTab);
   const currentTab = activeTab ?? internalTab;
@@ -238,7 +238,7 @@ export function CitizenPortalShell({
       <main
         className={cn(
           isFullBleed
-            ? "relative min-h-0 w-full flex-1 overflow-y-auto"
+            ? "map-area relative min-h-0 w-full flex-1 overflow-hidden"
             : "mx-auto w-full max-w-5xl flex-1 px-4 py-6",
         )}
       >
@@ -255,7 +255,7 @@ export function CitizenPortalShell({
         />
       )}
 
-      {/* Floating Pill Bottom Navigation Bar (4 tab: Risiko Saya, Lingkar Keluarga, Peta 3D, Rekomendasi) */}
+      {/* Floating Pill Bottom Navigation Bar (posisi sama di semua tab) */}
       <nav
         aria-label="Navigasi Portal Warga"
         className="pointer-events-none fixed inset-x-0 bottom-4 z-40 px-3"
@@ -263,7 +263,7 @@ export function CitizenPortalShell({
         <div
           role="tablist"
           aria-label="Menu Portal Warga"
-          className="pointer-events-auto mx-auto grid max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)]"
+          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none"
         >
           {CITIZEN_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -276,15 +276,19 @@ export function CitizenPortalShell({
                 aria-selected={isActive}
                 onClick={() => handleSelect(tab.id)}
                 className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs",
+                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:flex-row min-[900px]:gap-1.5 min-[900px]:px-4 min-[900px]:py-2.5 min-[900px]:text-xs",
                   isActive
                     ? "bg-ink text-white"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span className="truncate sm:hidden">{tab.shortLabel}</span>
-                <span className="hidden truncate sm:inline">{tab.label}</span>
+                <span className="lbl-short whitespace-nowrap min-[900px]:hidden">
+                  {tab.shortLabel}
+                </span>
+                <span className="lbl-full hidden whitespace-nowrap min-[900px]:inline">
+                  {tab.label}
+                </span>
               </button>
             );
           })}

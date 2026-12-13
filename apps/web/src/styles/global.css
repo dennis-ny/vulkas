@@ -95,6 +95,33 @@
   -webkit-backdrop-filter: none !important;
 }
 
+.theme-3d-navy .maplibregl-ctrl-top-right {
+  top: auto;
+  bottom: 12px;
+  right: 12px;
+  max-width: calc(100% - 24px);
+}
+
+@media (min-width: 1024px) {
+  .theme-3d-navy.panel-open .maplibregl-ctrl-top-right {
+    right: 384px;
+  }
+}
+
+.theme-3d-navy .maplibregl-ctrl-group {
+  display: none;
+}
+
+.theme-3d-navy .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
+  display: none;
+}
+
+.theme-3d-navy .maplibregl-ctrl-attrib.maplibregl-compact:hover .maplibregl-ctrl-attrib-inner,
+.theme-3d-navy .maplibregl-ctrl-attrib.maplibregl-compact:focus-within .maplibregl-ctrl-attrib-inner,
+.theme-3d-navy .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  display: block;
+}
+
 .maplibregl-canvas-container.dragging {
   cursor: grabbing !important;
 }

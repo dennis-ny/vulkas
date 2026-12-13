@@ -353,11 +353,11 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Bar 4 Tab Pos Pengamatan */}
+      {/* Bar Tab Pos Pengamatan (Biru Tua & Kuning sesuai Design System) */}
       <div
         role="tablist"
         aria-label="Pantau pos pengamatan"
-        className="grid grid-cols-4 gap-1 rounded-full border border-[#2a2456] bg-[#0f0b2c] p-1"
+        className="grid grid-cols-3 gap-1 rounded-full border border-white/15 bg-card p-1"
       >
         {TABS.map((t) => {
           const Icon = t.icon;
@@ -370,12 +370,14 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
               role="tab"
               aria-selected={selected}
               aria-controls={`tab-${t.id}`}
+              tabIndex={t.id === "seismik" ? -1 : 0}
               onClick={() => setActiveTab(t.id)}
               className={cn(
                 "flex cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-bold transition-colors",
+                t.id === "seismik" && "hidden",
                 selected
-                  ? "bg-[#fed41e] text-[#0f0b2c]"
-                  : "text-[#b6b3cc] hover:text-white",
+                  ? "bg-accent text-ink"
+                  : "text-white/80 hover:text-white",
               )}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -385,48 +387,36 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
         })}
       </div>
 
-      {/* TAB 1: INFO */}
+      {/* TAB 1: INFO (tanpa duplikasi badge level, nama gunung, & blok rekomendasi sesuai relayout 3.9 & 4) */}
       {activeTab === "info" && (
         <div id="tab-info" role="tabpanel" className="space-y-3">
-          <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
-            <CardHeader className="pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <VolcanoLevelBadge
-                  level={activeLevel}
-                  label={volcano.level_label}
-                />
-                <span className="rounded-full bg-[#18133d] px-2.5 py-1 text-[11px] font-bold text-[#b6b3cc]">
-                  {volcano.code}
-                </span>
-              </div>
-              <CardTitle className="mt-2 text-xl text-white">
-                G. {volcano.name}
-              </CardTitle>
-              <p className="text-xs text-[#b6b3cc]">
+          <Card className="border border-border bg-background text-white">
+            <CardHeader className="pb-2">
+              <p className="text-xs font-semibold text-muted-foreground">
                 {volcano.regency}
                 {volcano.province ? `, ${volcano.province}` : ""}
               </p>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-2 pt-0 text-xs">
-              <div className="rounded-2xl bg-[#18133d] p-2.5">
-                <span className="block text-[10px] uppercase text-[#b6b3cc]">
+              <div className="rounded-2xl bg-card p-2.5">
+                <span className="block text-[10px] uppercase text-muted-foreground">
                   Elevasi Puncak
                 </span>
                 <strong className="text-sm font-extrabold text-white">
                   {volcano.elevation.toLocaleString("id-ID")} mdpl
                 </strong>
               </div>
-              <div className="rounded-2xl bg-[#18133d] p-2.5">
-                <span className="block text-[10px] uppercase text-[#b6b3cc]">
+              <div className="rounded-2xl bg-card p-2.5">
+                <span className="block text-[10px] uppercase text-muted-foreground">
                   Berlaku Sejak
                 </span>
                 <strong className="text-sm font-extrabold text-white">
                   {volcano.since_date ?? "—"}
                 </strong>
               </div>
-              <div className="col-span-2 flex items-center gap-2 rounded-2xl bg-[#18133d] px-3 py-2 text-[11px] text-[#b6b3cc]">
+              <div className="col-span-2 flex items-center gap-2 rounded-2xl bg-card px-3 py-2 text-[11px] text-muted-foreground">
                 <Compass
-                  className="size-3.5 text-[#fed41e]"
+                  className="size-3.5 text-accent"
                   aria-hidden="true"
                 />
                 <span>
@@ -434,38 +424,16 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                   {volcano.tz})
                 </span>
               </div>
-            </CardContent>
-          </Card>
 
-          {/* Zona Terdeteksi + Rekomendasi Original MAGMA */}
-          <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
-            <CardHeader className="pb-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-sm text-white">
-                  Rekomendasi Resmi PVMBG
-                </CardTitle>
-                {detail?.rekomendasi.engine && (
-                  <span className="rounded-full bg-[#18133d] px-2 py-0.5 text-[10px] font-semibold text-[#b6b3cc]">
-                    {detail.rekomendasi.engine}
-                  </span>
-                )}
-              </div>
-              {detail?.rekomendasi.report_date && (
-                <p className="text-[11px] text-[#b6b3cc]">
-                  Laporan tanggal {detail.rekomendasi.report_date}
-                </p>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-3 pt-0 text-xs">
               {loadingDetail ? (
-                <div className="flex items-center gap-2 py-2 text-[#b6b3cc]">
-                  <Loader2 className="size-4 animate-spin text-[#fed41e]" />
-                  <span>Memuat rekomendasi resmi…</span>
+                <div className="col-span-2 flex items-center gap-2 pt-1 text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin text-accent" />
+                  <span>Memuat detail gunung…</span>
                 </div>
               ) : !detail ? (
-                <div className="space-y-2">
-                  <p className="text-[#b6b3cc]">
-                    Data detail gunung belum berhasil dimuat.
+                <div className="col-span-2 flex items-center justify-between gap-2 pt-1">
+                  <p className="text-muted-foreground">
+                    Data detail gunung belum dimuat.
                   </p>
                   <Button
                     type="button"
@@ -477,67 +445,9 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                     Coba lagi
                   </Button>
                 </div>
-              ) : (
-                <>
-                  {detail.rekomendasi.hazards.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {detail.rekomendasi.hazards.map((tag) => (
-                        <Badge
-                          key={tag}
-                          variant="alert-soft"
-                          className="bg-[#f2994a]/20 text-[#fed41e]"
-                        >
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
+              ) : null}
 
-                  {detail.rekomendasi.zones.length > 0 && (
-                    <div className="space-y-1.5 rounded-2xl bg-[#18133d] p-2.5 text-[11px]">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#b6b3cc]">
-                        Zona Divisualisasikan di Peta 3D
-                      </p>
-                      <ul className="space-y-1.5">
-                        {detail.rekomendasi.zones.map((z, idx) => (
-                          <li key={idx} className="leading-snug">
-                            <span
-                              className={cn(
-                                "mr-1.5 inline-block size-2 rounded-full",
-                                z.type === "circle"
-                                  ? "bg-[#f65a4b]"
-                                  : "bg-[#f2994a]",
-                              )}
-                            />
-                            <strong className="text-white">
-                              {z.type === "circle"
-                                ? `Radius ${fmtZoneRadius(z.radius_km)}`
-                                : `Sektor ${(z.directions ?? []).join(", ")} ${fmtZoneRadius(z.radius_km)}`}
-                            </strong>
-                            {z.snippet && (
-                              <span className="block pl-3.5 text-[10px] italic text-[#b6b3cc]">
-                                &ldquo;{z.snippet}&rdquo;
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <div>
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#b6b3cc]">
-                      Teks Original MAGMA (Utuh)
-                    </p>
-                    <p className="whitespace-pre-line leading-relaxed text-[#e7ecf2]">
-                      {detail.rekomendasi.text ||
-                        "Belum ada teks rekomendasi pada laporan terbaru."}
-                    </p>
-                  </div>
-                </>
-              )}
-
-              <p className="border-t border-[#2a2456] pt-2 text-[10px] text-[#b6b3cc]">
+              <p className="col-span-2 border-t border-border pt-2 text-[10px] text-muted-foreground">
                 Sumber: {OFFICIAL_ATTRIBUTION.provider} ·{" "}
                 {OFFICIAL_ATTRIBUTION.disclaimer}
               </p>
@@ -546,28 +456,28 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
 
           {/* Ringkasan VAR Terbaru */}
           {detail?.var_latest && (
-            <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
+            <Card className="border border-border bg-background text-white">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm text-white">
                   Pengamatan VAR Terbaru
                 </CardTitle>
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   {detail.var_latest.time_label}
                   {detail.var_latest.author
                     ? ` · ${detail.var_latest.author}`
                     : ""}
                 </p>
               </CardHeader>
-              <CardContent className="space-y-2 pt-0 text-[11px] text-[#e7ecf2]">
+              <CardContent className="space-y-2 pt-0 text-[11px] text-foreground/90">
                 {detail.var_latest.visual && (
                   <div>
-                    <span className="font-bold text-[#fed41e]">Visual: </span>
+                    <span className="font-bold text-accent">Visual: </span>
                     <span>{detail.var_latest.visual}</span>
                   </div>
                 )}
                 {detail.var_latest.climatology && (
                   <div>
-                    <span className="font-bold text-[#fed41e]">
+                    <span className="font-bold text-accent">
                       Klimatologi:{" "}
                     </span>
                     <span>{detail.var_latest.climatology}</span>
@@ -575,8 +485,8 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                 )}
                 {detail.var_latest.seismic.length > 0 && (
                   <div>
-                    <span className="font-bold text-[#fed41e]">Kegempaan:</span>
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#b6b3cc]">
+                    <span className="font-bold text-accent">Kegempaan:</span>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                       {detail.var_latest.seismic.map((s, i) => (
                         <li key={i}>{s}</li>
                       ))}
@@ -589,7 +499,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
 
           {/* VONA Terakhir */}
           {detail?.vona_latest && (
-            <Card className="border border-[#2a2456] bg-[#0f0b2c] text-white">
+            <Card className="border border-border bg-background text-white">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-sm text-white">
@@ -601,11 +511,11 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                     </Badge>
                   )}
                 </div>
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   {detail.vona_latest.time_label}
                 </p>
               </CardHeader>
-              <CardContent className="pt-0 text-[11px] leading-relaxed text-[#e7ecf2]">
+              <CardContent className="pt-0 text-[11px] leading-relaxed text-foreground/90">
                 {detail.vona_latest.description || detail.vona_latest.summary}
               </CardContent>
             </Card>
@@ -642,13 +552,13 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
           </div>
 
           {visualState.loading ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0f0b2c] p-4 text-xs text-[#b6b3cc]">
-              <Loader2 className="size-4 animate-spin text-[#fed41e]" />
+            <div className="flex items-center gap-2 rounded-2xl bg-background p-4 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-accent" />
               <span>Memuat frame CCTV / Thermal…</span>
             </div>
           ) : visualState.error ? (
-            <Card className="border border-[#f65a4b]/50 bg-[#0f0b2c] p-4 text-xs text-white">
-              <p className="text-[#f65a4b]">{visualState.error}</p>
+            <Card className="border border-destructive/50 bg-background p-4 text-xs text-white">
+              <p className="text-destructive">{visualState.error}</p>
               <Button
                 type="button"
                 size="sm"
@@ -660,7 +570,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
               </Button>
             </Card>
           ) : !visualState.data || visualState.data.cameras.length === 0 ? (
-            <Card className="border border-[#2a2456] bg-[#0f0b2c] p-4 text-xs text-[#b6b3cc]">
+            <Card className="border border-border bg-background p-4 text-xs text-muted-foreground">
               Tidak ada kamera CCTV / Thermal tercatat untuk G. {volcano.name}.
             </Card>
           ) : (
@@ -670,7 +580,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                 return (
                   <Card
                     key={cam.id || cam.station}
-                    className="overflow-hidden border border-[#2a2456] bg-[#0f0b2c] text-white"
+                    className="overflow-hidden border border-border bg-background text-white"
                   >
                     {cam.image && (
                       <button
@@ -691,7 +601,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                           loading="lazy"
                           className="h-40 w-full object-cover transition-transform group-hover:scale-[1.02]"
                         />
-                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#0f0b2c]/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-bold text-white">
                           <Maximize2 className="size-3" aria-hidden="true" />
                           Perbesar
                         </span>
@@ -705,7 +615,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                         <span
                           className={cn(
                             "text-[10px]",
-                            age.isStale ? "text-[#f2994a]" : "text-[#b6b3cc]",
+                            age.isStale ? "text-alert" : "text-muted-foreground",
                           )}
                         >
                           {age.label}
@@ -723,7 +633,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
             </div>
           )}
 
-          <p className="text-[10px] text-[#b6b3cc]">
+          <p className="text-[10px] text-muted-foreground">
             Sumber: {OFFICIAL_ATTRIBUTION.provider}
             {visualState.meta?.mode ? ` · ${visualState.meta.mode}` : ""} ·{" "}
             {OFFICIAL_ATTRIBUTION.disclaimer}
@@ -735,13 +645,13 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
       {activeTab === "seismik" && (
         <div id="tab-seismik" role="tabpanel" className="space-y-3">
           {heliState.loading ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0f0b2c] p-4 text-xs text-[#b6b3cc]">
-              <Loader2 className="size-4 animate-spin text-[#fed41e]" />
+            <div className="flex items-center gap-2 rounded-2xl bg-background p-4 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-accent" />
               <span>Memuat stasiun seismik helicorder…</span>
             </div>
           ) : heliState.error ? (
-            <Card className="border border-[#f65a4b]/50 bg-[#0f0b2c] p-4 text-xs text-white">
-              <p className="text-[#f65a4b]">{heliState.error}</p>
+            <Card className="border border-destructive/50 bg-background p-4 text-xs text-white">
+              <p className="text-destructive">{heliState.error}</p>
               <Button
                 type="button"
                 size="sm"
@@ -753,7 +663,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
               </Button>
             </Card>
           ) : !heliState.data || heliState.data.stations.length === 0 ? (
-            <Card className="border border-[#2a2456] bg-[#0f0b2c] p-4 text-xs text-[#b6b3cc]">
+            <Card className="border border-border bg-background p-4 text-xs text-muted-foreground">
               Tidak ada stasiun seismik helicorder tercatat untuk G.{" "}
               {volcano.name}.
             </Card>
@@ -762,14 +672,14 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
               {heliState.data.stations.map((st) => (
                 <Card
                   key={st.scnl}
-                  className="overflow-hidden border border-[#2a2456] bg-[#0f0b2c] text-white"
+                  className="overflow-hidden border border-border bg-background text-white"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-[#2a2456] px-3 py-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-[11px]">
                     <div>
                       <strong className="font-mono text-white">
                         {st.scnl}
                       </strong>
-                      <span className="block text-[10px] text-[#b6b3cc]">
+                      <span className="block text-[10px] text-muted-foreground">
                         {st.station} · {st.channel} ({st.network})
                       </span>
                     </div>
@@ -802,7 +712,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
             </div>
           )}
 
-          <p className="text-[10px] text-[#b6b3cc]">
+          <p className="text-[10px] text-muted-foreground">
             Sumber: {OFFICIAL_ATTRIBUTION.provider}
             {heliState.meta?.mode ? ` · ${heliState.meta.mode}` : ""} ·{" "}
             {OFFICIAL_ATTRIBUTION.disclaimer}
@@ -814,13 +724,13 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
       {activeTab === "cuaca" && (
         <div id="tab-cuaca" role="tabpanel" className="space-y-3">
           {weatherState.loading ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#0f0b2c] p-4 text-xs text-[#b6b3cc]">
-              <Loader2 className="size-4 animate-spin text-[#fed41e]" />
+            <div className="flex items-center gap-2 rounded-2xl bg-background p-4 text-xs text-muted-foreground">
+              <Loader2 className="size-4 animate-spin text-accent" />
               <span>Memuat cuaca puncak Open-Meteo…</span>
             </div>
           ) : weatherState.error ? (
-            <Card className="border border-[#f65a4b]/50 bg-[#0f0b2c] p-4 text-xs text-white">
-              <p className="text-[#f65a4b]">{weatherState.error}</p>
+            <Card className="border border-destructive/50 bg-background p-4 text-xs text-white">
+              <p className="text-destructive">{weatherState.error}</p>
               <Button
                 type="button"
                 size="sm"
@@ -835,62 +745,62 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
             <>
               {/* 4 Kotak Metrik Cuaca Puncak */}
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-2xl border border-[#2a2456] bg-[#0f0b2c] p-3">
-                  <span className="flex items-center gap-1 text-[10px] uppercase text-[#b6b3cc]">
-                    <Thermometer className="size-3 text-[#fed41e]" />
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                    <Thermometer className="size-3 text-accent" />
                     Suhu Puncak
                   </span>
                   <strong className="mt-1 block text-lg font-extrabold text-white">
                     {weatherState.data.current.temperature_2m ?? "—"} °C
                   </strong>
-                  <span className="text-[10px] text-[#b6b3cc]">
+                  <span className="text-[10px] text-muted-foreground">
                     RH {weatherState.data.current.relative_humidity_2m ?? "—"}%
                     · {weatherState.data.elevation ?? volcano.elevation} m
                   </span>
                 </div>
 
-                <div className="rounded-2xl border border-[#2a2456] bg-[#0f0b2c] p-3">
-                  <span className="flex items-center gap-1 text-[10px] uppercase text-[#b6b3cc]">
-                    <CloudRain className="size-3 text-[#303cec]" />
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                    <CloudRain className="size-3 text-primary" />
                     Curah Hujan
                   </span>
                   <strong className="mt-1 block text-lg font-extrabold text-white">
                     {weatherState.data.current.precipitation ?? 0} mm/jam
                   </strong>
-                  <span className="text-[10px] text-[#b6b3cc]">
+                  <span className="text-[10px] text-muted-foreground">
                     Total 12 jam: {weatherSummary.totalRain12h.toFixed(1)} mm
                   </span>
                 </div>
 
-                <div className="rounded-2xl border border-[#2a2456] bg-[#0f0b2c] p-3">
-                  <span className="flex items-center gap-1 text-[10px] uppercase text-[#b6b3cc]">
-                    <Wind className="size-3 text-[#fed41e]" />
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                    <Wind className="size-3 text-accent" />
                     Angin 10 m
                   </span>
                   <strong className="mt-1 block text-base font-extrabold text-white">
                     {weatherState.data.current.wind_speed_10m ?? "—"} km/j
                   </strong>
-                  <span className="text-[10px] text-[#b6b3cc]">
+                  <span className="text-[10px] text-muted-foreground">
                     {fromDirLabel(weatherState.data.current.wind_direction_10m)}
                   </span>
                 </div>
 
-                <div className="rounded-2xl border border-[#2a2456] bg-[#0f0b2c] p-3">
-                  <span className="flex items-center gap-1 text-[10px] uppercase text-[#b6b3cc]">
-                    <Wind className="size-3 text-[#f2994a]" />
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                    <Wind className="size-3 text-alert" />
                     Angin 700 hPa (~3 km)
                   </span>
                   <strong className="mt-1 block text-base font-extrabold text-white">
                     {weatherSummary.first700?.wind_speed_700hPa ?? "—"} km/j
                   </strong>
-                  <span className="text-[10px] text-[#b6b3cc]">
+                  <span className="text-[10px] text-muted-foreground">
                     {blowToLabel(weatherSummary.first700?.wind_direction_700hPa)}
                   </span>
                 </div>
               </div>
 
               {/* Grafik Batang Hujan 12 Jam */}
-              <Card className="border border-[#2a2456] bg-[#0f0b2c] p-3 text-white">
+              <Card className="border border-border bg-background p-3 text-white">
                 <p className="mb-2 text-[11px] font-bold">
                   Prakiraan Curah Hujan 12 Jam Ke Depan (mm/jam)
                 </p>
@@ -916,14 +826,14 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                             className={cn(
                               "w-full rounded-t-md",
                               isPeak
-                                ? "bg-[#fed41e]"
+                                ? "bg-accent"
                                 : precip > 0
-                                  ? "bg-[#303cec]"
-                                  : "bg-[#2a2456]",
+                                  ? "bg-primary"
+                                  : "bg-secondary",
                             )}
                           />
                         </div>
-                        <span className="text-[9px] text-[#b6b3cc]">{hh}</span>
+                        <span className="text-[9px] text-muted-foreground">{hh}</span>
                       </div>
                     );
                   })}
@@ -932,12 +842,12 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
 
               {/* Konteks Kesiapsiagaan Lahar Hujan */}
               {hasLaharHazard && (
-                <div className="rounded-2xl border border-[#f2994a]/50 bg-[#f2994a]/15 p-3 text-[11px] text-white">
-                  <p className="flex items-center gap-1.5 font-extrabold text-[#fed41e]">
+                <div className="rounded-2xl border border-alert/50 bg-alert/15 p-3 text-[11px] text-white">
+                  <p className="flex items-center gap-1.5 font-extrabold text-accent">
                     <AlertTriangle className="size-3.5" aria-hidden="true" />
                     Konteks Kesiapsiagaan Lahar Hujan
                   </p>
-                  <p className="mt-1 leading-relaxed text-[#e7ecf2]">
+                  <p className="mt-1 leading-relaxed text-foreground/90">
                     Rekomendasi resmi G. {volcano.name} menyebut potensi lahar.
                     Prakiraan hujan 12 jam puncak:{" "}
                     <strong>{weatherSummary.totalRain12h.toFixed(1)} mm</strong>{" "}
@@ -947,7 +857,7 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                 </div>
               )}
 
-              <p className="text-[10px] text-[#b6b3cc]">
+              <p className="text-[10px] text-muted-foreground">
                 Sumber: {weatherState.meta?.source ?? "Open-Meteo.com (CC BY 4.0)"} ·{" "}
                 {OFFICIAL_ATTRIBUTION.disclaimer}
               </p>
@@ -962,19 +872,19 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
           role="dialog"
           aria-modal="true"
           aria-labelledby="obs-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f0b2c]/90 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4"
           onClick={() => setModalImage(null)}
         >
           <div
-            className="w-full max-w-3xl overflow-hidden rounded-[24px] border border-[#2a2456] bg-[#18133d] text-white"
+            className="w-full max-w-3xl overflow-hidden rounded-[24px] border border-border bg-card text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#2a2456] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <div>
                 <h2 id="obs-modal-title" className="text-sm font-extrabold">
                   {modalImage.title}
                 </h2>
-                <p className="text-[11px] text-[#b6b3cc]">
+                <p className="text-[11px] text-muted-foreground">
                   {modalImage.subtitle}
                 </p>
               </div>
@@ -982,19 +892,19 @@ export const Volcano3dObservatoryTabs = memo(function Volcano3dObservatoryTabs({
                 type="button"
                 aria-label="Tutup"
                 onClick={() => setModalImage(null)}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#0f0b2c] text-white hover:bg-[#2a2456]"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-background text-white hover:bg-secondary"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="bg-[#0f0b2c] p-3">
+            <div className="bg-background p-3">
               <img
                 src={modalImage.url}
                 alt={modalImage.title}
                 className="max-h-[70dvh] w-full rounded-2xl object-contain"
               />
             </div>
-            <p className="border-t border-[#2a2456] px-4 py-2.5 text-[11px] text-[#b6b3cc]">
+            <p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
               Sumber: {modalImage.source} · {OFFICIAL_ATTRIBUTION.disclaimer}
             </p>
           </div>

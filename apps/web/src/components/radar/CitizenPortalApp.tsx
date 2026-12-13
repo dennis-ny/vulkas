@@ -607,6 +607,12 @@ export function CitizenPortalApp({
     </div>
   );
 
+  const peta3dVolcanoCode =
+    riskProfile?.volcano?.code ??
+    device?.nearest_volcano_code ??
+    activeEmergency?.volcano.code ??
+    "SMR";
+
   return (
     <>
       <Toaster />
@@ -621,6 +627,14 @@ export function CitizenPortalApp({
         panels={{
           risiko: risikoPanel,
           keluarga: <CircleTabApp />,
+          "peta-3d": (
+            <iframe
+              src={`/3d?embed=1&code=${encodeURIComponent(peta3dVolcanoCode)}`}
+              title="Peta Topografi 3D Gunung Api"
+              className="absolute inset-0 block h-full w-full border-0 bg-ink"
+              allow="geolocation"
+            />
+          ),
           rekomendasi: (
             <PublicRecommendationsTab
               onSourcesChange={(sources) => {
