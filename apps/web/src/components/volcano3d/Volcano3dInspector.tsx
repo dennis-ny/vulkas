@@ -73,6 +73,12 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
   onClose,
 }: Volcano3dInspectorProps) {
   const [recSourceOpen, setRecSourceOpen] = useState(false);
+  const [geohazardSource, setGeohazardSource] = useState<{
+    title: string;
+    badge?: string;
+    layerName: string;
+    verbatim: string;
+  } | null>(null);
 
   const geo = useMemo(() => {
     const crater: [number, number] = [volcano.lng, volcano.lat];
@@ -246,37 +252,54 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
         <Card className="rounded-[22px] border-none bg-white text-ink shadow-none">
           <CardContent className="p-4">
             <dl className="space-y-2 text-xs">
-              <div className="flex justify-between gap-2">
-                <dt className="font-medium text-[#6E6B85]">Wilayah</dt>
-                <dd className="text-right font-extrabold text-ink">
-                  {wilayah || "—"}
-                </dd>
-              </div>
+              {wilayah && (
+                <div className="flex justify-between gap-2">
+                  <dt className="font-medium text-[#6E6B85]">Wilayah</dt>
+                  <dd className="text-right font-extrabold text-ink">
+                    {wilayah}
+                  </dd>
+                </div>
+              )}
 
-              <div className="border-t border-[#E2E0EC] pt-2">
-                <dt className="font-medium text-[#6E6B85]">KRB Gunung Api</dt>
-                <dd className="mt-0.5 font-bold text-ink">
-                  {loc.volcano ? (
-                    <>
-                      {loc.volcano.namobj ?? "Gunung Api"}{" "}
+              {loc.volcano && (
+                <div className="border-t border-[#E2E0EC] pt-2 first:border-t-0 first:pt-0">
+                  <dt className="font-medium text-[#6E6B85]">KRB Gunung Api</dt>
+                  <dd className="mt-0.5 font-bold text-ink">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGeohazardSource({
+                          title: `${loc.volcano?.namobj ?? "Gunung Api"}${loc.volcano?.indga != null ? ` (KRB ${loc.volcano.indga})` : ""}`,
+                          badge:
+                            loc.volcano?.indga != null
+                              ? `KRB ${loc.volcano.indga}`
+                              : undefined,
+                          layerName:
+                            "Peta Kawasan Rawan Bencana (KRB) Gunung Api — API Geospasial MAGMA PVMBG",
+                          verbatim:
+                            loc.volcano?.remark?.trim() ||
+                            `Titik koordinat berada pada poligon ${loc.volcano?.namobj ?? "Gunung Api"}${loc.volcano?.indga != null ? ` (KRB ${loc.volcano.indga})` : ""}.`,
+                        })
+                      }
+                      className="cursor-pointer text-left transition-colors hover:text-primary"
+                    >
+                      <span className="underline decoration-primary/60 decoration-dotted underline-offset-4">
+                        {loc.volcano.namobj ?? "Gunung Api"}
+                      </span>
                       {loc.volcano.indga != null && (
-                        <span className="ml-1 inline-flex rounded-full bg-destructive px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        <span className="ml-1.5 inline-flex rounded-full bg-destructive px-2 py-0.5 text-[10px] font-extrabold text-white">
                           KRB {loc.volcano.indga}
                         </span>
                       )}
                       {loc.volcano.remark && (
-                        <span className="mt-0.5 block font-normal text-[#6E6B85]">
+                        <span className="mt-0.5 block font-normal text-[#6E6B85] underline decoration-[#6E6B85]/50 decoration-dotted underline-offset-4">
                           {loc.volcano.remark}
                         </span>
                       )}
-                    </>
-                  ) : (
-                    <span className="font-normal text-[#6E6B85]">
-                      Di luar poligon KRB Gunung Api
-                    </span>
-                  )}
-                </dd>
-              </div>
+                    </button>
+                  </dd>
+                </div>
+              )}
 
               {loc.volcano_advisory && (
                 <div className="border-t border-[#E2E0EC] pt-2">
@@ -296,30 +319,86 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                 </div>
               )}
 
-              <div className="border-t border-[#E2E0EC] pt-2">
-                <dt className="font-medium text-[#6E6B85]">
-                  Kerentanan Gerakan Tanah
-                </dt>
-                <dd className="mt-0.5 font-bold text-ink">
-                  {loc.ground_movement?.unsur || "—"}
-                </dd>
-              </div>
+              {loc.ground_movement?.unsur && (
+                <div className="border-t border-[#E2E0EC] pt-2">
+                  <dt className="font-medium text-[#6E6B85]">
+                    Kerentanan Gerakan Tanah
+                  </dt>
+                  <dd className="mt-0.5 font-bold text-ink">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGeohazardSource({
+                          title: `Kerentanan Gerakan Tanah: ${loc.ground_movement?.unsur}`,
+                          badge: loc.ground_movement?.unsur ?? undefined,
+                          layerName:
+                            "Peta Zona Kerentanan Gerakan Tanah — API Geospasial MAGMA PVMBG",
+                          verbatim:
+                            loc.ground_movement?.keterangan?.trim() ||
+                            `Zona kerentanan gerakan tanah tingkat ${loc.ground_movement?.unsur} berdasarkan data geospasial PVMBG.`,
+                        })
+                      }
+                      className="cursor-pointer text-left underline decoration-primary/60 decoration-dotted underline-offset-4 transition-colors hover:text-primary"
+                    >
+                      {loc.ground_movement.unsur}
+                    </button>
+                  </dd>
+                </div>
+              )}
 
-              <div className="border-t border-[#E2E0EC] pt-2">
-                <dt className="font-medium text-[#6E6B85]">KRB Gempa Bumi</dt>
-                <dd className="mt-0.5 font-bold text-ink">
-                  {loc.earthquake?.kelas || "—"}
-                </dd>
-              </div>
+              {loc.earthquake?.kelas && (
+                <div className="border-t border-[#E2E0EC] pt-2">
+                  <dt className="font-medium text-[#6E6B85]">KRB Gempa Bumi</dt>
+                  <dd className="mt-0.5 font-bold text-ink">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGeohazardSource({
+                          title: loc.earthquake?.kelas ?? "KRB Gempa Bumi",
+                          layerName:
+                            "Peta Kawasan Rawan Bencana (KRB) Gempabumi — API Geospasial MAGMA PVMBG",
+                          verbatim:
+                            loc.earthquake?.namobj?.trim() ||
+                            loc.earthquake?.kelas ||
+                            "",
+                        })
+                      }
+                      className="cursor-pointer text-left underline decoration-primary/60 decoration-dotted underline-offset-4 transition-colors hover:text-primary"
+                    >
+                      {loc.earthquake.kelas}
+                    </button>
+                  </dd>
+                </div>
+              )}
 
-              <div className="border-t border-[#E2E0EC] pt-2">
-                <dt className="font-medium text-[#6E6B85]">Tsunami</dt>
-                <dd className="mt-0.5 font-bold text-ink">
-                  {loc.tsunami?.kelas ||
-                    loc.tsunami?.namobj ||
-                    "Tidak termasuk kawasan rawan tsunami"}
-                </dd>
-              </div>
+              {(loc.tsunami?.kelas || loc.tsunami?.namobj) && (
+                <div className="border-t border-[#E2E0EC] pt-2">
+                  <dt className="font-medium text-[#6E6B85]">Tsunami</dt>
+                  <dd className="mt-0.5 font-bold text-ink">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGeohazardSource({
+                          title:
+                            loc.tsunami?.kelas ||
+                            loc.tsunami?.namobj ||
+                            "KRB Tsunami",
+                          layerName:
+                            "Peta Kawasan Rawan Bencana (KRB) Tsunami — API Geospasial MAGMA PVMBG",
+                          verbatim:
+                            loc.tsunami?.keterangan?.trim() ||
+                            loc.tsunami?.namobj?.trim() ||
+                            loc.tsunami?.kelas ||
+                            "",
+                        })
+                      }
+                      className="cursor-pointer text-left underline decoration-primary/60 decoration-dotted underline-offset-4 transition-colors hover:text-primary"
+                    >
+                      {loc.tsunami?.kelas || loc.tsunami?.namobj}
+                    </button>
+                  </dd>
+                </div>
+              )}
 
               <p className="border-t border-[#E2E0EC] pt-2 text-[10px] font-medium text-[#6E6B85]">
                 Sumber: {OFFICIAL_ATTRIBUTION.provider}
@@ -397,6 +476,81 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
               Tutup
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Sumber Data Geospasial Resmi MAGMA (KRB Gunung Api, Gerakan Tanah, Gempa Bumi, Tsunami) */}
+      <Dialog
+        open={geohazardSource !== null}
+        onOpenChange={(open) => {
+          if (!open) setGeohazardSource(null);
+        }}
+      >
+        <DialogContent className="theme-3d-navy max-h-[82dvh] w-[calc(100vw-24px)] max-w-[520px] overflow-y-auto rounded-[24px] border border-white/20 bg-ink text-white shadow-floating">
+          {geohazardSource && (
+            <>
+              <DialogHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  {geohazardSource.badge && (
+                    <Badge variant="accent">{geohazardSource.badge}</Badge>
+                  )}
+                  <Badge
+                    variant="outline"
+                    className="border-white/25 text-white tabular-nums"
+                  >
+                    {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
+                  </Badge>
+                </div>
+                <DialogTitle className="mt-1 flex items-center gap-2 text-base font-extrabold text-white">
+                  <FileText
+                    className="size-4 shrink-0 text-accent"
+                    aria-hidden="true"
+                  />
+                  <span>{geohazardSource.title}</span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {geohazardSource.layerName}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-3 text-xs leading-relaxed">
+                <div className="rounded-2xl border border-white/15 bg-card p-3.5 whitespace-pre-line text-white/95">
+                  {geohazardSource.verbatim}
+                </div>
+
+                <div className="rounded-2xl border border-white/15 bg-card/70 px-3.5 py-2.5 text-[11px] text-white/80">
+                  <p className="font-bold text-white">
+                    Sumber: {OFFICIAL_ATTRIBUTION.provider}
+                    {point.meta?.mode ? ` · ${point.meta.mode}` : ""}
+                  </p>
+                  <p className="mt-0.5 text-muted-foreground">
+                    Endpoint resmi: <code>/api/public/geohazard/my-location</code>
+                    . {OFFICIAL_ATTRIBUTION.disclaimer}
+                  </p>
+                </div>
+              </div>
+
+              <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between">
+                <a
+                  href="https://magma.esdm.go.id/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-accent hover:underline"
+                >
+                  <span>Buka MAGMA ESDM</span>
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  onClick={() => setGeohazardSource(null)}
+                >
+                  Tutup
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>
