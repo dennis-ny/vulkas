@@ -246,6 +246,20 @@ export function CitizenMyRiskMap({
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
+          map.addSource("user-to-volcano-line", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "user-to-volcano-line-layer",
+            type: "line",
+            source: "user-to-volcano-line",
+            paint: {
+              "line-color": "#303CEC",
+              "line-width": 2.5,
+              "line-dasharray": [2, 2],
+            },
+          });
           map.addLayer({
             id: "primary-radius-fill",
             type: "fill",
@@ -453,29 +467,44 @@ export function CitizenMyRiskMap({
           points.push([member.location!.lng!, member.location!.lat!]);
         }
 
-        if (points.length >= 2) {
-          const bounds = new ml.LngLatBounds(points[0]!, points[0]!);
-          for (let i = 1; i < points.length; i++) {
-            bounds.extend(points[i]!);
-          }
+        const lineSource = map.getSource("user-to-volcano-line") as maplibregl.GeoJSONSource | undefined;
+        if (lineSource) {
+          lineSource.setData(
+            userCoords && volcano
+              ? {
+                  type: "FeatureCollection",
+                  features: [
+                    {
+                      type: "Feature",
+                      properties: {},
+                      geometry: {
+                        type: "LineString",
+                        coordinates: [
+                          [userCoords.lng, userCoords.lat],
+                          [volcano.lng, volcano.lat],
+                        ],
+                      },
+                    },
+                  ],
+                }
+              : { type: "FeatureCollection", features: [] },
+          );
+        }
+
+        if (userCoords) {
           const isDesktop = map.getContainer().clientWidth >= 768;
-          map.fitBounds(bounds, {
+          map.flyTo({
+            center: [userCoords.lng, userCoords.lat],
+            zoom: volcano ? 11 : 12,
             padding: isDesktop
-              ? { top: 120, bottom: 110, left: 80, right: 80 }
-              : { top: 88, bottom: 72, left: 48, right: 48 },
-            maxZoom: 13,
-            duration: 500,
+              ? { top: 80, bottom: 80, left: 420, right: 40 }
+              : { top: 88, bottom: 72, left: 24, right: 24 },
+            duration: 450,
           });
         } else if (volcano) {
           map.flyTo({
             center: [volcano.lng, volcano.lat],
             zoom: 11,
-            duration: 400,
-          });
-        } else if (userCoords) {
-          map.flyTo({
-            center: [userCoords.lng, userCoords.lat],
-            zoom: 12,
             duration: 400,
           });
         }

@@ -229,7 +229,11 @@ export function CircleMainMapScreen({
   ];
   const targetVolcanoCode =
     state.emergency.volcano_code ?? profiles.find((profile) => profile?.volcano)?.volcano?.code;
-  const [selectedSummit, setSelectedSummit] = useState<{ code: string; name: string } | null>(null);
+  const [selectedSummit, setSelectedSummit] = useState<{
+    code: string;
+    name: string;
+    point?: { x: number; y: number };
+  } | null>(null);
   const [summitResult, setSummitResult] = useState<{ code: string; detail: VolcanoMapDetail | null } | null>(null);
   useEffect(() => {
     if (!selectedSummit) return;
@@ -368,9 +372,9 @@ export function CircleMainMapScreen({
         <CircleMapCanvas
           volcano={volcanoDetail}
           catalogSummits={summits}
-          onSelectSummit={(code, name) => {
+          onSelectSummit={(code, name, point) => {
             setSummitResult(null);
-            setSelectedSummit({ code, name });
+            setSelectedSummit({ code, name, point });
           }}
           members={state.members}
           fixedPins={state.fixed_pins}
@@ -1003,24 +1007,50 @@ export function CircleMainMapScreen({
           </div>
         )}
       </CircleBottomSheet>
-      <Sheet open={Boolean(selectedSummit)} onOpenChange={(open) => {
-        if (!open) setSelectedSummit(null);
-      }}>
-        <SheetContent side="bottom" className="mx-auto max-w-xl">
-          <SheetHeader>
-            <SheetTitle>Informasi Gunung Api</SheetTitle>
-            <SheetDescription>Status dan rekomendasi MAGMA untuk gunung yang dipilih.</SheetDescription>
-          </SheetHeader>
-          {selectedSummit && (
-            <VolcanoSummitInfo
-              name={selectedSummit.name}
-              detail={summitResult?.code === selectedSummit.code ? summitResult.detail : null}
-              loading={summitResult?.code !== selectedSummit.code}
-              location={summitLocation}
-            />
-          )}
-        </SheetContent>
-      </Sheet>
+      {selectedSummit && (
+        <>
+          <div
+            className="fixed inset-0 z-30"
+            aria-hidden="true"
+            onClick={() => setSelectedSummit(null)}
+          />
+          <div
+            role="dialog"
+            aria-label={`Informasi Gunung ${selectedSummit.name}`}
+            className="fixed z-40 w-[min(320px,calc(100vw-2rem))] shadow-2xl"
+            style={
+              selectedSummit.point
+                ? {
+                    left: `${selectedSummit.point.x}px`,
+                    top: `${selectedSummit.point.y}px`,
+                    transform: "translate(-50%, calc(-100% - 14px))",
+                  }
+                : {
+                    left: "50%",
+                    top: "50%",
+                    transform: "translate(-50%, -50%)",
+                  }
+            }
+          >
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Tutup informasi gunung"
+                onClick={() => setSelectedSummit(null)}
+                className="absolute top-3 right-3 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white transition-colors hover:bg-white/25"
+              >
+                ✕
+              </button>
+              <VolcanoSummitInfo
+                name={selectedSummit.name}
+                detail={summitResult?.code === selectedSummit.code ? summitResult.detail : null}
+                loading={summitResult?.code !== selectedSummit.code}
+                location={summitLocation}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

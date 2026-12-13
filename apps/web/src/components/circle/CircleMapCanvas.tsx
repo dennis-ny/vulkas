@@ -36,7 +36,7 @@ export interface CircleMapCanvasProps {
   fitOnLoad?: boolean;
   onViewportChange?: (lat: number, lng: number, zoom: number) => void;
   onSelectMember?: (member: CircleMemberStateDto) => void;
-  onSelectSummit?: (code: string, name: string) => void;
+  onSelectSummit?: (code: string, name: string, point?: { x: number; y: number }) => void;
   onMapClick?: (lat: number, lng: number) => void;
   heightClass?: string;
   /** Mode peta layar penuh tanpa border/radius kotak. */
@@ -359,6 +359,20 @@ export function CircleMapCanvas({
             type: "geojson",
             data: { type: "FeatureCollection", features: [] },
           });
+          map.addSource("circle-user-to-volcano-line", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: [] },
+          });
+          map.addLayer({
+            id: "circle-user-to-volcano-line-layer",
+            type: "line",
+            source: "circle-user-to-volcano-line",
+            paint: {
+              "line-color": "#303CEC",
+              "line-width": 2.5,
+              "line-dasharray": [2, 2],
+            },
+          });
           map.addLayer({
             id: "circle-radius-fill",
             type: "fill",
@@ -409,7 +423,10 @@ export function CircleMapCanvas({
                 const summit = event.features?.[0]?.properties;
                 if (typeof summit?.code === "string" && typeof summit.name === "string") {
                   label.remove();
-                  onSelectSummitRef.current?.(summit.code, summit.name);
+                  onSelectSummitRef.current?.(summit.code, summit.name, {
+                    x: event.point.x,
+                    y: event.point.y,
+                  });
                 }
               });
             }
@@ -567,11 +584,57 @@ export function CircleMapCanvas({
           }
         }
 
-        // Jalankan fitBounds otomatis hanya sekali saat inisialisasi awal
+        const selfMember =
+          members.find(
+            (m) =>
+              m.is_self &&
+              typeof m.location?.lat === "number" &&
+              typeof m.location?.lng === "number",
+          ) ??
+          members.find(
+            (m) =>
+              typeof m.location?.lat === "number" &&
+              typeof m.location?.lng === "number",
+          );
+
+        const lineSource = map.getSource("circle-user-to-volcano-line") as
+          | maplibregl.GeoJSONSource
+          | undefined;
+        if (lineSource) {
+          lineSource.setData(
+            selfMember?.location && volcano
+              ? {
+                  type: "FeatureCollection",
+                  features: [
+                    {
+                      type: "Feature",
+                      properties: {},
+                      geometry: {
+                        type: "LineString",
+                        coordinates: [
+                          [selfMember.location.lng, selfMember.location.lat],
+                          [volcano.lng, volcano.lat],
+                        ],
+                      },
+                    },
+                  ],
+                }
+              : { type: "FeatureCollection", features: [] },
+          );
+        }
+
+        // Jalankan pemusatan otomatis hanya sekali saat inisialisasi awal
         // agar polling 30 detik & geseran bottom sheet tidak menyentak viewport pengguna.
         if (fitOnLoad && !initialFitDoneRef.current && pointsCount > 0) {
           const padding = getCameraPadding();
-          if (pointsCount >= 2) {
+          if (selfMember?.location) {
+            map.flyTo({
+              center: [selfMember.location.lng, selfMember.location.lat],
+              zoom: volcano ? 11 : 12,
+              padding,
+              duration: 400,
+            });
+          } else if (pointsCount >= 2) {
             map.fitBounds(bounds, {
               padding,
               maxZoom: 13,

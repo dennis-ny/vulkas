@@ -50,6 +50,9 @@ import {
   CircleSettingsScreen,
 } from "./CircleManagerScreens";
 import { CircleMapCanvas } from "./CircleMapCanvas";
+import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
+import { VolcanoSummitInfo } from "@/components/shared/VolcanoSummitInfo";
+import { fetchVolcanoMapDetail, type VolcanoMapDetail } from "@/lib/radar-map-geo";
 import {
   CircleCreateScreen,
   CircleHomeScreen,
@@ -574,6 +577,29 @@ export function CircleTabApp({
     [inviteMode, loadFullCircleState],
   );
 
+  const { summits } = useVolcanoCatalog();
+  const [selectedSummit, setSelectedSummit] = useState<{
+    code: string;
+    name: string;
+    point?: { x: number; y: number };
+  } | null>(null);
+  const [summitResult, setSummitResult] = useState<{
+    code: string;
+    detail: VolcanoMapDetail | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!selectedSummit) return;
+    let cancelled = false;
+    const { code } = selectedSummit;
+    fetchVolcanoMapDetail(code).then((detail) => {
+      if (!cancelled) setSummitResult({ code, detail });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSummit]);
+
   if (state.view === "loading") {
     return (
       <div className="flex h-full min-h-[60dvh] items-center justify-center px-4 text-center text-sm font-semibold text-muted-foreground">
@@ -587,7 +613,14 @@ export function CircleTabApp({
     return (
       <div className="relative h-full w-full overflow-hidden bg-background">
         <div className="absolute inset-0 z-0">
-          <CircleMapCanvas fullBleed />
+          <CircleMapCanvas
+            fullBleed
+            catalogSummits={summits}
+            onSelectSummit={(code, name, point) => {
+              setSummitResult(null);
+              setSelectedSummit({ code, name, point });
+            }}
+          />
         </div>
         <div className="pointer-events-none fixed inset-x-0 top-3 z-30 flex items-center justify-between px-3">
           <span className="pointer-events-none absolute left-1/2 inline-flex h-11 -translate-x-1/2 select-none items-center justify-center md:static md:translate-x-0 md:px-1">
@@ -623,6 +656,49 @@ export function CircleTabApp({
             onStartJoin={() => setState({ view: "S-04", initialCode: "" })}
           />
         </section>
+        {selectedSummit && (
+          <>
+            <div
+              className="fixed inset-0 z-30"
+              aria-hidden="true"
+              onClick={() => setSelectedSummit(null)}
+            />
+            <div
+              role="dialog"
+              aria-label={`Informasi Gunung ${selectedSummit.name}`}
+              className="fixed z-40 w-[min(320px,calc(100vw-2rem))] shadow-2xl"
+              style={
+                selectedSummit.point
+                  ? {
+                      left: `${selectedSummit.point.x}px`,
+                      top: `${selectedSummit.point.y}px`,
+                      transform: "translate(-50%, calc(-100% - 14px))",
+                    }
+                  : {
+                      left: "50%",
+                      top: "50%",
+                      transform: "translate(-50%, -50%)",
+                    }
+              }
+            >
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Tutup informasi gunung"
+                  onClick={() => setSelectedSummit(null)}
+                  className="absolute top-3 right-3 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white transition-colors hover:bg-white/25"
+                >
+                  ✕
+                </button>
+                <VolcanoSummitInfo
+                  name={selectedSummit.name}
+                  detail={summitResult?.code === selectedSummit.code ? summitResult.detail : null}
+                  loading={summitResult?.code !== selectedSummit.code}
+                />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     );
   }
