@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { VolcanoSummitInfo } from "@/components/shared/VolcanoSummitInfo";
 import { AttributionFooter, VolcanoLevelBadge } from "@/components/shared";
 import {
   Badge,
@@ -29,6 +30,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from "@/components/ui";
 import {
   buildCircleBanners,
@@ -223,6 +229,22 @@ export function CircleMainMapScreen({
   ];
   const targetVolcanoCode =
     state.emergency.volcano_code ?? profiles.find((profile) => profile?.volcano)?.volcano?.code;
+  const [selectedSummit, setSelectedSummit] = useState<{ code: string; name: string } | null>(null);
+  const [summitResult, setSummitResult] = useState<{ code: string; detail: VolcanoMapDetail | null } | null>(null);
+  useEffect(() => {
+    if (!selectedSummit) return;
+    let active = true;
+    const { code } = selectedSummit;
+    void fetchVolcanoMapDetail(code).then((detail) => {
+      if (active) setSummitResult({ code, detail });
+    });
+    return () => { active = false; };
+  }, [selectedSummit]);
+
+  const myLocation = state.members.find((member) => member.is_me)?.location;
+  const summitLocation = typeof myLocation?.lat === "number" && typeof myLocation.lng === "number"
+    ? { lat: myLocation.lat, lng: myLocation.lng }
+    : null;
   const { summits } = useVolcanoCatalog();
   const volcanoDetail = loadedVolcano?.code === targetVolcanoCode ? loadedVolcano : null;
   const relatedProfile = profiles.find((profile) => profile?.volcano?.code === targetVolcanoCode)?.volcano;
@@ -346,6 +368,10 @@ export function CircleMainMapScreen({
         <CircleMapCanvas
           volcano={volcanoDetail}
           catalogSummits={summits}
+          onSelectSummit={(code, name) => {
+            setSummitResult(null);
+            setSelectedSummit({ code, name });
+          }}
           members={state.members}
           fixedPins={state.fixed_pins}
           onSelectMember={onSelectMember}
@@ -977,6 +1003,24 @@ export function CircleMainMapScreen({
           </div>
         )}
       </CircleBottomSheet>
+      <Sheet open={Boolean(selectedSummit)} onOpenChange={(open) => {
+        if (!open) setSelectedSummit(null);
+      }}>
+        <SheetContent side="bottom" className="mx-auto max-w-xl">
+          <SheetHeader>
+            <SheetTitle>Informasi Gunung Api</SheetTitle>
+            <SheetDescription>Status dan rekomendasi MAGMA untuk gunung yang dipilih.</SheetDescription>
+          </SheetHeader>
+          {selectedSummit && (
+            <VolcanoSummitInfo
+              name={selectedSummit.name}
+              detail={summitResult?.code === selectedSummit.code ? summitResult.detail : null}
+              loading={summitResult?.code !== selectedSummit.code}
+              location={summitLocation}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

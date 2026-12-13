@@ -1,6 +1,5 @@
 import type { VulnerabilityCategory } from "@vulkas/shared";
 import {
-  Globe2,
   Loader2,
   LocateFixed,
   MapPin,
@@ -35,6 +34,7 @@ export interface CitizenMyRiskMapProps {
   onOpenProfile: () => void;
   onRefreshGps: () => void;
   onMapTap?: () => void;
+  onSelectSummit?: (code: string, name: string) => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [118, -2.5];
@@ -62,7 +62,7 @@ function createOsmStyle(): maplibregl.StyleSpecification {
   };
 }
 
-function createSummitMarkerElement(name: string, statusLabel: string): HTMLElement {
+function createSummitMarkerElement(name: string, statusLabel: string, onSelect: () => void): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "flex flex-col items-center pointer-events-none select-none";
 
@@ -71,10 +71,18 @@ function createSummitMarkerElement(name: string, statusLabel: string): HTMLEleme
     "mb-1 whitespace-nowrap rounded-full border border-[#0F0B2C]/15 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#0F0B2C] shadow-md";
   pill.textContent = `G. ${name} • ${statusLabel}`;
 
-  const pin = document.createElement("div");
+  const pin = document.createElement("button");
+  pin.type = "button";
   pin.className =
     "flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] text-[12px] font-bold text-[#FED41E] shadow-lg";
   pin.textContent = "▲";
+  pin.classList.add("pointer-events-auto", "cursor-pointer");
+  pin.setAttribute("aria-label", `Lihat informasi G. ${name}`);
+  pin.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onSelect();
+  });
+
 
   wrap.appendChild(pill);
   wrap.appendChild(pin);
@@ -162,6 +170,7 @@ export function CitizenMyRiskMap({
   onOpenProfile,
   onRefreshGps,
   onMapTap,
+  onSelectSummit,
 }: CitizenMyRiskMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -173,8 +182,11 @@ export function CitizenMyRiskMap({
   const { summits } = useVolcanoCatalog();
   const catalogViewRef = useRef(true);
   const initialCatalogFitRef = useRef(false);
+  const onSelectSummitRef = useRef(onSelectSummit);
+  onSelectSummitRef.current = onSelectSummit;
   const selectedVolcanoCode = volcano?.code;
 
+  const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
   const [gpsAgeTick, setGpsAgeTick] = useState(() => Date.now());
 
@@ -259,6 +271,7 @@ export function CitizenMyRiskMap({
         });
 
         mapRef.current = map;
+        setMapReady(true);
       })
       .catch(() => {
         if (!cancelled) setMapError(true);
@@ -279,7 +292,7 @@ export function CitizenMyRiskMap({
   }, []);
 
   useEffect(() => {
-    if (!summits.length) return;
+    if (!mapReady || !summits.length) return;
     let cancelled = false;
     const markers: maplibregl.Marker[] = [];
     void import("maplibre-gl").then((ml) => {
@@ -287,10 +300,24 @@ export function CitizenMyRiskMap({
       if (!map || cancelled) return;
       for (const summit of summits) {
         if (summit.code === selectedVolcanoCode) continue;
-        const marker = document.createElement("div");
-        marker.className = "flex size-5 items-center justify-center rounded-full border-2 border-white bg-ink text-[9px] font-bold text-accent shadow-md";
+        const marker = document.createElement("button");
+        marker.type = "button";
+        marker.className = "flex size-5 items-center justify-center rounded-full border-2 border-white bg-ink text-[9px] font-bold text-accent shadow-md cursor-pointer focus-visible:ring-2 focus-visible:ring-accent";
         marker.title = `G. ${summit.name} · ${summit.level_label}`;
         marker.textContent = "▲";
+        marker.setAttribute("aria-label", `Lihat informasi G. ${summit.name}`);
+        marker.addEventListener("click", (event) => {
+          event.stopPropagation();
+          catalogViewRef.current = true;
+          initialCatalogFitRef.current = true;
+          onSelectSummitRef.current?.(summit.code, summit.name);
+          map.easeTo({
+            center: [summit.lng, summit.lat],
+            zoom: Math.max(map.getZoom(), 9),
+            padding: { top: 0, bottom: 0, left: 0, right: 0 },
+            duration: 350,
+          });
+        });
         markers.push(new ml.Marker({ element: marker, anchor: "center" })
           .setLngLat([summit.lng, summit.lat])
           .addTo(map));
@@ -300,7 +327,7 @@ export function CitizenMyRiskMap({
       cancelled = true;
       for (const marker of markers) marker.remove();
     };
-  }, [summits, selectedVolcanoCode]);
+  }, [mapReady, summits, selectedVolcanoCode]);
 
   const fitSummitCatalog = useCallback((map: maplibregl.Map, bounds: maplibregl.LngLatBounds, duration: number) => {
     for (const summit of summits) bounds.extend([summit.lng, summit.lat]);
@@ -315,7 +342,7 @@ export function CitizenMyRiskMap({
   }, [summits, fullScreen, bottomOffsetPct]);
 
   useEffect(() => {
-    if (!summits.length || initialCatalogFitRef.current) return;
+    if (!mapReady || !summits.length || initialCatalogFitRef.current) return;
     let cancelled = false;
     void import("maplibre-gl").then(({ LngLatBounds }) => {
       const map = mapRef.current;
@@ -329,16 +356,7 @@ export function CitizenMyRiskMap({
       else map.once("load", fit);
     });
     return () => { cancelled = true; };
-  }, [summits.length, fitSummitCatalog]);
-
-  async function showAllSummits() {
-    const map = mapRef.current;
-    if (!map || !summits.length) return;
-    const { LngLatBounds } = await import("maplibre-gl");
-    if (map !== mapRef.current) return;
-    catalogViewRef.current = true;
-    fitSummitCatalog(map, new LngLatBounds(), 450);
-  }
+  }, [mapReady, summits.length, fitSummitCatalog]);
 
   // Sinkronkan poligon zona, marker puncak, & titik GPS pengguna
   useEffect(() => {
@@ -360,19 +378,19 @@ export function CitizenMyRiskMap({
           | maplibregl.GeoJSONSource
           | undefined;
 
-        if (volcano && primarySource && sectorSource) {
+        if (primarySource && sectorSource) {
           primarySource.setData(
             buildPrimaryRadiusGeoJson(
-              volcano.lng,
-              volcano.lat,
-              volcano.primary_radius_km,
+              volcano?.lng ?? 0,
+              volcano?.lat ?? 0,
+              volcano?.primary_radius_km ?? null,
             ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
           );
           sectorSource.setData(
             buildSectorZonesGeoJson(
-              volcano.lng,
-              volcano.lat,
-              volcano.zones,
+              volcano?.lng ?? 0,
+              volcano?.lat ?? 0,
+              volcano?.zones ?? [],
             ) as unknown as Parameters<maplibregl.GeoJSONSource["setData"]>[0],
           );
         }
@@ -385,6 +403,7 @@ export function CitizenMyRiskMap({
             element: createSummitMarkerElement(
               volcano.name,
               volcano.status_label,
+              () => onSelectSummitRef.current?.(volcano.code, volcano.name),
             ),
             anchor: "bottom",
           })
@@ -439,8 +458,11 @@ export function CitizenMyRiskMap({
           for (let i = 1; i < points.length; i++) {
             bounds.extend(points[i]!);
           }
+          const isDesktop = map.getContainer().clientWidth >= 768;
           map.fitBounds(bounds, {
-            padding: { top: 88, bottom: 72, left: 48, right: 48 },
+            padding: isDesktop
+              ? { top: 120, bottom: 110, left: 80, right: 80 }
+              : { top: 88, bottom: 72, left: 48, right: 48 },
             maxZoom: 13,
             duration: 500,
           });
@@ -466,11 +488,11 @@ export function CitizenMyRiskMap({
       }
     }
 
-    void syncOverlays();
+    if (mapReady) void syncOverlays();
     return () => {
       cancelled = true;
     };
-  }, [volcano, userCoords, familyMembers]);
+  }, [mapReady, volcano, userCoords, familyMembers]);
 
   const vulnOption = getVulnerabilityOption(vulnerability);
   const hasGps = Boolean(userCoords || locationUpdatedAt);
@@ -605,17 +627,6 @@ export function CitizenMyRiskMap({
 
         {/* Tombol GPS tunggal pintar (kanan bawah): dicoret + kuning saat mati, putih + biru saat aktif */}
         <div className="flex shrink-0 items-center gap-2 md:order-1">
-          {!mapError && summits.length > 0 && (
-            <button
-              type="button"
-              onClick={() => void showAllSummits()}
-              aria-label="Tampilkan semua gunung"
-              title="Tampilkan semua gunung"
-              className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-primary shadow-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary md:size-11 ${fullScreen && bottomOffsetPct >= 72 ? "pointer-events-none md:pointer-events-auto" : "pointer-events-auto"}`}
-            >
-              <Globe2 className="size-5" aria-hidden="true" />
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -625,7 +636,7 @@ export function CitizenMyRiskMap({
             disabled={refreshingGps}
             aria-label={
               hasGps
-                ? `GPS Aktif (${gpsAgeText}) — ketuk untuk segarkan posisi`
+                ? `Kembali ke gunung terdekat · GPS Aktif (${gpsAgeText})`
                 : "GPS belum aktif — ketuk untuk menyalakan lokasi"
             }
             title={
@@ -633,11 +644,7 @@ export function CitizenMyRiskMap({
                 ? `GPS Aktif • ${gpsAgeText} (klik untuk segarkan)`
                 : "GPS belum aktif (klik untuk menyalakan)"
             }
-            className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border shadow-md transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:size-11 ${
-              hasGps
-                ? "border-border bg-card text-primary hover:bg-muted"
-                : "border-accent bg-accent text-accent-foreground hover:brightness-95"
-            } ${
+            className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-accent bg-accent text-accent-foreground shadow-md transition-all hover:brightness-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 md:size-11 ${
               fullScreen && bottomOffsetPct >= 72
                 ? "pointer-events-none md:pointer-events-auto"
                 : "pointer-events-auto"

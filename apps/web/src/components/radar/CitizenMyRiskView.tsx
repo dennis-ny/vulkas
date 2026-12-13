@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { VolcanoSummitInfo } from "@/components/shared/VolcanoSummitInfo";
 import { CirclePointSimScreen } from "@/components/circle";
 import { AttributionFooter, VolcanoLevelBadge } from "@/components/shared";
 import {
@@ -33,6 +34,7 @@ import {
 import {
   type CircleStateResponse,
   fetchCircleState,
+  fetchPublicRisk,
   formatClockHHmm,
   formatMemberAgeId,
   formatSafetyStatusLine,
@@ -103,7 +105,10 @@ export function CitizenMyRiskView({
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(
     externalUserCoords,
   );
-  const [volcanoDetail, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
+  const [selectedSummit, setSelectedSummit] = useState<{ code: string; name: string } | null>(null);
+  const [gpsVolcanoCode, setGpsVolcanoCode] = useState<string | null>(null);
+  const [detailPending, setDetailPending] = useState(true);
+  const [loadedVolcano, setVolcanoDetail] = useState<VolcanoMapDetail | null>(
     null,
   );
   const [refreshingGps, setRefreshingGps] = useState(false);
@@ -154,10 +159,14 @@ export function CitizenMyRiskView({
   }, [locationNotice, onLocationErrorNotice]);
 
   const targetVolcanoCode =
+    selectedSummit?.code ??
+    gpsVolcanoCode ??
     riskProfile?.volcano?.code ??
     device?.nearest_volcano_code ??
     activeEmergency?.volcano.code ??
     DEFAULT_PREVIEW_VOLCANO;
+
+  const volcanoDetail = loadedVolcano?.code === targetVolcanoCode ? loadedVolcano : null;
 
   const emergencyActive = Boolean(
     activeEmergency ||
@@ -167,10 +176,11 @@ export function CitizenMyRiskView({
   // Muat detail geometri gunung (puncak + radius & sektor rekomendasi) dari API lokal
   useEffect(() => {
     let active = true;
+    setDetailPending(true);
     fetchVolcanoMapDetail(targetVolcanoCode).then((detail) => {
-      if (active && detail) {
-        setVolcanoDetail(detail);
-      }
+      if (!active) return;
+      setVolcanoDetail(detail);
+      setDetailPending(false);
     });
     return () => {
       active = false;
@@ -258,6 +268,8 @@ export function CitizenMyRiskView({
   );
 
   const handleManualRefreshGps = useCallback(async () => {
+    setSelectedSummit(null);
+    setSheetHeightPct(36);
     setRefreshingGps(true);
     try {
       const geo = await requestBrowserLocationOnce(10_000);
@@ -274,7 +286,10 @@ export function CitizenMyRiskView({
       if (device) {
         updatedLoc = (await sendCoordinates(geo, true)) ?? null;
       }
-      const v = updatedLoc?.risk_profile?.volcano;
+      const publicRisk = updatedLoc ? null : await fetchPublicRisk(geo.lat, geo.lng);
+      const v = updatedLoc?.risk_profile?.volcano ??
+        (publicRisk?.ok ? publicRisk.data.risk_profile.volcano : null);
+      setGpsVolcanoCode(updatedLoc ? null : v?.code ?? null);
       if (v) {
         const kmText = v.distance_km.toFixed(1).replace(".", ",");
         toast.success(`Lokasi diperbarui · ${kmText} km dari G. ${v.name}`);
@@ -367,15 +382,16 @@ export function CitizenMyRiskView({
     };
   }, [device, emergencyActive, sendCoordinates]);
 
+  const matchedRisk = riskProfile?.volcano?.code === targetVolcanoCode ? riskProfile : null;
   const activeVolcanoLevel = clampLevel(
-    riskProfile?.volcano?.status_level ?? volcanoDetail?.status_level ?? 1,
+    matchedRisk?.volcano?.status_level ?? volcanoDetail?.status_level ?? 1,
   );
   const activeVolcanoName =
-    riskProfile?.volcano?.name ?? volcanoDetail?.name ?? "Semeru";
+    matchedRisk?.volcano?.name ?? volcanoDetail?.name ?? (targetVolcanoCode === DEFAULT_PREVIEW_VOLCANO ? "Semeru" : targetVolcanoCode);
   const activeVolcanoSince =
-    riskProfile?.volcano?.status_since ?? volcanoDetail?.since_date ?? null;
+    matchedRisk?.volcano?.status_since ?? volcanoDetail?.since_date ?? null;
   const activePrimaryRadiusKm =
-    riskProfile?.exclusion.primary_radius_km ??
+    matchedRisk?.exclusion.primary_radius_km ??
     volcanoDetail?.primary_radius_km ??
     null;
 
@@ -402,6 +418,7 @@ export function CitizenMyRiskView({
   const RISK_SHEET_LOW_VH = 36;
   const RISK_SHEET_HIGH_VH = 84;
   const isSheetExpanded = sheetHeightPct >= 72;
+  const canScrollSheet = isSheetExpanded || Boolean(selectedSummit);
 
   const isMobileViewport = () =>
     typeof window !== "undefined" && window.innerWidth < 768;
@@ -609,6 +626,12 @@ export function CitizenMyRiskView({
         refreshingGps={refreshingGps}
         onOpenProfile={onOpenProfile}
         onRefreshGps={handleManualRefreshGps}
+        onSelectSummit={(code, name) => {
+          setDetailPending(true);
+          setSelectedSummit({ code, name });
+          setRecSourceOpen(false);
+          setSheetHeightPct(52);
+        }}
         onMapTap={() => {
           if (isSheetExpanded) {
             setSheetHeightPct(RISK_SHEET_LOW_VH);
@@ -667,7 +690,7 @@ export function CitizenMyRiskView({
             const dy = y - st.y;
 
             if (!st.engaged) {
-              const shouldDragUp = !isSheetExpanded && dy < -6;
+              const shouldDragUp = !canScrollSheet && dy < -6;
               const shouldDragDown =
                 isSheetExpanded &&
                 st.scrollTop <= 0 &&
@@ -698,19 +721,26 @@ export function CitizenMyRiskView({
           }}
           onWheel={(e) => {
             if (!isMobileViewport()) return;
-            if (!isSheetExpanded && e.deltaY > 12) {
+            if (!canScrollSheet && e.deltaY > 12) {
               setSheetHeightPct(RISK_SHEET_HIGH_VH);
             }
           }}
           className={cn(
             "mx-4 flex min-h-0 flex-1 flex-col gap-4 rounded-t-[20px] pb-24 md:mx-0 md:overflow-y-auto md:rounded-t-none md:px-4 md:pt-4 md:pb-4",
-            isSheetExpanded
+            canScrollSheet
               ? "overflow-y-auto overscroll-contain"
               : "overflow-hidden touch-none",
           )}
         >
 
-        {/* Hero Card Midnight Navy (card-hero-dark dari refrensi) */}
+        {selectedSummit ? (
+          <VolcanoSummitInfo
+            name={selectedSummit.name}
+            detail={volcanoDetail}
+            loading={detailPending && !volcanoDetail}
+            location={userCoords}
+          />
+        ) : (
         <Card className="rounded-[20px] border-none bg-ink text-white shadow-none">
           <CardHeader className="gap-1.5 p-4 pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -738,7 +768,7 @@ export function CitizenMyRiskView({
               {activeVolcanoSince ? ` · sejak ${activeVolcanoSince}` : ""}
             </CardTitle>
 
-            {!riskProfile?.volcano && (
+            {!matchedRisk?.volcano && (
               <CardDescription className="text-xs text-white/80">
                 Menampilkan peta radius rekomendasi resmi G. {activeVolcanoName}.
                 Aktifkan GPS untuk menghitung jarak faktual dari posisi Anda.
@@ -749,16 +779,16 @@ export function CitizenMyRiskView({
           <CardContent className="space-y-2.5 p-4 pt-1">
             {/* Blok Fakta Terukur (R-STATUS: tanpa vonis "Zona Aman" / "Zona Merah") */}
             <div className="space-y-1.5 rounded-2xl bg-white/10 px-3.5 py-2.5 text-[13px]">
-              {riskProfile?.volcano ? (
+              {matchedRisk?.volcano ? (
                 <>
                   <p className="font-bold text-white">
-                    {riskProfile.volcano.distance_km
+                    {matchedRisk.volcano.distance_km
                       .toFixed(1)
                       .replace(".", ",")}{" "}
-                    km arah {riskProfile.volcano.sector_name} dari puncak •{" "}
+                    km arah {matchedRisk.volcano.sector_name} dari puncak •{" "}
                     {activePrimaryRadiusKm !== null ? (
                       <>
-                        {riskProfile.exclusion.inside_primary_zone
+                        {matchedRisk.exclusion.inside_primary_zone
                           ? "Di dalam "
                           : "Di luar "}
                         <button
@@ -780,7 +810,7 @@ export function CitizenMyRiskView({
                     )}
                   </p>
 
-                  {riskProfile.exclusion.sector_warnings.map((warning) => (
+                  {matchedRisk.exclusion.sector_warnings.map((warning) => (
                     <p
                       key={warning}
                       className="rounded-xl bg-warning/20 px-3 py-1.5 text-xs font-semibold text-white"
@@ -821,12 +851,12 @@ export function CitizenMyRiskView({
 
             {/* Mini Pill Tags: KRB, Longsor, & Profil Aktif */}
             <div className="flex flex-wrap items-center gap-1.5">
-              {riskProfile?.geohazard.krb_level && (
-                <Badge variant="accent">{riskProfile.geohazard.krb_level}</Badge>
+              {matchedRisk?.geohazard.krb_level && (
+                <Badge variant="accent">{matchedRisk.geohazard.krb_level}</Badge>
               )}
-              {riskProfile?.geohazard.landslide_class && (
+              {matchedRisk?.geohazard.landslide_class && (
                 <Badge variant="secondary">
-                  Longsor: {riskProfile.geohazard.landslide_class}
+                  Longsor: {matchedRisk.geohazard.landslide_class}
                 </Badge>
               )}
               <Button
@@ -873,6 +903,7 @@ export function CitizenMyRiskView({
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Dua Tombol Aksi Utama (gaya grid-cols-2 52px pill dari refrensi s_07e) */}
         <div
@@ -1190,7 +1221,7 @@ export function CitizenMyRiskView({
 
           <DialogFooter className="gap-2 pt-1">
             <a
-              href={`/3d?code=${encodeURIComponent(volcanoDetail?.code ?? riskProfile?.volcano?.code ?? DEFAULT_PREVIEW_VOLCANO)}`}
+              href={`/3d?code=${encodeURIComponent(targetVolcanoCode)}`}
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-xs font-bold text-primary no-underline transition-colors hover:bg-muted"
             >
               <span>Buka Kontur 3D</span>

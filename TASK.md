@@ -757,3 +757,5 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Izinkan operator memasang/menghapus pin lokasi Posko Pengungsian / Titik Kumpul di luar zona bahaya pada peta Radar Evakuasi dan mengunduh/menyalin daftar koordinat titik warga *Butuh Bantuan* yang sedang disaring.
 - **Kriteria Selesai (Acceptance Criteria):**
   - Operator dapat menambahkan pin posko di peta dan mengekspor daftar koordinat warga prioritas dengan sanitasi CSV yang aman.
+
+- [x] Tindak lanjut RADAR-06/CIRCLE-05 pada `feat/RADAR-06-my-risk-volcano-catalog`. Ketuk puncak untuk melihat informasi gunung, kembali ke gunung terdekat melalui GPS, dan popup informasi yang sama di Lingkar Keluarga.
