@@ -621,23 +621,15 @@ export function Volcano3dPage() {
       {/* Header Mengambang di atas Peta 3D (tanpa background header) */}
       <header className="topbar pointer-events-none absolute inset-x-0 top-3 z-30 px-3 sm:px-4">
         <div className="relative mx-auto flex items-start justify-between gap-2">
-          {/* Brand VULKAS: tengah atas di mobile (Vulkas-Teks.png), kiri di desktop (Vulkas-logo.png), tanpa bg */}
+          {/* Brand VULKAS putih transparan: tengah atas di mobile, kiri di desktop, tanpa bg */}
           <div className="brand pointer-events-none absolute left-1/2 inline-flex h-9 -translate-x-1/2 select-none items-center justify-center md:pointer-events-auto md:static md:h-10 md:translate-x-0 md:px-1">
             {embed ? (
-              <>
-                <img
-                  src="/Vulkas-Teks.png"
-                  alt="VULKAS"
-                  draggable={false}
-                  className="block h-5 w-auto select-none object-contain md:hidden"
-                />
-                <img
-                  src="/Vulkas-logo.png"
-                  alt="VULKAS"
-                  draggable={false}
-                  className="hidden h-6 w-auto select-none object-contain md:block"
-                />
-              </>
+              <img
+                src="/Logo_Vulkas_putih_transparan.png"
+                alt="VULKAS"
+                draggable={false}
+                className="h-5 w-auto select-none object-contain md:h-6"
+              />
             ) : (
               <a
                 href="/"
@@ -645,16 +637,10 @@ export function Volcano3dPage() {
                 aria-label="Beranda VULKAS"
               >
                 <img
-                  src="/Vulkas-Teks.png"
+                  src="/Logo_Vulkas_putih_transparan.png"
                   alt="VULKAS"
                   draggable={false}
-                  className="block h-5 w-auto select-none object-contain md:hidden"
-                />
-                <img
-                  src="/Vulkas-logo.png"
-                  alt="VULKAS"
-                  draggable={false}
-                  className="hidden h-6 w-auto select-none object-contain md:block"
+                  className="h-5 w-auto select-none object-contain md:h-6"
                 />
               </a>
             )}

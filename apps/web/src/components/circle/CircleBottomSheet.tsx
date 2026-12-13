@@ -49,6 +49,7 @@ export function CircleBottomSheet({
   const dragStartYRef = useRef<number | null>(null);
   const dragStartHeightRef = useRef<number>(CIRCLE_SHEET_HEIGHT_DVH[snap]);
   const draggedRef = useRef(false);
+  const contentTouchRef = useRef<{ y: number; scrollTop: number } | null>(null);
 
   const currentHeightDvh = dragHeightDvh ?? CIRCLE_SHEET_HEIGHT_DVH[snap];
 
@@ -82,11 +83,14 @@ export function CircleBottomSheet({
     dragStartYRef.current = null;
 
     if (draggedRef.current && dragHeightDvh !== null) {
-      onSnapChange(findNearestSnap(dragHeightDvh));
+      const deltaDvh = dragHeightDvh - dragStartHeightRef.current;
+      if (Math.abs(deltaDvh) > 3) {
+        onSnapChange(deltaDvh > 0 ? "high" : "low");
+      } else {
+        onSnapChange(findNearestSnap(dragHeightDvh));
+      }
     } else {
-      const idx = SNAP_ORDER.indexOf(snap);
-      const next = SNAP_ORDER[(idx + 1) % SNAP_ORDER.length] ?? "low";
-      onSnapChange(next);
+      onSnapChange(snap === "high" ? "low" : "high");
     }
     setDragHeightDvh(null);
   }
@@ -132,6 +136,38 @@ export function CircleBottomSheet({
 
       {/* Isi Sheet: hanya dapat di-scroll pada posisi Tinggi (mobile) atau selalu di desktop */}
       <div
+        onTouchStart={(e) => {
+          if (typeof window !== "undefined" && window.innerWidth >= 768) return;
+          const y = e.touches[0]?.clientY;
+          if (y === undefined) return;
+          contentTouchRef.current = {
+            y,
+            scrollTop: e.currentTarget.scrollTop,
+          };
+        }}
+        onTouchMove={(e) => {
+          const start = contentTouchRef.current;
+          if (!start) return;
+          const currentY = e.touches[0]?.clientY;
+          if (currentY === undefined) return;
+          const dy = start.y - currentY;
+          if (snap !== "high" && dy > 24) {
+            contentTouchRef.current = null;
+            onSnapChange("high");
+          } else if (snap === "high" && start.scrollTop <= 0 && dy < -48) {
+            contentTouchRef.current = null;
+            onSnapChange("low");
+          }
+        }}
+        onTouchEnd={() => {
+          contentTouchRef.current = null;
+        }}
+        onWheel={(e) => {
+          if (typeof window !== "undefined" && window.innerWidth >= 768) return;
+          if (snap !== "high" && e.deltaY > 12) {
+            onSnapChange("high");
+          }
+        }}
         className={cn(
           "min-h-0 flex-1 px-4 pt-1 md:overflow-y-auto md:pt-4",
           snap === "high" ? "overflow-y-auto" : "overflow-hidden",

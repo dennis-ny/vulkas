@@ -59,6 +59,7 @@ export function OperatorMobileBottomSheet({
   const dragStartYRef = useRef<number | null>(null);
   const dragStartPctRef = useRef<number>(OPERATOR_SHEET_SNAP_PCT[snap]);
   const isDraggingRef = useRef(false);
+  const contentTouchRef = useRef<{ y: number; scrollTop: number } | null>(null);
 
   const currentPct = dragPct ?? OPERATOR_SHEET_SNAP_PCT[snap];
   const isScrollUnlocked = currentPct >= SCROLL_UNLOCK_PCT && dragPct === null;
@@ -109,17 +110,17 @@ export function OperatorMobileBottomSheet({
 
       if (!isDraggingRef.current) {
         setDragPct(null);
-        // Ketuk handle memutar snap: low -> mid -> high -> low
-        const nextOrder: Record<OperatorSheetSnap, OperatorSheetSnap> = {
-          low: "mid",
-          mid: "high",
-          high: "low",
-        };
-        onSnapChange(nextOrder[snap]);
+        // Ketuk handle toggle langsung antara low <-> high
+        onSnapChange(snap === "high" ? "low" : "high");
         return;
       }
 
       const dy = startY - e.clientY;
+      setDragPct(null);
+      if (Math.abs(dy) > 12) {
+        onSnapChange(dy > 0 ? "high" : "low");
+        return;
+      }
       const viewportH =
         typeof window !== "undefined" && window.innerHeight > 0
           ? window.innerHeight
@@ -128,7 +129,6 @@ export function OperatorMobileBottomSheet({
         MIN_PCT,
         Math.min(MAX_PCT, dragStartPctRef.current + (dy / viewportH) * 100),
       );
-      setDragPct(null);
       onSnapChange(nearestSnap(finalPct));
     },
     [onSnapChange, snap],
@@ -177,10 +177,10 @@ export function OperatorMobileBottomSheet({
           onKeyDown={(e) => {
             if (e.key === "ArrowUp") {
               e.preventDefault();
-              onSnapChange(snap === "low" ? "mid" : "high");
+              onSnapChange("high");
             } else if (e.key === "ArrowDown") {
               e.preventDefault();
-              onSnapChange(snap === "high" ? "mid" : "low");
+              onSnapChange("low");
             }
           }}
           className="flex min-h-10 shrink-0 cursor-grab touch-none flex-col items-center justify-center px-4 pt-2 pb-1 active:cursor-grabbing"
@@ -194,6 +194,36 @@ export function OperatorMobileBottomSheet({
         {stickyHeader && <div className="shrink-0 px-4 pb-2">{stickyHeader}</div>}
 
         <div
+          onTouchStart={(e) => {
+            const y = e.touches[0]?.clientY;
+            if (y === undefined) return;
+            contentTouchRef.current = {
+              y,
+              scrollTop: e.currentTarget.scrollTop,
+            };
+          }}
+          onTouchMove={(e) => {
+            const start = contentTouchRef.current;
+            if (!start) return;
+            const currentY = e.touches[0]?.clientY;
+            if (currentY === undefined) return;
+            const dy = start.y - currentY;
+            if (snap !== "high" && dy > 24) {
+              contentTouchRef.current = null;
+              onSnapChange("high");
+            } else if (snap === "high" && start.scrollTop <= 0 && dy < -48) {
+              contentTouchRef.current = null;
+              onSnapChange("low");
+            }
+          }}
+          onTouchEnd={() => {
+            contentTouchRef.current = null;
+          }}
+          onWheel={(e) => {
+            if (snap !== "high" && e.deltaY > 12) {
+              onSnapChange("high");
+            }
+          }}
           className={cn(
             "min-h-0 flex-1 px-4 pb-28",
             isScrollUnlocked

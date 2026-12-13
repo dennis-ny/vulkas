@@ -119,6 +119,7 @@ export function CitizenMyRiskView({
   const dragStartRef = useRef<{ startY: number; startPct: number } | null>(
     null,
   );
+  const contentTouchRef = useRef<{ y: number; scrollTop: number } | null>(null);
   const lastSentAtRef = useRef<number | null>(null);
   const lastSentCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const sendingRef = useRef(false);
@@ -393,23 +394,13 @@ export function CitizenMyRiskView({
     setIsDraggingSheet(false);
     if (!start) return;
 
-    const movedPx = Math.abs(start.startY - e.clientY);
-    if (movedPx < 6) {
-      setSheetHeightPct((prev) => (prev < 46 ? 56 : prev < 72 ? 82 : 34));
+    const deltaY = start.startY - e.clientY;
+    if (Math.abs(deltaY) < 6) {
+      setSheetHeightPct((prev) => (prev >= 72 ? 34 : 82));
       return;
     }
 
-    const snaps = [34, 56, 82];
-    let nearest = snaps[0]!;
-    let minDiff = Math.abs(sheetHeightPct - nearest);
-    for (const s of snaps) {
-      const diff = Math.abs(sheetHeightPct - s);
-      if (diff < minDiff) {
-        minDiff = diff;
-        nearest = s;
-      }
-    }
-    setSheetHeightPct(nearest);
+    setSheetHeightPct(deltaY > 0 ? 82 : 34);
   };
 
   return (
@@ -499,6 +490,38 @@ export function CitizenMyRiskView({
 
         {/* Konten Sheet: hanya bisa di-scroll saat sheet terbuka penuh di mobile, selalu scrollable di desktop */}
         <div
+          onTouchStart={(e) => {
+            if (typeof window !== "undefined" && window.innerWidth >= 768) return;
+            const y = e.touches[0]?.clientY;
+            if (y === undefined) return;
+            contentTouchRef.current = {
+              y,
+              scrollTop: e.currentTarget.scrollTop,
+            };
+          }}
+          onTouchMove={(e) => {
+            const start = contentTouchRef.current;
+            if (!start) return;
+            const currentY = e.touches[0]?.clientY;
+            if (currentY === undefined) return;
+            const dy = start.y - currentY;
+            if (sheetHeightPct < 75 && dy > 24) {
+              contentTouchRef.current = null;
+              setSheetHeightPct(82);
+            } else if (sheetHeightPct >= 75 && start.scrollTop <= 0 && dy < -48) {
+              contentTouchRef.current = null;
+              setSheetHeightPct(34);
+            }
+          }}
+          onTouchEnd={() => {
+            contentTouchRef.current = null;
+          }}
+          onWheel={(e) => {
+            if (typeof window !== "undefined" && window.innerWidth >= 768) return;
+            if (sheetHeightPct < 75 && e.deltaY > 12) {
+              setSheetHeightPct(82);
+            }
+          }}
           className={cn(
             "flex min-h-0 flex-1 flex-col gap-4 px-4 pb-24 md:overflow-y-auto md:pt-4 md:pb-4",
             sheetHeightPct >= 75 && !isDraggingSheet
