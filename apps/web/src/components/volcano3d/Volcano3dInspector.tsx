@@ -74,6 +74,8 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
 }: Volcano3dInspectorProps) {
   const [recSourceOpen, setRecSourceOpen] = useState(false);
   const [geohazardSource, setGeohazardSource] = useState<{
+    sectionKey: "volcano" | "ground_movement" | "earthquake" | "tsunami";
+    quotedFields: string[];
     title: string;
     badge?: string;
     layerName: string;
@@ -269,16 +271,26 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                       type="button"
                       onClick={() =>
                         setGeohazardSource({
+                          sectionKey: "volcano",
+                          quotedFields: [
+                            "data.volcano.namobj",
+                            ...(loc.volcano?.indga != null
+                              ? ["data.volcano.indga"]
+                              : []),
+                            ...(loc.volcano?.remark
+                              ? ["data.volcano.remark"]
+                              : []),
+                          ],
                           title: `${loc.volcano?.namobj ?? "Gunung Api"}${loc.volcano?.indga != null ? ` (KRB ${loc.volcano.indga})` : ""}`,
                           badge:
                             loc.volcano?.indga != null
                               ? `KRB ${loc.volcano.indga}`
                               : undefined,
                           layerName:
-                            "Peta Kawasan Rawan Bencana (KRB) Gunung Api — API Geospasial MAGMA PVMBG",
+                            "Peta Kawasan Rawan Bencana (KRB) Gunung Api — MAGMA Indonesia, PVMBG",
                           verbatim:
                             loc.volcano?.remark?.trim() ||
-                            `Titik koordinat berada pada poligon ${loc.volcano?.namobj ?? "Gunung Api"}${loc.volcano?.indga != null ? ` (KRB ${loc.volcano.indga})` : ""}.`,
+                            `${loc.volcano?.namobj ?? "Gunung Api"}${loc.volcano?.indga != null ? ` (KRB ${loc.volcano.indga})` : ""}`,
                         })
                       }
                       className="cursor-pointer text-left transition-colors hover:text-primary"
@@ -287,9 +299,12 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                         {loc.volcano.namobj ?? "Gunung Api"}
                       </span>
                       {loc.volcano.indga != null && (
-                        <span className="ml-1.5 inline-flex rounded-full bg-destructive px-2 py-0.5 text-[10px] font-extrabold text-white">
-                          KRB {loc.volcano.indga}
-                        </span>
+                        <>
+                          {" "}
+                          <span className="inline-flex rounded-full bg-destructive px-2 py-0.5 text-[10px] font-extrabold text-white">
+                            KRB {loc.volcano.indga}
+                          </span>
+                        </>
                       )}
                       {loc.volcano.remark && (
                         <span className="mt-0.5 block font-normal text-[#6E6B85] underline decoration-[#6E6B85]/50 decoration-dotted underline-offset-4">
@@ -329,13 +344,20 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                       type="button"
                       onClick={() =>
                         setGeohazardSource({
+                          sectionKey: "ground_movement",
+                          quotedFields: [
+                            "data.ground_movement.unsur",
+                            ...(loc.ground_movement?.keterangan
+                              ? ["data.ground_movement.keterangan"]
+                              : []),
+                          ],
                           title: `Kerentanan Gerakan Tanah: ${loc.ground_movement?.unsur}`,
                           badge: loc.ground_movement?.unsur ?? undefined,
                           layerName:
-                            "Peta Zona Kerentanan Gerakan Tanah — API Geospasial MAGMA PVMBG",
+                            "Peta Zona Kerentanan Gerakan Tanah — MAGMA Indonesia, PVMBG",
                           verbatim:
                             loc.ground_movement?.keterangan?.trim() ||
-                            `Zona kerentanan gerakan tanah tingkat ${loc.ground_movement?.unsur} berdasarkan data geospasial PVMBG.`,
+                            `Unsur: ${loc.ground_movement?.unsur}`,
                         })
                       }
                       className="cursor-pointer text-left underline decoration-primary/60 decoration-dotted underline-offset-4 transition-colors hover:text-primary"
@@ -354,9 +376,16 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                       type="button"
                       onClick={() =>
                         setGeohazardSource({
+                          sectionKey: "earthquake",
+                          quotedFields: [
+                            "data.earthquake.kelas",
+                            ...(loc.earthquake?.namobj
+                              ? ["data.earthquake.namobj"]
+                              : []),
+                          ],
                           title: loc.earthquake?.kelas ?? "KRB Gempa Bumi",
                           layerName:
-                            "Peta Kawasan Rawan Bencana (KRB) Gempabumi — API Geospasial MAGMA PVMBG",
+                            "Peta Kawasan Rawan Bencana (KRB) Gempabumi — MAGMA Indonesia, PVMBG",
                           verbatim:
                             loc.earthquake?.namobj?.trim() ||
                             loc.earthquake?.kelas ||
@@ -379,12 +408,24 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                       type="button"
                       onClick={() =>
                         setGeohazardSource({
+                          sectionKey: "tsunami",
+                          quotedFields: [
+                            ...(loc.tsunami?.kelas
+                              ? ["data.tsunami.kelas"]
+                              : []),
+                            ...(loc.tsunami?.namobj
+                              ? ["data.tsunami.namobj"]
+                              : []),
+                            ...(loc.tsunami?.keterangan
+                              ? ["data.tsunami.keterangan"]
+                              : []),
+                          ],
                           title:
                             loc.tsunami?.kelas ||
                             loc.tsunami?.namobj ||
                             "KRB Tsunami",
                           layerName:
-                            "Peta Kawasan Rawan Bencana (KRB) Tsunami — API Geospasial MAGMA PVMBG",
+                            "Peta Kawasan Rawan Bencana (KRB) Tsunami — MAGMA Indonesia, PVMBG",
                           verbatim:
                             loc.tsunami?.keterangan?.trim() ||
                             loc.tsunami?.namobj?.trim() ||
@@ -514,9 +555,87 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
               </DialogHeader>
 
               <div className="space-y-3 text-xs leading-relaxed">
-                <div className="rounded-2xl border border-white/15 bg-card p-3.5 whitespace-pre-line text-white/95">
-                  {geohazardSource.verbatim}
+                {/* 1) Bagian & Field yang Dikutip */}
+                <div className="space-y-1.5 rounded-2xl border border-accent/50 bg-accent/10 p-3.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-accent">
+                      Dikutip dari:
+                    </span>
+                    {geohazardSource.quotedFields.map((field) => (
+                      <code
+                        key={field}
+                        className="rounded-md bg-ink/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent"
+                      >
+                        {field}
+                      </code>
+                    ))}
+                  </div>
+                  <p className="whitespace-pre-line text-white/95">
+                    {geohazardSource.verbatim}
+                  </p>
                 </div>
+
+                {/* 2) Full Response Publik dari MAGMA PVMBG (bagian yang dikutip disorot) */}
+                {loc && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
+                      Respons Lengkap API Publik PVMBG
+                    </p>
+                    <div className="max-h-60 space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-card p-3 font-mono text-[11px] leading-relaxed">
+                      <div className="text-white/75">
+                        <span className="text-white/50">&quot;provinsi&quot;:</span>{" "}
+                        {JSON.stringify(loc.provinsi ?? null)},{" "}
+                        <span className="text-white/50">&quot;kab_kota&quot;:</span>{" "}
+                        {JSON.stringify(loc.kab_kota ?? null)}
+                      </div>
+
+                      {(
+                        [
+                          ["volcano", loc.volcano],
+                          ["volcano_advisory", loc.volcano_advisory],
+                          ["ground_movement", loc.ground_movement],
+                          ["earthquake", loc.earthquake],
+                          ["tsunami", loc.tsunami],
+                        ] as const
+                      ).map(([key, val]) => {
+                        const isHighlighted =
+                          geohazardSource.sectionKey === key;
+                        return (
+                          <div
+                            key={key}
+                            className={cn(
+                              "rounded-xl border p-2.5",
+                              isHighlighted
+                                ? "border-accent bg-accent/15 text-white"
+                                : "border-white/10 bg-ink/60 text-white/70",
+                            )}
+                          >
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                              <span
+                                className={cn(
+                                  "font-bold",
+                                  isHighlighted
+                                    ? "text-accent"
+                                    : "text-white/85",
+                                )}
+                              >
+                                &quot;{key}&quot;:
+                              </span>
+                              {isHighlighted && (
+                                <span className="rounded-full bg-accent px-2 py-0.5 font-sans text-[10px] font-extrabold text-ink">
+                                  Bagian yang dikutip
+                                </span>
+                              )}
+                            </div>
+                            <pre className="select-text overflow-x-auto whitespace-pre-wrap break-words text-[10px]">
+                              {JSON.stringify(val ?? null, null, 2)}
+                            </pre>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="rounded-2xl border border-white/15 bg-card/70 px-3.5 py-2.5 text-[11px] text-white/80">
                   <p className="font-bold text-white">
@@ -524,8 +643,9 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                     {point.meta?.mode ? ` · ${point.meta.mode}` : ""}
                   </p>
                   <p className="mt-0.5 text-muted-foreground">
-                    Endpoint resmi: <code>/api/public/geohazard/my-location</code>
-                    . {OFFICIAL_ATTRIBUTION.disclaimer}
+                    Endpoint publik:{" "}
+                    <code>GET /api/public/geohazard/my-location</code>.{" "}
+                    {OFFICIAL_ATTRIBUTION.disclaimer}
                   </p>
                 </div>
               </div>
