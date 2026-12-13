@@ -337,6 +337,9 @@ export function OperatorDrillModal({
                                 <Badge variant="outline">{volcano.official_status_label}</Badge>
                               )}
                               {volcano.active_drill && <Badge variant="warning">Latihan aktif</Badge>}
+                              <span className="basis-full font-medium text-muted-foreground">
+                                {volcano.total_devices_24h.toLocaleString("id-ID")} perangkat aktif (24 jam)
+                              </span>
                             </span>
                           </label>
                         );
