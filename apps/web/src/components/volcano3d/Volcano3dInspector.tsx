@@ -555,84 +555,168 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
               </DialogHeader>
 
               <div className="space-y-3 text-xs leading-relaxed">
-                {/* 1) Bagian & Field yang Dikutip */}
-                <div className="space-y-1.5 rounded-2xl border border-accent/50 bg-accent/10 p-3.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-accent">
-                      Dikutip dari:
-                    </span>
-                    {geohazardSource.quotedFields.map((field) => (
-                      <code
-                        key={field}
-                        className="rounded-md bg-ink/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent"
-                      >
-                        {field}
-                      </code>
-                    ))}
-                  </div>
+                {/* 1) Penjelasan Resmi dari Bagian yang Diklik */}
+                <div className="space-y-1 rounded-2xl border border-accent/50 bg-accent/10 p-3.5">
+                  <p className="text-[11px] font-extrabold text-accent">
+                    Keterangan Resmi pada Bagian Ini
+                  </p>
                   <p className="whitespace-pre-line text-white/95">
                     {geohazardSource.verbatim}
                   </p>
                 </div>
 
-                {/* 2) Full Response Publik dari MAGMA PVMBG (bagian yang dikutip disorot) */}
+                {/* 2) Ringkasan Lengkap Data Resmi PVMBG pada Titik Ini (bahasa manusia, bukan JSON) */}
                 {loc && (
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
-                      Respons Lengkap API Publik PVMBG
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-extrabold text-white/85">
+                      Seluruh Data Geospasial Resmi pada Titik Ini
                     </p>
-                    <div className="max-h-60 space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-card p-3 font-mono text-[11px] leading-relaxed">
-                      <div className="text-white/75">
-                        <span className="text-white/50">&quot;provinsi&quot;:</span>{" "}
-                        {JSON.stringify(loc.provinsi ?? null)},{" "}
-                        <span className="text-white/50">&quot;kab_kota&quot;:</span>{" "}
-                        {JSON.stringify(loc.kab_kota ?? null)}
-                      </div>
+                    <div className="max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-0.5">
+                      {wilayah && (
+                        <div className="rounded-xl border border-white/10 bg-card/70 px-3 py-2">
+                          <p className="text-[10px] font-bold text-white/60">
+                            Wilayah Administratif
+                          </p>
+                          <p className="font-bold text-white">{wilayah}</p>
+                        </div>
+                      )}
 
-                      {(
-                        [
-                          ["volcano", loc.volcano],
-                          ["volcano_advisory", loc.volcano_advisory],
-                          ["ground_movement", loc.ground_movement],
-                          ["earthquake", loc.earthquake],
-                          ["tsunami", loc.tsunami],
-                        ] as const
-                      ).map(([key, val]) => {
-                        const isHighlighted =
-                          geohazardSource.sectionKey === key;
-                        return (
-                          <div
-                            key={key}
-                            className={cn(
-                              "rounded-xl border p-2.5",
-                              isHighlighted
-                                ? "border-accent bg-accent/15 text-white"
-                                : "border-white/10 bg-ink/60 text-white/70",
-                            )}
-                          >
-                            <div className="mb-1 flex items-center justify-between gap-2">
-                              <span
-                                className={cn(
-                                  "font-bold",
-                                  isHighlighted
-                                    ? "text-accent"
-                                    : "text-white/85",
-                                )}
-                              >
-                                &quot;{key}&quot;:
+                      {loc.volcano && (
+                        <div
+                          className={cn(
+                            "rounded-xl border px-3 py-2",
+                            geohazardSource.sectionKey === "volcano"
+                              ? "border-accent bg-accent/15 text-white"
+                              : "border-white/10 bg-card/70 text-white/85",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold text-white/70">
+                              KRB Gunung Api
+                            </p>
+                            {geohazardSource.sectionKey === "volcano" && (
+                              <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-ink">
+                                Dikutip di sini
                               </span>
-                              {isHighlighted && (
-                                <span className="rounded-full bg-accent px-2 py-0.5 font-sans text-[10px] font-extrabold text-ink">
-                                  Bagian yang dikutip
-                                </span>
-                              )}
-                            </div>
-                            <pre className="select-text overflow-x-auto whitespace-pre-wrap break-words text-[10px]">
-                              {JSON.stringify(val ?? null, null, 2)}
-                            </pre>
+                            )}
                           </div>
-                        );
-                      })}
+                          <p className="mt-0.5 font-bold text-white">
+                            {loc.volcano.namobj ?? "Gunung Api"}
+                            {loc.volcano.indga != null
+                              ? ` — KRB ${loc.volcano.indga}`
+                              : ""}
+                          </p>
+                          {loc.volcano.remark && (
+                            <p className="mt-0.5 text-[11px] text-white/85">
+                              {loc.volcano.remark}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {loc.volcano_advisory && (
+                        <div className="rounded-xl border border-white/10 bg-card/70 px-3 py-2 text-white/85">
+                          <p className="text-[10px] font-bold text-white/70">
+                            Advisory Pemodelan Lahar (Provisional)
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-white/90">
+                            {loc.volcano_advisory.remark ||
+                              loc.volcano_advisory.kelas ||
+                              loc.volcano_advisory.namobj}
+                          </p>
+                        </div>
+                      )}
+
+                      {loc.ground_movement?.unsur && (
+                        <div
+                          className={cn(
+                            "rounded-xl border px-3 py-2",
+                            geohazardSource.sectionKey === "ground_movement"
+                              ? "border-accent bg-accent/15 text-white"
+                              : "border-white/10 bg-card/70 text-white/85",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold text-white/70">
+                              Zona Kerentanan Gerakan Tanah
+                            </p>
+                            {geohazardSource.sectionKey ===
+                              "ground_movement" && (
+                              <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-ink">
+                                Dikutip di sini
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 font-bold text-white">
+                            Tingkat {loc.ground_movement.unsur}
+                          </p>
+                          {loc.ground_movement.keterangan && (
+                            <p className="mt-0.5 text-[11px] text-white/85">
+                              {loc.ground_movement.keterangan}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {loc.earthquake?.kelas && (
+                        <div
+                          className={cn(
+                            "rounded-xl border px-3 py-2",
+                            geohazardSource.sectionKey === "earthquake"
+                              ? "border-accent bg-accent/15 text-white"
+                              : "border-white/10 bg-card/70 text-white/85",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold text-white/70">
+                              KRB Gempa Bumi
+                            </p>
+                            {geohazardSource.sectionKey === "earthquake" && (
+                              <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-ink">
+                                Dikutip di sini
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 font-bold text-white">
+                            {loc.earthquake.kelas}
+                          </p>
+                          {loc.earthquake.namobj && (
+                            <p className="mt-0.5 text-[11px] text-white/85">
+                              {loc.earthquake.namobj}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {(loc.tsunami?.kelas || loc.tsunami?.namobj) && (
+                        <div
+                          className={cn(
+                            "rounded-xl border px-3 py-2",
+                            geohazardSource.sectionKey === "tsunami"
+                              ? "border-accent bg-accent/15 text-white"
+                              : "border-white/10 bg-card/70 text-white/85",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[10px] font-bold text-white/70">
+                              KRB Tsunami
+                            </p>
+                            {geohazardSource.sectionKey === "tsunami" && (
+                              <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-ink">
+                                Dikutip di sini
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 font-bold text-white">
+                            {loc.tsunami?.kelas || loc.tsunami?.namobj}
+                          </p>
+                          {loc.tsunami?.keterangan && (
+                            <p className="mt-0.5 text-[11px] text-white/85">
+                              {loc.tsunami.keterangan}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -643,8 +727,6 @@ export const Volcano3dInspector = memo(function Volcano3dInspector({
                     {point.meta?.mode ? ` · ${point.meta.mode}` : ""}
                   </p>
                   <p className="mt-0.5 text-muted-foreground">
-                    Endpoint publik:{" "}
-                    <code>GET /api/public/geohazard/my-location</code>.{" "}
                     {OFFICIAL_ATTRIBUTION.disclaimer}
                   </p>
                 </div>
