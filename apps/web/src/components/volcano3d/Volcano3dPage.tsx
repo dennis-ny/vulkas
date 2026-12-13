@@ -612,6 +612,7 @@ export function Volcano3dPage() {
     <div
       className={cn(
         "theme-3d-navy relative flex h-dvh flex-col overflow-hidden bg-background text-white",
+        embed && "is-embed",
         panelOpen && "panel-open",
       )}
     >
@@ -856,14 +857,13 @@ export function Volcano3dPage() {
           {/* Panel Kontrol Peta 3D (solid dark tanpa backdrop-filter) */}
           <div
             className={cn(
-              "pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col gap-2",
-              embed ? "md:bottom-28 lg:bottom-24" : "md:bottom-24",
+              "pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col gap-2 md:bottom-24",
               panelOpen && "lg:right-[384px]",
             )}
           >
             {/* Desktop: Inspektor Titik ditaruh tepat di atas Timeline */}
             {selectedVolcano && inspectedPoint && (
-              <div className="pointer-events-auto hidden max-h-[42dvh] w-[400px] max-w-full overflow-y-auto rounded-[24px] border border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:block">
+              <div className="pointer-events-auto hidden max-h-[34dvh] w-[400px] max-w-full overflow-y-auto rounded-[24px] border border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:block lg:max-h-[38dvh]">
                 <Volcano3dInspector
                   volcano={selectedVolcano}
                   detail={detail}
@@ -992,8 +992,8 @@ export function Volcano3dPage() {
               </p>
             )}
 
-            {/* Baris 2: Legenda (hanya 3 warna: Radius larangan, Sektor bahaya, Abu), beri ruang kanan untuk © OSM */}
-            <div className="map-legend-row pointer-events-auto mr-14 flex w-fit max-w-[calc(100%-3.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-white/15 bg-ink/95 px-3.5 py-2 text-[11px] font-semibold text-white/95 shadow-floating">
+            {/* Baris 2: Legenda (hanya 3 warna: Radius larangan, Sektor bahaya, Abu), beri ruang kanan untuk © OSM di mobile */}
+            <div className="map-legend-row pointer-events-auto mr-14 flex w-fit max-w-[calc(100%-3.5rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-white/15 bg-ink/95 px-3.5 py-2 text-[11px] font-semibold text-white/95 shadow-floating md:mr-0 md:max-w-full">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block size-2.5 rounded-full bg-destructive" />
                 <span>Radius larangan</span>
@@ -1007,13 +1007,30 @@ export function Volcano3dPage() {
                 <span>Abu</span>
               </span>
             </div>
+
+            {/* Desktop layar kecil (768px-1279px) mode embed: taruh footer tepat di atas navigasi bawah agar tidak bertabrakan */}
+            {embed && (
+              <div className="pointer-events-auto hidden w-fit max-w-md md:block xl:hidden">
+                <AttributionFooter
+                  updatedAt={meta?.fetched_at}
+                  dataMode={dataMode}
+                  variant="dark"
+                  hideHackathonBrand
+                  dense
+                  compact
+                  className="rounded-[20px] border border-white/15 bg-ink shadow-floating"
+                />
+              </div>
+            )}
           </div>
 
-          {/* Desktop: Sumber data footer berbentuk card kotak sejajar horizontal dengan navigasi bawah */}
+          {/* Desktop lebar (>=1280px embed, atau semua desktop standalone): footer card sejajar kiri bawah */}
           <div
             className={cn(
-              "pointer-events-auto absolute left-3 z-20 hidden w-fit max-w-[165px] md:block lg:max-w-[260px] xl:max-w-sm",
-              embed ? "bottom-4" : "bottom-3",
+              "pointer-events-auto absolute left-3 z-20 hidden w-fit",
+              embed
+                ? "bottom-4 max-w-[330px] xl:block 2xl:max-w-sm"
+                : "bottom-3 max-w-[240px] md:block lg:max-w-[300px] xl:max-w-sm",
             )}
           >
             <AttributionFooter
@@ -1035,7 +1052,8 @@ export function Volcano3dPage() {
             role="group"
             aria-label="Kontrol peta 3D"
             className={cn(
-              "map-controls absolute inset-x-0 bottom-0 z-30 flex max-h-[65dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-xs text-primary-foreground shadow-floating md:inset-x-auto md:bottom-3 md:right-3 md:w-[320px] md:rounded-[28px] md:border",
+              "map-controls absolute inset-x-0 bottom-0 z-30 flex max-h-[65dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-xs text-primary-foreground shadow-floating md:inset-x-auto md:right-3 md:w-[320px] md:rounded-[28px] md:border",
+              embed ? "md:bottom-24" : "md:bottom-3",
               panelOpen && "lg:right-[384px]",
             )}
           >
@@ -1221,7 +1239,10 @@ export function Volcano3dPage() {
         {timelineOpen && !inspectedPoint && (
           <section
             aria-label="Timeline Kejadian Gunung Api"
-            className="absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:inset-x-auto md:bottom-3 md:left-3 md:w-[440px] md:rounded-[28px] md:border"
+            className={cn(
+              "absolute inset-x-0 bottom-0 z-30 max-h-[65dvh] overflow-y-auto rounded-t-[28px] border-t border-white/20 bg-primary p-4 text-primary-foreground shadow-floating md:inset-x-auto md:left-3 md:w-[440px] md:rounded-[28px] md:border",
+              embed ? "md:bottom-24" : "md:bottom-3",
+            )}
           >
             <Volcano3dTimeline
               volcanoCode={selectedCode}
@@ -1255,7 +1276,8 @@ export function Volcano3dPage() {
             id="side-panel"
             tabIndex={-1}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink p-4 text-white shadow-floating lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border",
+              "absolute inset-x-0 bottom-0 z-30 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-t-[28px] border-t border-accent/35 bg-ink p-4 text-white shadow-floating lg:inset-x-auto lg:right-3 lg:top-[92px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-[24px] lg:border",
+              embed ? "lg:bottom-24" : "lg:bottom-3",
               webglUnsupported &&
                 "inset-3 bottom-20 max-h-none w-auto rounded-[24px] border border-accent/35 lg:inset-x-3 lg:bottom-24 lg:top-[92px] lg:w-auto",
             )}

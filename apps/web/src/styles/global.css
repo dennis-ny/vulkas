@@ -102,8 +102,22 @@
   max-width: calc(100% - 24px);
 }
 
+@media (min-width: 768px) {
+  .theme-3d-navy.is-embed .maplibregl-ctrl-top-right {
+    bottom: 20px;
+    right: 12px;
+    max-width: 175px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .theme-3d-navy.is-embed .maplibregl-ctrl-top-right {
+    max-width: 320px;
+  }
+}
+
 @media (min-width: 1024px) {
-  .theme-3d-navy.panel-open .maplibregl-ctrl-top-right {
+  .theme-3d-navy:not(.is-embed).panel-open .maplibregl-ctrl-top-right {
     right: 384px;
   }
 }

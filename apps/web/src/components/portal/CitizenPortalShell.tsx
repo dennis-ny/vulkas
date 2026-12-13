@@ -263,7 +263,7 @@ export function CitizenPortalShell({
         <div
           role="tablist"
           aria-label="Menu Portal Warga"
-          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none"
+          className="pointer-events-auto mx-auto grid w-full max-w-lg grid-cols-4 gap-1 rounded-full border border-border/80 bg-card/95 p-1.5 shadow-[0_8px_24px_rgba(15,11,44,0.12)] md:w-fit md:max-w-none min-[900px]:flex min-[900px]:items-center"
         >
           {CITIZEN_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -276,7 +276,7 @@ export function CitizenPortalShell({
                 aria-selected={isActive}
                 onClick={() => handleSelect(tab.id)}
                 className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:flex-row min-[900px]:gap-1.5 min-[900px]:px-4 min-[900px]:py-2.5 min-[900px]:text-xs",
+                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[900px]:flex-row min-[900px]:gap-1.5 min-[900px]:px-3 min-[900px]:py-2 xl:px-4 xl:py-2.5 xl:text-xs",
                   isActive
                     ? "bg-ink text-white"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
