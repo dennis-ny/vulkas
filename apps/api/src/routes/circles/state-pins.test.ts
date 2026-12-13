@@ -7,8 +7,11 @@ import {
   createMemoryGeohazardCacheStore,
   type RiskVolcanoRecord,
 } from "../../risk";
+import type { SyncActivityEvent, SyncEventListener } from "../../worker";
 import {
+  attachCircleEmergencyListener,
   createCircleRoutes,
+  createGeohazardPurgeScheduler,
   createHistoryPurgeScheduler,
   createMemoryCircleStateStore,
   createMemoryCircleStore,
@@ -461,5 +464,73 @@ describe("CIRCLE-03: Lokasi, Check-in, Status Keselamatan, Pin Tetap, State, & S
     const deletedAfterEmergency = await purgeJob.runOnce();
     expect(deletedAfterEmergency).toBe(1);
     expect(h.stateStore.getHistory(c1.json.member.id)).toHaveLength(0);
+  });
+
+  it("attachCircleEmergencyListener memicu Mode Darurat dari event sync worker & J8 membersihkan geohazard_cache > 7 hari", async () => {
+    const h = buildHarness();
+    const d1 = h.device();
+    const c1 = await d1.call("POST", "/", {
+      circle_name: "Keluarga Lereng",
+      nickname: "Ibu",
+      consent: true,
+    });
+    h.stateStore.seedCircle({
+      id: c1.json.circle.id,
+      name: "Keluarga Lereng",
+      code: (c1.json.circle.code as string).replace("-", ""),
+    });
+    h.stateStore.seedMember({
+      id: c1.json.member.id,
+      circleId: c1.json.circle.id,
+      nickname: "Ibu",
+      role: "admin",
+    });
+    await d1.call("POST", "/location", {
+      lat: -8.17,
+      lng: 112.96,
+      recorded_at: h.getNow().toISOString(),
+    });
+
+    const listeners = new Set<SyncEventListener>();
+    const fakeWorker = {
+      onEvent(fn: SyncEventListener) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    };
+    const emit = async (ev: SyncActivityEvent) => {
+      for (const fn of listeners) await fn(ev);
+    };
+
+    const unsubscribe = attachCircleEmergencyListener(fakeWorker, {
+      stateStore: h.stateStore,
+      getVolcanoCoords: async (code) =>
+        code === "SMR" ? { lat: SEMERU.lat, lng: SEMERU.lng } : null,
+      logger: { info: () => {}, warn: () => {} },
+    });
+
+    await emit({
+      type: "new_ven",
+      venId: "ven-999",
+      volcanoCode: "SMR",
+      publishedAt: h.getNow(),
+      detectedAt: h.getNow(),
+    });
+    unsubscribe();
+
+    const state = await d1.call("GET", "/state");
+    expect(state.json.emergency.active).toBe(true);
+    expect(state.json.emergency.volcano_code).toBe("SMR");
+    expect(state.json.emergency.reason).toContain("Informasi Letusan");
+
+    // Uji J8: purge geohazard_cache > 7 hari
+    const geoStore = createMemoryGeohazardCacheStore();
+    geoStore.seed("-8.170,112.960", { provinsi: "Jawa Timur" }, h.getNow());
+    const geoPurge = createGeohazardPurgeScheduler({
+      cacheStore: geoStore,
+      now: () => h.getNow().getTime() + 8 * 24 * 60 * 60_000,
+    });
+    expect(await geoPurge.runOnce()).toBe(1);
+    expect(geoStore.size()).toBe(0);
   });
 });

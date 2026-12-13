@@ -549,9 +549,9 @@ export function CircleMainMapScreen({
         {sheetContentOverride ? (
           sheetContentOverride
         ) : (
-          <div className="space-y-4">
-            {/* 4.1 Hero Card — Midnight Navy (selalu terlihat sejak Rendah 34%) */}
-            <Card variant="navy" className="p-4">
+          <div className="space-y-3">
+            {/* 4.1 Hero Card — Midnight Navy (selalu terlihat sejak Rendah) */}
+            <Card variant="navy" className="p-3.5">
               {/* Baris 1: Nama lingkar · jumlah anggota + Badge MODE DARURAT */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <div className="min-w-0">

@@ -1,11 +1,24 @@
 import { app } from "./app";
 import { createLlmClient } from "./llm";
 import {
+  attachCircleEmergencyListener,
+  createGeohazardPurgeScheduler,
+  createHistoryPurgeScheduler,
+  createInactiveMemberPurgeScheduler,
+  createJoinRequestCleanupScheduler,
+} from "./routes/circles";
+import {
   createLiveMagmaSyncDataProvider,
   createMagmaSyncWorker,
 } from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
+
+// Scheduler retensi & privasi Lingkar Aman Keluarga (J5, J6, J7, J8)
+createHistoryPurgeScheduler().start();
+createJoinRequestCleanupScheduler().start();
+createInactiveMemberPurgeScheduler().start();
+createGeohazardPurgeScheduler().start();
 
 const enableMagmaSync = process.env.MAGMA_SYNC_WORKER === "true";
 const enableProposalWorker = process.env.PROPOSAL_WORKER === "true";
@@ -17,6 +30,7 @@ if (enableMagmaSync || enableProposalWorker) {
   });
 
   if (enableMagmaSync) {
+    attachCircleEmergencyListener(worker);
     console.log("[worker] MAGMA sync worker aktif (MAGMA_SYNC_WORKER=true)");
     void worker.start().catch((err) => {
       console.error(
