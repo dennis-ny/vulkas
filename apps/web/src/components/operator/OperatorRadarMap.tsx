@@ -2,6 +2,7 @@ import {
   VULNERABILITY_COLOR_MAP,
   type OperatorRadarPinDto,
   type OperatorVolcanoRadarResponse,
+  type VolcanoSelectorOption,
 } from "@/lib/operator-radar";
 import {
   classifyCitizenCompliance,
@@ -19,6 +20,7 @@ import {
   ChevronDown,
   ChevronUp,
   Crosshair,
+  Globe2,
   Home,
   Lock,
   MapPinOff,
@@ -32,6 +34,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface OperatorRadarMapProps {
   radarData: OperatorVolcanoRadarResponse | null;
+  volcanoOptions?: readonly VolcanoSelectorOption[];
+  onSelectVolcano?: (code: string) => void;
   pins: readonly OperatorRadarPinDto[];
   selectedPinTag: string | null;
   onSelectPin: (publicTag: string) => void;
@@ -72,6 +76,9 @@ function createOsmStyle(): maplibregl.StyleSpecification {
   };
 }
 
+const SUMMIT_PIN_CLASS =
+  "flex items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] font-bold text-[#FED41E] shadow-lg";
+
 function createSummitMarkerElement(
   name: string,
   statusLabel: string,
@@ -86,7 +93,7 @@ function createSummitMarkerElement(
 
   const pin = document.createElement("div");
   pin.className =
-    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#0F0B2C] text-[12px] font-bold text-[#FED41E] shadow-lg";
+    `${SUMMIT_PIN_CLASS} size-7 text-[12px]`;
   pin.textContent = "▲";
 
   wrap.appendChild(pill);
@@ -261,6 +268,8 @@ function createCitizenPinElement(
  */
 export function OperatorRadarMap({
   radarData,
+  volcanoOptions,
+  onSelectVolcano,
   pins,
   selectedPinTag,
   onSelectPin,
@@ -288,6 +297,28 @@ export function OperatorRadarMap({
 
   const volcano = radarData?.volcano ?? null;
   const privacyLocked = radarData?.privacy_locked ?? false;
+
+  const catalogSummits = useMemo(
+    () => volcanoOptions?.filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng)),
+    [volcanoOptions],
+  );
+  const selectedVolcanoCode = volcano?.code;
+
+  async function showAllVolcanoes() {
+    const map = mapRef.current;
+    if (!map || !catalogSummits?.length) return;
+    const { LngLatBounds } = await import("maplibre-gl");
+    if (map !== mapRef.current) return;
+    const bounds = new LngLatBounds();
+    for (const summit of catalogSummits) bounds.extend([summit.lng, summit.lat]);
+    map.fitBounds(bounds, {
+      padding: fullScreen
+        ? { top: 132, bottom: 240, left: 32, right: 32 }
+        : 48,
+      maxZoom: 11,
+      duration: 450,
+    });
+  }
 
   const nearbyVillages = useMemo(
     () => getNearbyVillagesForVolcano(volcano),
@@ -411,16 +442,46 @@ export function OperatorRadarMap({
     };
   }, []);
 
+  useEffect(() => {
+    if (!catalogSummits?.length || !onSelectVolcano) return;
+    let cancelled = false;
+    const markers: maplibregl.Marker[] = [];
+    void import("maplibre-gl").then((ml) => {
+      const map = mapRef.current;
+      if (!map || cancelled) return;
+
+      for (const summit of catalogSummits) {
+        if (summit.code === selectedVolcanoCode) continue;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `${SUMMIT_PIN_CLASS} size-5 cursor-pointer text-[9px] hover:size-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
+        button.title = `G. ${summit.name} · ${summit.official_status_label}`;
+        button.setAttribute("aria-label", `Pilih G. ${summit.name}`);
+        button.textContent = "▲";
+        button.addEventListener("click", (event) => {
+          event.stopPropagation();
+          onSelectVolcano(summit.code);
+        });
+        markers.push(new ml.Marker({ element: button, anchor: "center" })
+          .setLngLat([summit.lng, summit.lat])
+          .addTo(map));
+      }
+    });
+    return () => {
+      cancelled = true;
+      for (const marker of markers) marker.remove();
+    };
+  }, [catalogSummits, selectedVolcanoCode, onSelectVolcano]);
+
   // Sinkronkan zona rekomendasi, marker gunung, dan titik warga
   useEffect(() => {
     let cancelled = false;
 
     async function syncMap() {
-      const map = mapRef.current;
-      if (!map || !volcano) return;
-
+      if (!volcano) return;
       const ml = await import("maplibre-gl");
-      if (cancelled || !mapRef.current) return;
+      const map = mapRef.current;
+      if (cancelled || !map) return;
 
       const apply = () => {
         if (cancelled || !mapRef.current) return;
@@ -586,6 +647,18 @@ export function OperatorRadarMap({
         </div>
       ) : (
         <div ref={containerRef} className="h-full w-full" />
+      )}
+
+      {!mapError && Boolean(catalogSummits?.length) && onSelectVolcano && (
+        <button
+          type="button"
+          aria-label="Tampilkan semua gunung"
+          onClick={() => void showAllVolcanoes()}
+          className={`absolute left-3 z-10 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-bold text-foreground shadow-card hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary ${fullScreen ? "top-28" : "top-3"}`}
+        >
+          <Globe2 className="size-4" aria-hidden="true" />
+          Semua gunung
+        </button>
       )}
 
       {/* Ringkasan Kepatuhan Evakuasi (hanya mode legacy non-fillParent) */}
