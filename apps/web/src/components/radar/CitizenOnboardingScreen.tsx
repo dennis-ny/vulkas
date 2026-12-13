@@ -1,10 +1,7 @@
 import type { VulnerabilityCategory } from "@vulkas/shared";
-import { Loader2, MapPin, Mountain, ShieldCheck } from "lucide-react";
+import { Loader2, MapPin, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import {
-  AttributionFooter,
-  type DataSourceMode,
-} from "@/components/shared";
+import type { DataSourceMode } from "@/components/shared";
 import {
   Badge,
   Button,
@@ -158,22 +155,22 @@ export function CitizenOnboardingScreen({
 
   return (
     <Dialog open>
-      <div aria-hidden="true" className="min-h-dvh bg-background" />
       <DialogContent
         data-screen="W-01"
         showCloseButton={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
-        className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0"
+        className="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-[24px] bg-white p-0 text-ink"
       >
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           <header className="space-y-2.5 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-tight">
-                <span className="inline-flex size-6 items-center justify-center rounded-full bg-ink text-accent">
-                  <Mountain className="size-3.5" aria-hidden="true" />
-                </span>
-                VULKAS
+              <span className="inline-flex items-center">
+                <img
+                  src="/Vulkas-logo.png"
+                  alt="VULKAS"
+                  className="h-7 w-auto object-contain"
+                />
               </span>
               <Badge variant="accent" className="px-3 py-1 text-xs">
                 Tanpa Daftar Akun
@@ -187,7 +184,7 @@ export function CitizenOnboardingScreen({
           </header>
 
           <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 sm:px-6">
-            <section aria-labelledby="onboarding-category-title" className="min-w-0 space-y-2 rounded-[24px] border border-border p-3">
+            <section aria-labelledby="onboarding-category-title" className="min-w-0 space-y-2 rounded-[24px] border border-border bg-white p-4">
               <h2 id="onboarding-category-title" className="text-sm font-extrabold">
                 Kategori Saya (Opsional)
               </h2>
@@ -205,7 +202,7 @@ export function CitizenOnboardingScreen({
               </p>
             </section>
 
-            <section className="min-w-0 rounded-[24px] border border-border bg-background p-3">
+            <section className="min-w-0 rounded-[24px] border border-border bg-white p-4">
               <label htmlFor="citizen-consent-checkbox" className="flex cursor-pointer items-start gap-2.5">
                 <Checkbox
                   id="citizen-consent-checkbox"
@@ -227,11 +224,9 @@ export function CitizenOnboardingScreen({
               </label>
             </section>
           </div>
-
-          <AttributionFooter updatedAt={updatedAt} dataMode={dataMode} />
         </div>
 
-        <div className="shrink-0 border-t border-border bg-card p-3 sm:px-6">
+        <div className="shrink-0 border-t border-border bg-white p-3 sm:px-6">
           {consentError && (
             <p role="alert" className="mb-2 text-xs font-semibold text-destructive">
               {consentError}
