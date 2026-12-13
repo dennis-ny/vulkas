@@ -420,7 +420,6 @@ export function CircleTabApp({
           <CircleHomeScreen
             onStartCreate={() => setState({ view: "S-02" })}
             onStartJoin={() => setState({ view: "S-04", initialCode: "" })}
-            onOpenRiskCheck={() => setState({ view: "S-19", returnTo: "S-01" })}
           />
         </section>
       </div>
