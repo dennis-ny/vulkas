@@ -471,23 +471,39 @@ export function CitizenMyRiskMap({
             <Settings className="size-5" aria-hidden="true" />
           </button>
 
-          <Badge
-            variant="accent"
-            title={hasGps ? `GPS Aktif • ${gpsAgeText}` : "Lokasi Belum Aktif"}
-            className="pointer-events-auto border border-accent px-2.5 py-2 shadow-floating md:px-3 md:py-1.5"
+          <button
+            type="button"
+            onClick={onRefreshGps}
+            disabled={refreshingGps}
+            aria-label={
+              hasGps
+                ? `GPS Aktif (${gpsAgeText}) — ketuk untuk memperbarui lokasi`
+                : "Lokasi belum aktif — ketuk untuk mengaktifkan GPS"
+            }
+            title={
+              hasGps
+                ? `GPS Aktif • ${gpsAgeText} (klik untuk perbarui)`
+                : "Lokasi Belum Aktif (klik untuk aktifkan GPS)"
+            }
+            className="pointer-events-auto inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-accent bg-accent px-3 text-xs font-extrabold text-accent-foreground shadow-floating transition-transform hover:brightness-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70 md:h-auto md:px-3 md:py-1.5"
           >
-            {hasGps ? (
+            {refreshingGps ? (
               <>
-                <MapPin className="size-3.5 md:size-3" aria-hidden="true" />
+                <Loader2 className="size-4 animate-spin md:size-3" aria-hidden="true" />
+                <span className="hidden md:inline">Memperbarui GPS...</span>
+              </>
+            ) : hasGps ? (
+              <>
+                <MapPin className="size-4 md:size-3" aria-hidden="true" />
                 <span className="hidden md:inline">GPS Aktif • {gpsAgeText}</span>
               </>
             ) : (
               <>
-                <MapPinOff className="size-3.5 md:size-3" aria-hidden="true" />
+                <MapPinOff className="size-4 md:size-3" aria-hidden="true" />
                 <span className="hidden md:inline">Lokasi Belum Aktif</span>
               </>
             )}
-          </Badge>
+          </button>
         </div>
 
         <a

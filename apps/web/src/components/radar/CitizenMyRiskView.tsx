@@ -603,7 +603,7 @@ export function CitizenMyRiskView({
         ref={sheetRef}
         aria-label="Ringkasan Risiko dan Anggota Keluarga"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-20 flex h-[84dvh] flex-col rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)] will-change-transform",
+          "fixed inset-x-0 bottom-0 z-20 flex h-[84dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-white/20 bg-primary text-primary-foreground shadow-[0_-8px_28px_rgba(15,11,44,0.18)] will-change-transform",
           hasFamilyMembers
             ? "md:inset-x-auto md:bottom-4 md:left-4 md:top-[76px] md:!h-auto md:w-[400px] md:!translate-y-0 md:rounded-[28px] md:border md:border-white/20"
             : "md:inset-x-auto md:bottom-auto md:left-4 md:top-[76px] md:!h-auto md:max-h-[calc(100dvh-6rem)] md:w-[400px] md:!translate-y-0 md:rounded-[28px] md:border md:border-white/20",
@@ -685,7 +685,7 @@ export function CitizenMyRiskView({
             }
           }}
           className={cn(
-            "flex min-h-0 flex-1 flex-col gap-4 px-4 pb-24 md:overflow-y-auto md:pt-4 md:pb-4",
+            "mx-4 flex min-h-0 flex-1 flex-col gap-4 rounded-t-[20px] pb-24 md:mx-0 md:overflow-y-auto md:rounded-t-none md:px-4 md:pt-4 md:pb-4",
             isSheetExpanded
               ? "overflow-y-auto overscroll-contain"
               : "overflow-hidden touch-none",
