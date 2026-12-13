@@ -4,22 +4,38 @@ import { createMagmaSyncWorker } from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
 
-if (process.env.PROPOSAL_WORKER === "true") {
+const enableMagmaSync = process.env.MAGMA_SYNC_WORKER === "true";
+const enableProposalWorker = process.env.PROPOSAL_WORKER === "true";
+
+if (enableMagmaSync || enableProposalWorker) {
   const worker = createMagmaSyncWorker({ llmClient: createLlmClient() });
-  console.log("[worker] proposal worker aktif");
-  const run = async () => {
-    try {
-      const s = await worker.processProposals();
-      console.log("[worker] processProposals:", JSON.stringify(s));
-    } catch (err) {
+
+  if (enableMagmaSync) {
+    console.log("[worker] MAGMA sync worker aktif (MAGMA_SYNC_WORKER=true)");
+    void worker.start().catch((err) => {
       console.error(
-        "[worker] processProposals error:",
+        "[worker] magma sync start error:",
         err instanceof Error ? err.message : String(err),
       );
-    }
-  };
-  void run();
-  setInterval(run, 60_000);
+    });
+  }
+
+  if (enableProposalWorker) {
+    console.log("[worker] proposal worker aktif");
+    const run = async () => {
+      try {
+        const s = await worker.processProposals();
+        console.log("[worker] processProposals:", JSON.stringify(s));
+      } catch (err) {
+        console.error(
+          "[worker] processProposals error:",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    };
+    void run();
+    setInterval(run, 60_000);
+  }
 }
 
 export default { port, idleTimeout: 60, fetch: app.fetch };

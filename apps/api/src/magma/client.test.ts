@@ -107,6 +107,7 @@ describe("magma client: single-flight login lock & 1-hour DB cooldown", () => {
       baseUrl: TEST_BASE_URL,
       appId: TEST_APP_ID,
       secretKey: TEST_SECRET,
+      allowLogin: true,
       store,
       fetchImpl: fetchMock,
       now: () => nowMs,
@@ -189,6 +190,7 @@ describe("magma client: single-flight login lock & 1-hour DB cooldown", () => {
       baseUrl: TEST_BASE_URL,
       appId: TEST_APP_ID,
       secretKey: TEST_SECRET,
+      allowLogin: true,
       store,
       fetchImpl: fetchMock,
       now: () => currentTime,
@@ -251,6 +253,7 @@ describe("magma client: single-flight login lock & 1-hour DB cooldown", () => {
       baseUrl: TEST_BASE_URL,
       appId: TEST_APP_ID,
       secretKey: TEST_SECRET,
+      allowLogin: true,
       store,
       fetchImpl: fetchMock,
       now: () => currentTime,
@@ -301,6 +304,7 @@ describe("magma client: single-flight login lock & 1-hour DB cooldown", () => {
       baseUrl: TEST_BASE_URL,
       appId: TEST_APP_ID,
       secretKey: TEST_SECRET,
+      allowLogin: true,
       store,
       fetchImpl: fetch429,
       now: () => currentTime,
@@ -402,5 +406,51 @@ describe("magma client: single-flight login lock & 1-hour DB cooldown", () => {
     expect(err).toBeInstanceOf(MagmaError);
     expect((err as MagmaError).code).toBe("NOT_OFFICIAL");
     expect(fetchCalled).toBe(false);
+  });
+
+  it("guardrail allowLogin=false memblokir /api/login/stakeholder tanpa mengubah magma_auth, tapi tetap membaca token valid secara read-only", async () => {
+    const store = createMemoryMagmaAuthStore();
+    let fetchCalls = 0;
+    const nowMs = Date.UTC(2026, 11, 12, 8, 0, 0);
+
+    const devClient = createMagmaClient({
+      baseUrl: TEST_BASE_URL,
+      appId: TEST_APP_ID,
+      secretKey: TEST_SECRET,
+      allowLogin: false,
+      store,
+      now: () => nowMs,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+      logger: { info: () => {}, warn: () => {}, error: () => {} },
+    });
+
+    // 1) Saat magma_auth kosong -> tolak LOGIN_DISABLED tanpa menyentuh fetch atau menulis lastLoginAt
+    let blockedErr: unknown;
+    try {
+      await devClient.getBearerToken();
+    } catch (e) {
+      blockedErr = e;
+    }
+    expect(blockedErr).toBeInstanceOf(MagmaError);
+    expect((blockedErr as MagmaError).code).toBe("LOGIN_DISABLED");
+    expect(fetchCalls).toBe(0);
+    expect(await store.read()).toBeNull();
+
+    // 2) Saat server produksi menyimpan token valid di magma_auth -> instance dev langsung bisa memakainya secara read-only
+    await store.save({
+      token: TEST_TOKEN,
+      expiredAt: new Date(Date.UTC(2026, 11, 13, 0, 0, 0)),
+      lastLoginAt: new Date(nowMs),
+      loginBlockedUntil: null,
+    });
+    const token = await devClient.getBearerToken();
+    expect(token).toBe(TEST_TOKEN);
+    expect(fetchCalls).toBe(0);
   });
 });
