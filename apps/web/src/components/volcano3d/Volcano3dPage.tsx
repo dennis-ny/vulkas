@@ -621,8 +621,8 @@ export function Volcano3dPage() {
       {/* Header Mengambang di atas Peta 3D (tanpa background header) */}
       <header className="topbar pointer-events-none absolute inset-x-0 top-3 z-30 px-3 sm:px-4">
         <div className="relative mx-auto flex items-start justify-between gap-2">
-          {/* Brand VULKAS putih transparan: tengah atas di mobile, kiri di desktop, tanpa bg */}
-          <div className="brand pointer-events-none absolute left-1/2 inline-flex h-9 -translate-x-1/2 select-none items-center justify-center md:pointer-events-auto md:static md:h-10 md:translate-x-0 md:px-1">
+          {/* Brand VULKAS putih transparan dengan kapsul biru tua (Midnight Navy) */}
+          <div className="brand pointer-events-none absolute left-1/2 inline-flex h-9 -translate-x-1/2 select-none items-center justify-center rounded-full border border-white/15 bg-ink px-3.5 shadow-floating md:pointer-events-auto md:static md:h-10 md:translate-x-0 md:px-4">
             {embed ? (
               <img
                 src="/Logo_Vulkas_putih_transparan.png"
