@@ -212,7 +212,7 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
   - Saat `LLM_BASE_URL` kosong atau AI mengembalikan JSON rusak / HTTP `429`, sistem jatuh mulus ke parser lokal tanpa melempar error ke pengguna.
 
 ### - [x] CORE-04: Background Worker Sinkronisasi Berkala MAGMA & Deteksi Kenaikan Aktivitas
-- **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #69 | **Branch:** `fix/CORE-04-pic-live-magma` | **Depends on:** `CORE-02, CORE-03`
+- **Epic:** `epic:core-backend` | **Owner:** `Dev-A` | **Priority:** `P0` | **Issue:** #69 | **Branch:** `feat/CORE-04-magma-sync-worker` | **Depends on:** `CORE-02, CORE-03`
 - **Referensi Dokumen:** `docs/lingkar_keluarga/lingkar-aman-keluarga-technical-spec.md` (Bagian 10), `docs/rekomendasi/pic-dispatch-technical-spec.md` (Bagian 10)
 - **Tujuan Singkat:** Menjalankan jadwal sinkronisasi latar belakang yang mengisi tabel database dari MAGMA secara hemat kuota (<10% batas harian) dengan jeda aman antar-panggilan.
 - **Rincian Pekerjaan:**

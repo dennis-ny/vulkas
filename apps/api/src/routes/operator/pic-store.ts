@@ -1,4 +1,3 @@
-import { liveRecommendations } from "../../pic/live-recommendations";
 import type {
   AssignmentOrigin,
   AssignmentStatus,
@@ -455,7 +454,6 @@ function computePicSources(
 
   return {
     ...buildSources({
-      ...(liveRecommendations.usingSnapshot ? { mode: "SNAPSHOT LOKAL", stale: true } : {}),
       updatedAt: oldestSuccessMs ? new Date(oldestSuccessMs) : nowDate,
       staleSources,
     }),
@@ -766,7 +764,7 @@ export function createPrismaOperatorPicStore(
     async listRecommendations(params, nowDate = new Date()) {
       const [rows, agencies, syncStates] = await Promise.all([
         db.recommendation.findMany({
-          where: { ...liveRecommendations.where(), isCurrent: !params.archived },
+          where: { isCurrent: !params.archived },
           include: {
             assignment: true,
             proposalQueue: { select: { recommendationId: true } },
@@ -959,7 +957,7 @@ export function createPrismaOperatorPicStore(
     async getRecommendationDetail(id, nowDate = new Date()) {
       const [row, agencies, auditRows, syncStates] = await Promise.all([
         db.recommendation.findUnique({
-          where: { ...liveRecommendations.where(), id },
+          where: { id },
           include: {
             assignment: true,
             proposalQueue: { select: { recommendationId: true } },
@@ -992,7 +990,7 @@ export function createPrismaOperatorPicStore(
           db.assignment.count({
             where: {
               primaryAgencyId: assignment.primaryAgencyId,
-              recommendation: { ...liveRecommendations.where(), isCurrent: true },
+              recommendation: { isCurrent: true },
             },
           }),
           loadOperatorNames([assignment.approvedBy, assignment.updatedBy]),
@@ -1058,7 +1056,7 @@ export function createPrismaOperatorPicStore(
     async approveAssignment(id, version, actor, nowDate = new Date()) {
       return db.$transaction(async (tx) => {
         const rec = await tx.recommendation.findUnique({
-          where: { ...liveRecommendations.where(), id },
+          where: { id },
           include: { assignment: true },
         });
         if (!rec || !rec.assignment) {
@@ -1171,7 +1169,7 @@ export function createPrismaOperatorPicStore(
       for (const item of items) {
         const res = await db.$transaction(async (tx) => {
           const rec = await tx.recommendation.findUnique({
-            where: { ...liveRecommendations.where(), id: item.id },
+            where: { id: item.id },
             include: { assignment: true },
           });
           if (!rec || !rec.assignment) {
@@ -1262,7 +1260,7 @@ export function createPrismaOperatorPicStore(
       return db.$transaction(async (tx) => {
         const [rec, agencies] = await Promise.all([
           tx.recommendation.findUnique({
-            where: { ...liveRecommendations.where(), id },
+            where: { id },
             include: { assignment: true },
           }),
           loadAgencyMap(tx),
@@ -1399,7 +1397,7 @@ export function createPrismaOperatorPicStore(
     ) {
       const uniqueIds = Array.from(new Set(recommendationIds));
       const recs = await db.recommendation.findMany({
-        where: { ...liveRecommendations.where(), id: { in: uniqueIds } },
+        where: { id: { in: uniqueIds } },
         include: { assignment: { select: { status: true } } },
       });
       const byId = new Map(recs.map((r) => [r.id, r]));

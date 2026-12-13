@@ -4,14 +4,8 @@ import { createMagmaSyncWorker } from "./worker";
 
 const port = Number(process.env.PORT ?? 3000);
 
-const proposalsEnabled = process.env.PROPOSAL_WORKER === "true";
-const worker = createMagmaSyncWorker({
-  llmClient: proposalsEnabled ? createLlmClient() : null,
-});
-
-async function startWorker() {
-  await worker.startSync();
-  if (!proposalsEnabled) return;
+if (process.env.PROPOSAL_WORKER === "true") {
+  const worker = createMagmaSyncWorker({ llmClient: createLlmClient() });
   console.log("[worker] proposal worker aktif");
   const run = async () => {
     try {
@@ -24,12 +18,8 @@ async function startWorker() {
       );
     }
   };
-  await run();
+  void run();
   setInterval(run, 60_000);
 }
-
-void startWorker().catch(() => {
-  console.error("[worker] gagal memulai sinkronisasi MAGMA");
-});
 
 export default { port, idleTimeout: 60, fetch: app.fetch };
