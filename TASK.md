@@ -343,6 +343,8 @@ Gelombang 5 (bersama): FINAL-01..05, lalu PLUS-* bila waktu masih ada
 - **Kriteria Selesai (Acceptance Criteria):**
   - Peta menampilkan atribusi `© OpenStreetMap contributors` & footer atribusi MAGMA, serta seluruh teks risiko menampilkan fakta terukur tanpa vonis *"Zona Aman"*.
 
+- [x] Tindak lanjut RADAR-06 pada `feat/RADAR-06-my-risk-volcano-catalog`. Tampilkan seluruh katalog puncak di peta utama Risiko Saya.
+
 ### - [x] RADAR-07: [Radar-UI Warga] Layar Alarm Darurat Penuh Level IV, Sirene, & Konfirmasi Anti-Basi (`W-03` & `W-04`)
 - **Epic:** `epic:radar-evakuasi` | **Owner:** `Dev-A` | **Priority:** `P1` | **Issue:** #80 | **Branch:** `feat/RADAR-07-citizen-emergency-alarm-ui` | **Depends on:** `RADAR-02, RADAR-06`
 - **Referensi Dokumen:** `docs/radar_evakuasi/radar-evakuasi-alur-aplikasi.md` (`W-03`, `W-04`), `docs/radar_evakuasi/stitch-prompts-radar-evakuasi.md`

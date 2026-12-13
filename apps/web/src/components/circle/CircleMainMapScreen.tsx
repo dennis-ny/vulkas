@@ -50,7 +50,7 @@ import {
   type CircleSheetSnap,
 } from "./CircleBottomSheet";
 import { CircleMapCanvas } from "./CircleMapCanvas";
-import { useCircleVolcanoCatalog } from "./useCircleVolcanoCatalog";
+import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
 
 export interface CircleMainMapScreenProps {
   state: CircleStateResponse;
@@ -223,7 +223,7 @@ export function CircleMainMapScreen({
   ];
   const targetVolcanoCode =
     state.emergency.volcano_code ?? profiles.find((profile) => profile?.volcano)?.volcano?.code;
-  const { summits } = useCircleVolcanoCatalog();
+  const { summits } = useVolcanoCatalog();
   const volcanoDetail = loadedVolcano?.code === targetVolcanoCode ? loadedVolcano : null;
   const relatedProfile = profiles.find((profile) => profile?.volcano?.code === targetVolcanoCode)?.volcano;
   const primaryRecommendation = profiles.find(

@@ -1,5 +1,6 @@
 import type { VulnerabilityCategory } from "@vulkas/shared";
 import {
+  Globe2,
   Loader2,
   LocateFixed,
   MapPin,
@@ -12,6 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { CircleMemberStateDto } from "@/lib/circle-api";
+import { useVolcanoCatalog } from "@/lib/use-volcano-catalog";
 import { getVulnerabilityOption } from "@/lib/citizen-api";
 import {
   buildPrimaryRadiusGeoJson,
@@ -168,6 +170,10 @@ export function CitizenMyRiskMap({
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const familyMarkersRef = useRef<maplibregl.Marker[]>([]);
 
+  const { summits } = useVolcanoCatalog();
+  const catalogViewRef = useRef(false);
+  const selectedVolcanoCode = volcano?.code;
+
   const [mapError, setMapError] = useState(false);
   const [gpsAgeTick, setGpsAgeTick] = useState(() => Date.now());
 
@@ -277,17 +283,53 @@ export function CitizenMyRiskMap({
     };
   }, []);
 
+  useEffect(() => {
+    if (!summits.length) return;
+    let cancelled = false;
+    const markers: maplibregl.Marker[] = [];
+    void import("maplibre-gl").then((ml) => {
+      const map = mapRef.current;
+      if (!map || cancelled) return;
+      for (const summit of summits) {
+        if (summit.code === selectedVolcanoCode) continue;
+        const marker = document.createElement("div");
+        marker.className = "flex size-5 items-center justify-center rounded-full border-2 border-white bg-ink text-[9px] font-bold text-accent shadow-md";
+        marker.title = `G. ${summit.name} · ${summit.level_label}`;
+        marker.textContent = "▲";
+        markers.push(new ml.Marker({ element: marker, anchor: "center" })
+          .setLngLat([summit.lng, summit.lat])
+          .addTo(map));
+      }
+    });
+    return () => {
+      cancelled = true;
+      for (const marker of markers) marker.remove();
+    };
+  }, [summits, selectedVolcanoCode]);
+
+  async function showAllSummits() {
+    const map = mapRef.current;
+    if (!map || !summits.length) return;
+    const { LngLatBounds } = await import("maplibre-gl");
+    if (map !== mapRef.current) return;
+    const bounds = new LngLatBounds();
+    for (const summit of summits) bounds.extend([summit.lng, summit.lat]);
+    catalogViewRef.current = true;
+    map.fitBounds(bounds, {
+      padding: { top: 85, bottom: fullScreen ? Math.min(0.45, bottomOffsetPct / 100) * map.getContainer().clientHeight : 56, left: 24, right: 24 },
+      maxZoom: 10,
+      duration: 450,
+    });
+  }
+
   // Sinkronkan poligon zona, marker puncak, & titik GPS pengguna
   useEffect(() => {
     let cancelled = false;
 
     async function syncOverlays() {
+      const ml = await import("maplibre-gl");
       const map = mapRef.current;
-      if (!map) return;
-
-      const mod = await import("maplibre-gl");
-      if (cancelled || !mapRef.current) return;
-      const ml = mod;
+      if (cancelled || !map) return;
 
       const apply = () => {
         if (cancelled || !mapRef.current) return;
@@ -363,6 +405,8 @@ export function CitizenMyRiskMap({
             .addTo(map);
           familyMarkersRef.current.push(marker);
         }
+
+        if (catalogViewRef.current) return;
 
         // 4. Sesuaikan viewport agar mencakup puncak, pengguna, & anggota keluarga
         const points: Array<[number, number]> = [];
@@ -518,6 +562,12 @@ export function CitizenMyRiskMap({
               <span className="size-2 rounded-full bg-[#F2994A]" aria-hidden="true" />
               Sektor bahaya
             </span>
+            {summits.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-flex size-3.5 items-center justify-center rounded-full border border-white bg-ink text-[8px] leading-none text-accent" aria-hidden="true">▲</span>
+                Puncak gunung
+              </span>
+            )}
           </div>
 
           <a
@@ -536,10 +586,24 @@ export function CitizenMyRiskMap({
         </div>
 
         {/* Tombol GPS tunggal pintar (kanan bawah): dicoret + kuning saat mati, putih + biru saat aktif */}
-        <div className="shrink-0 md:order-1">
+        <div className="flex shrink-0 items-center gap-2 md:order-1">
+          {!mapError && summits.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void showAllSummits()}
+              aria-label="Tampilkan semua gunung"
+              title="Tampilkan semua gunung"
+              className={`inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-primary shadow-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary md:size-11 ${fullScreen && bottomOffsetPct >= 72 ? "pointer-events-none md:pointer-events-auto" : "pointer-events-auto"}`}
+            >
+              <Globe2 className="size-5" aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={onRefreshGps}
+            onClick={() => {
+              catalogViewRef.current = false;
+              onRefreshGps();
+            }}
             disabled={refreshingGps}
             aria-label={
               hasGps
