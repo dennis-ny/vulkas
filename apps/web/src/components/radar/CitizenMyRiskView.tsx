@@ -416,24 +416,24 @@ export function CitizenMyRiskView({
     <div data-screen="W-02" className="relative">
       {/* Banner pengingat izin lokasi non-blocking bila GPS ditolak / dilewati */}
       {locationNotice && (
-        <Card className="relative z-20 mb-3 border-warning/40 bg-warning/95 shadow-md md:mx-auto md:max-w-lg">
+        <Card className="fixed inset-x-3 top-16 z-30 border-accent bg-accent text-accent-foreground shadow-floating md:left-1/2 md:right-auto md:w-full md:max-w-lg md:-translate-x-1/2">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             aria-label="Tutup pemberitahuan GPS"
             onClick={() => onLocationErrorNotice(null)}
-            className="absolute top-2 right-2 size-7 text-foreground/80 hover:bg-black/10 hover:text-foreground"
+            className="absolute top-2 right-2 size-7 text-ink/80 hover:bg-black/10 hover:text-ink"
           >
             <X className="size-4" aria-hidden="true" />
           </Button>
           <CardContent className="flex flex-col gap-3 p-3.5 pr-10 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5 text-sm text-foreground">
+            <div className="flex items-start gap-2.5 text-sm text-ink">
               <AlertTriangle
-                className="mt-0.5 size-4 shrink-0 text-warning"
+                className="mt-0.5 size-4 shrink-0 text-ink"
                 aria-hidden="true"
               />
-              <p className="leading-relaxed">{locationNotice}</p>
+              <p className="font-semibold leading-relaxed">{locationNotice}</p>
             </div>
             <Button
               type="button"
@@ -500,8 +500,7 @@ export function CitizenMyRiskView({
         {/* Konten Sheet: hanya bisa di-scroll saat sheet terbuka penuh di mobile, selalu scrollable di desktop */}
         <div
           className={cn(
-            "flex min-h-0 flex-1 flex-col gap-4 px-4 md:overflow-y-auto md:pt-4",
-            hasFamilyMembers ? "pb-24" : "pb-24 md:pb-4",
+            "flex min-h-0 flex-1 flex-col gap-4 px-4 pb-24 md:overflow-y-auto md:pt-4 md:pb-4",
             sheetHeightPct >= 75 && !isDraggingSheet
               ? "overflow-y-auto"
               : "overflow-hidden",

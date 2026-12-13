@@ -472,9 +472,9 @@ export function CitizenMyRiskMap({
           </button>
 
           <Badge
-            variant={hasGps ? "safe-soft" : "warning-soft"}
+            variant="accent"
             title={hasGps ? `GPS Aktif • ${gpsAgeText}` : "Lokasi Belum Aktif"}
-            className="pointer-events-auto border border-white/60 px-2.5 py-2 shadow-md md:px-3 md:py-1.5"
+            className="pointer-events-auto border border-accent px-2.5 py-2 shadow-floating md:px-3 md:py-1.5"
           >
             {hasGps ? (
               <>
@@ -500,41 +500,7 @@ export function CitizenMyRiskMap({
         </a>
       </div>
 
-      {/* Tombol segarkan / pusatkan GPS (selalu sejajar rapi di atas menubar/sheet) */}
-      <div
-        style={
-          fullScreen
-            ? ({
-                "--risk-gps-bottom": `calc(${bottomOffsetPct}dvh + 48px)`,
-              } as CSSProperties)
-            : undefined
-        }
-        className={
-          fullScreen
-            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-gps-bottom)] z-15 flex justify-end md:bottom-36 md:left-[424px] md:right-4${
-                disableBottomTransition
-                  ? ""
-                  : " transition-[bottom] duration-200 ease-out"
-              }`
-            : "pointer-events-none absolute inset-x-3 bottom-9 z-10 flex justify-end"
-        }
-      >
-        <button
-          type="button"
-          onClick={onRefreshGps}
-          disabled={refreshingGps}
-          aria-label="Perbarui posisi GPS sekarang"
-          className="pointer-events-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        >
-          {refreshingGps ? (
-            <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
-          ) : (
-            <LocateFixed className="size-5 text-primary" aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      {/* Legenda ringkas + Atribusi wajib OpenStreetMap (selalu menempel di atas menubar/sheet) */}
+      {/* Kontrol GPS + Legenda ringkas + Atribusi OpenStreetMap dalam satu kolom agar tidak saling menimpa */}
       <div
         style={
           fullScreen
@@ -545,33 +511,53 @@ export function CitizenMyRiskMap({
         }
         className={
           fullScreen
-            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-legend-bottom)] z-15 flex flex-wrap items-center justify-between gap-2 md:bottom-24 md:left-[424px] md:right-4 md:flex-col-reverse md:items-end${
+            ? `pointer-events-none absolute inset-x-3 bottom-[var(--risk-legend-bottom)] z-15 flex flex-col gap-2 md:bottom-24 md:left-[424px] md:right-4${
                 disableBottomTransition
                   ? ""
                   : " transition-[bottom] duration-200 ease-out"
               }`
-            : "pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-wrap items-center justify-between gap-2"
+            : "pointer-events-none absolute inset-x-3 bottom-2 z-10 flex flex-col gap-2"
         }
       >
-        <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-full bg-[#F65A4B]" aria-hidden="true" />
-            Radius larangan
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2 rounded-full bg-[#F2994A]" aria-hidden="true" />
-            Sektor bahaya
-          </span>
+        {/* Tombol segarkan / pusatkan GPS */}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onRefreshGps}
+            disabled={refreshingGps}
+            aria-label="Perbarui posisi GPS sekarang"
+            className="pointer-events-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            {refreshingGps ? (
+              <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <LocateFixed className="size-5 text-primary" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noreferrer"
-          className="pointer-events-auto rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-sm hover:text-foreground"
-        >
-          © OpenStreetMap contributors
-        </a>
+        {/* Legenda ringkas + Atribusi wajib OpenStreetMap */}
+        <div className="flex flex-wrap items-center justify-between gap-2 md:flex-col-reverse md:items-end">
+          <div className="flex flex-wrap items-center gap-2 rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">
+            <span className="inline-flex items-center gap-1">
+              <span className="size-2 rounded-full bg-[#F65A4B]" aria-hidden="true" />
+              Radius larangan
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="size-2 rounded-full bg-[#F2994A]" aria-hidden="true" />
+              Sektor bahaya
+            </span>
+          </div>
+
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            className="pointer-events-auto rounded-full bg-card/92 px-2.5 py-1 text-[10px] font-semibold text-muted-foreground no-underline shadow-sm hover:text-foreground"
+          >
+            © OpenStreetMap contributors
+          </a>
+        </div>
       </div>
     </div>
   );
