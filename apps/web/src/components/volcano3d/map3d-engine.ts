@@ -257,7 +257,7 @@ export function createMap3dEngine(
   container: HTMLElement,
   callbacks: Map3dCallbacks = {},
 ): Map3dEngine {
-  const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+  const defaultPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   let currentVolcano: Volcano3dItem | null = null;
   let currentExaggeration = 1.5;
   let currentBasemap: BasemapId = "osm";
@@ -727,20 +727,52 @@ export function createMap3dEngine(
     callbacks.onPick?.([e.lngLat.lng, e.lngLat.lat]);
   });
 
+  function basemapOptions(bm: BasemapConfig) {
+    if (lowGpu && (bm.id === "s2" || bm.id === "esri")) {
+      return {
+        tileSize: 512,
+        maxzoom: bm.id === "s2" ? 13 : 12,
+      };
+    }
+    return {
+      tileSize: bm.tileSize ?? 256,
+      maxzoom: bm.maxzoom,
+    };
+  }
+
+  let cancelTransition: ((restore?: boolean) => void) | undefined;
+
+  function clearLoadedBasemaps() {
+    cancelTransition?.();
+    for (const bmId of loadedBasemaps) {
+      const layerId = `base-${bmId}`;
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(bmId)) map.removeSource(bmId);
+    }
+    loadedBasemaps.clear();
+  }
+
   function ensureBasemapLoaded(id: BasemapId) {
     if (!currentCrop || loadedBasemaps.has(id)) return;
     const bm = BASEMAPS.find((b) => b.id === id);
     if (!bm) return;
 
-    const beforeLayer = map.getLayer("wms") ? "wms" : "crop-mask-fill";
+    const { tileSize, maxzoom } = basemapOptions(bm);
+    const beforeLayer = map.getLayer("hillshade")
+      ? "hillshade"
+      : map.getLayer("wms")
+        ? "wms"
+        : "crop-mask-fill";
     map.addSource(bm.id, {
       type: "raster",
       tiles: bm.tiles,
-      tileSize: bm.tileSize ?? 256,
-      maxzoom: bm.maxzoom,
+      tileSize,
+      maxzoom,
       attribution: bm.attribution,
       bounds: currentCrop,
     });
+    // Kurangi detail di horizon tanpa menurunkan resolusi area dekat kamera.
+    if (id !== "osm") map.setSourceTileLodParams(4, lowGpu ? 1.5 : 2, id);
     map.addLayer(
       {
         id: `base-${bm.id}`,
@@ -751,11 +783,32 @@ export function createMap3dEngine(
         },
         paint: {
           "raster-fade-duration": 0,
+          "raster-contrast": id === "s2" || id === "esri" ? 0.09 : 0,
         },
       },
       beforeLayer,
     );
     loadedBasemaps.add(id);
+  }
+
+  function addHillshade() {
+    if (lowGpu) return;
+    map.addLayer(
+      {
+        id: "hillshade",
+        type: "hillshade",
+        source: "dem",
+        paint: {
+          "hillshade-exaggeration": 0.25,
+          "hillshade-shadow-color": "#000000",
+          "hillshade-highlight-color": "#ffffff",
+          "hillshade-accent-color": "#000000",
+          "hillshade-illumination-anchor": "map",
+        },
+      },
+      map.getLayer("wms") ? "wms" : "crop-mask-fill",
+    );
+
   }
 
   function cropTiles(bounds: [number, number, number, number]) {
@@ -768,13 +821,9 @@ export function createMap3dEngine(
 
     if (currentCrop) {
       map.setTerrain(null);
+      if (map.getLayer("hillshade")) map.removeLayer("hillshade");
       if (map.getSource("dem")) map.removeSource("dem");
-      for (const bmId of loadedBasemaps) {
-        const layerId = `base-${bmId}`;
-        if (map.getLayer(layerId)) map.removeLayer(layerId);
-        if (map.getSource(bmId)) map.removeSource(bmId);
-      }
-      loadedBasemaps.clear();
+      clearLoadedBasemaps();
     }
 
     currentCrop = bounds;
@@ -790,6 +839,7 @@ export function createMap3dEngine(
     ensureBasemapLoaded(currentBasemap);
 
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+    addHillshade();
 
     if (currentWmsLayer) {
       setWms(currentWmsLayer, currentWmsOnError);
@@ -940,25 +990,52 @@ export function createMap3dEngine(
   }
 
   function setBasemap(id: BasemapId) {
+    if (currentBasemap === id) return;
+    cancelTransition?.(true);
+    if (currentBasemap === id) return;
+    const previous = currentBasemap;
     currentBasemap = id;
     if (!currentCrop) return;
     ensureBasemapLoaded(id);
-    for (const bmId of loadedBasemaps) {
-      const layerId = `base-${bmId}`;
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(
-          layerId,
-          "visibility",
-          bmId === id ? "visible" : "none",
-        );
-      }
-    }
+    const target = `base-${id}`;
+    const anchor = map.getLayer("hillshade") ? "hillshade"
+      : map.getLayer("wms") ? "wms" : "crop-mask-fill";
+    map.moveLayer(target, anchor);
+    map.setLayoutProperty(target, "visibility", "visible");
+
+    // Pertahankan peta lama di bawah tile baru, termasuk saat kembali ke cache.
+    let hadError = false;
+    const onTileError = (event: MapLibreErrorEvent & { sourceId?: string }) => {
+      if (event.sourceId === id) hadError = true;
+    };
+    const finish = (restore = false) => {
+      window.clearTimeout(timeout);
+      map.off("render", checkReady);
+      map.off("error", onTileError);
+      cancelTransition = undefined;
+      if (restore) currentBasemap = previous;
+      map.setLayoutProperty(restore ? target : `base-${previous}`, "visibility", "none");
+      callbacks.onBasemapLoading?.(false);
+    };
+    const settle = () => {
+      finish(hadError);
+      if (hadError) callbacks.onBasemapError?.(previous);
+    };
+    const checkReady = () => {
+      if (map.isSourceLoaded(id)) settle();
+    };
+    const timeout = window.setTimeout(settle, 15000);
+    cancelTransition = finish;
+    callbacks.onBasemapLoading?.(true);
+    map.on("error", onTileError);
+    map.on("render", checkReady);
   }
 
   function reloadDem() {
     if (!currentCrop) return;
     markLoadingStart();
     map.setTerrain(null);
+    if (map.getLayer("hillshade")) map.removeLayer("hillshade");
     if (map.getSource("dem")) map.removeSource("dem");
     map.addSource("dem", {
       ...DEM_SOURCE,
@@ -966,6 +1043,7 @@ export function createMap3dEngine(
       maxzoom: lowGpu ? 11 : DEM_SOURCE.maxzoom,
     });
     map.setTerrain({ source: "dem", exaggeration: currentExaggeration });
+    addHillshade();
   }
 
   function setLowGpuMode(enabled: boolean) {
@@ -977,7 +1055,11 @@ export function createMap3dEngine(
       map.setPaintProperty("ash-column", "fill-extrusion-opacity", enabled ? 1 : 0.85);
     }
     if (spinTimer !== null) startSpin();
-    if (currentCrop) reloadDem();
+    if (currentCrop) {
+      clearLoadedBasemaps();
+      ensureBasemapLoaded(currentBasemap);
+      reloadDem();
+    }
   }
 
   function elevationAt(p: [number, number]): number | null {
@@ -1253,6 +1335,7 @@ export function createMap3dEngine(
   });
 
   function destroy() {
+    cancelTransition?.();
     destroyed = true;
     if (exagTimer !== null) {
       window.clearTimeout(exagTimer);

@@ -36,8 +36,8 @@ export const BASEMAPS: readonly BasemapConfig[] = [
     tiles: [
       "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
     ],
-    maxzoom: 13,
-    tileSize: 512,
+    maxzoom: 14,
+    tileSize: 256,
     attribution:
       '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0',
   },
@@ -47,8 +47,8 @@ export const BASEMAPS: readonly BasemapConfig[] = [
     tiles: [
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     ],
-    maxzoom: 12,
-    tileSize: 512,
+    maxzoom: 16,
+    tileSize: 256,
     attribution:
       'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
   },
@@ -60,6 +60,8 @@ export interface Map3dCallbacks {
   onPick?: (lngLat: [number, number]) => void;
   onSpinChange?: (spinning: boolean) => void;
   onLoadingChange?: (loading: boolean) => void;
+  onBasemapLoading?: (loading: boolean) => void;
+  onBasemapError?: (previous: BasemapId) => void;
   onContextLost?: () => void;
 }
 

@@ -181,6 +181,8 @@ export function Volcano3dPage() {
   const [detailReloadKey, setDetailReloadKey] = useState(0);
   const [engineReady, setEngineReady] = useState(false);
   const [terrainLoading, setTerrainLoading] = useState(true);
+  const [basemapError, setBasemapError] = useState(false);
+  const [basemapLoading, setBasemapLoading] = useState(false);
 
   const basemapRef = useRef<BasemapId>(basemap);
   basemapRef.current = basemap;
@@ -315,6 +317,11 @@ export function Volcano3dPage() {
           onPick: (lngLat) => onPickRef.current(lngLat),
           onSpinChange: (active) => setSpinning(active),
           onLoadingChange: (loading) => setTerrainLoading(loading),
+          onBasemapLoading: setBasemapLoading,
+          onBasemapError: (previous) => {
+            setBasemap(previous);
+            setBasemapError(true);
+          },
           onContextLost: () => {
             setContextLost(true);
             setTerrainLoading(false);
@@ -510,6 +517,7 @@ export function Volcano3dPage() {
   }, [filteredVolcanoes]);
 
   const handleBasemapChange = (id: BasemapId) => {
+    setBasemapError(false);
     setBasemap(id);
     engineRef.current?.setBasemap(id);
   };
@@ -733,14 +741,14 @@ export function Volcano3dPage() {
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
           />
 
-          {(!engineReady || terrainLoading) && !contextLost && (
+          {(!engineReady || terrainLoading || basemapLoading) && !contextLost && (
             <div
               role="status"
               aria-live="polite"
               className="pointer-events-none absolute inset-x-0 bottom-20 z-10 flex justify-center px-3"
             >
               <div className="rounded-full border border-[#2a2456] bg-[#0f0b2c]/95 px-4 py-1.5 text-xs font-bold text-[#fed41e] shadow-[0_8px_24px_rgba(15,11,44,0.45)]">
-                Memuat medan 3D…
+                {basemapLoading ? "Memuat peta dasar…" : "Memuat medan 3D…"}
               </div>
             </div>
           )}
@@ -794,6 +802,11 @@ export function Volcano3dPage() {
                   </option>
                 ))}
               </select>
+              {basemapError && (
+                <span role="status" className="text-xs text-[#fed41e]">
+                  Peta gagal dimuat. Peta sebelumnya ditampilkan kembali.
+                </span>
+              )}
             </label>
 
             {/* Slider Skala Tinggi 3D (1.0x–2.5x) */}
