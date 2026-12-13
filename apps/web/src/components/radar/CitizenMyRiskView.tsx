@@ -27,6 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  toast,
 } from "@/components/ui";
 import {
   type CircleStateResponse,
@@ -244,7 +245,9 @@ export function CitizenMyRiskView({
           lastSentCoordsRef.current = { lat: coords.lat, lng: coords.lng };
           setUserCoords({ lat: coords.lat, lng: coords.lng });
           onLocationUpdated(res.data, { lat: coords.lat, lng: coords.lng });
+          return res.data;
         }
+        return null;
       } finally {
         sendingRef.current = false;
       }
@@ -265,8 +268,16 @@ export function CitizenMyRiskView({
         return;
       }
       setUserCoords({ lat: geo.lat, lng: geo.lng });
+      let updatedLoc: CitizenLocationResponse | null = null;
       if (device) {
-        await sendCoordinates(geo, true);
+        updatedLoc = await sendCoordinates(geo, true);
+      }
+      const v = updatedLoc?.risk_profile?.volcano;
+      if (v) {
+        const kmText = v.distance_km.toFixed(1).replace(".", ",");
+        toast.success(`Lokasi diperbarui · ${kmText} km dari G. ${v.name}`);
+      } else {
+        toast.success("Lokasi GPS berhasil diperbarui.");
       }
     } finally {
       setRefreshingGps(false);
@@ -596,6 +607,11 @@ export function CitizenMyRiskView({
         refreshingGps={refreshingGps}
         onOpenProfile={onOpenProfile}
         onRefreshGps={handleManualRefreshGps}
+        onMapTap={() => {
+          if (isSheetExpanded) {
+            setSheetHeightPct(RISK_SHEET_LOW_VH);
+          }
+        }}
       />
 
       {/* Draggable Blue Bottom Sheet (Mobile: 60 FPS GPU translate3d) / Panel Samping Kiri 400px (Desktop) */}
@@ -872,7 +888,13 @@ export function CitizenMyRiskView({
               className={cn("size-4", refreshingGps && "animate-spin")}
               aria-hidden="true"
             />
-            <span>Perbarui GPS</span>
+            <span>
+              {refreshingGps
+                ? "Mencari GPS..."
+                : userCoords || gpsUpdatedAt
+                  ? "Perbarui GPS"
+                  : "Aktifkan GPS"}
+            </span>
           </Button>
 
           {onOpenFamilyTab ? (
