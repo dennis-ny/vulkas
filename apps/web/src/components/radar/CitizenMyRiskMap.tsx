@@ -32,6 +32,7 @@ export interface CitizenMyRiskMapProps {
   disableBottomTransition?: boolean;
   onOpenProfile: () => void;
   onRefreshGps: () => void;
+  onMapTap?: () => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [112.922, -8.108]; // G. Semeru fallback
@@ -158,6 +159,7 @@ export function CitizenMyRiskMap({
   disableBottomTransition = false,
   onOpenProfile,
   onRefreshGps,
+  onMapTap,
 }: CitizenMyRiskMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -425,6 +427,7 @@ export function CitizenMyRiskMap({
       {!mapError ? (
         <div
           ref={containerRef}
+          onClick={onMapTap}
           aria-label="Peta Risiko Saya berbasis OpenStreetMap"
           className="h-full w-full"
         />
